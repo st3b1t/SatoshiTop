@@ -28,3 +28,10 @@ tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util"] }
+
+[alias]
+dev = [
+  "--config", "env.FAKEMODE=\"1\"",
+  "--config", "env.FAKERPC=\"1\"",
+  "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
+]
