@@ -1,0 +1,6 @@
+[alias]
+dev = [
+  "--config", "env.FAKESYS=\"1\"",
+  "--config", "env.FAKERPC=\"1\"",
+  "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
+]

@@ -112,6 +112,38 @@ mark or preset in malevich that already does it.
 3. Show an empty `panel_block(TITLE)` until the data arrives, and the error in
    red if its field of the snapshot failed, like the other Bitcoin panels.
 
+
+`cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
+
+### Fake mode
+
+Environment variables replace the real data sources with simulated data:
+
+| variable | effect |
+|---|---|
+| `FAKERPC=1` | simulates the Bitcoin node's RPC responses |
+| `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
+| `FAKESEED=<n>` | fixes the random seed of the simulations, for reproducible runs |
+
+They are not options and do not appear in `--help`. An unset or empty
+variable, `0`, `false`, `no` and `off` leave simulation off; any other value
+turns it on. With `FAKERPC` no credentials are needed.
+
+```sh
+FAKESYS=1 FAKERPC=1 cargo run                          # everything simulated
+FAKESYS=1 FAKERPC=1 cargo run -- --intervalsys=500 --intervalrpc=1000   # faster refresh
+FAKESYS=1 cargo run                                    # real node, simulated system
+FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
+```
+
+`FAKESYS=1 FAKERPC=1 cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
+everything simulated, faster refresh, and the final configuration printed on
+stderr before the dashboard starts.
+
+The fake node sits at height 840004 and is syncing; its peers, blocks and
+mempool come from the fixtures. The fake system has 4 cores, 16 GiB of memory,
+`eth0`, three disks and seventeen processes.
+
 ## Test environment
 
 There are five levels, from the fastest to the most realistic.
@@ -142,45 +174,6 @@ Tests never change the process environment (`set_var` is unsafe in edition
 2024 and tests run in parallel): code that reads a variable takes it as a
 parameter.
 
-### Fake mode
-
-Environment variables replace the real data sources with simulated data:
-
-| variable | effect |
-|---|---|
-| `FAKERPC=1` | simulates the Bitcoin node's RPC responses |
-| `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
-| `FAKESEED=<n>` | fixes the random seed of the simulations, for reproducible runs |
-
-They are not options and do not appear in `--help`. An unset or empty
-variable, `0`, `false`, `no` and `off` leave simulation off; any other value
-turns it on. With `FAKERPC` no credentials are needed.
-
-```sh
-FAKESYS=1 FAKERPC=1 cargo run                          # everything simulated
-FAKESYS=1 FAKERPC=1 cargo run -- --intervalsys=500 --intervalrpc=1000   # faster refresh
-FAKESYS=1 cargo run                                    # real node, simulated system
-FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
-```
-
-The fake node sits at height 840004 and is syncing; its peers, blocks and
-mempool come from the fixtures. The fake system has 4 cores, 16 GiB of memory,
-`eth0`, three disks and seventeen processes.
-
-### Fixed terminal sizes
-
-tmux runs the dashboard at an exact size and captures the screen as text, which
-is the quickest way to check layout changes:
-
-```sh
-tmux new-session -d -s satop -x 80 -y 24 'FAKESYS=1 FAKERPC=1 cargo run'
-tmux capture-pane -p -t satop          # print the screen
-tmux resize-window -t satop -x 40 -y 12
-tmux send-keys -t satop q              # quit
-```
-
-Sizes worth checking: 40x12 (the minimum), 80x24, 120x40.
-
 ### A real node on regtest
 
 regtest is a private chain on your machine: blocks are mined on demand and
@@ -203,7 +196,7 @@ bitcoin-cli -regtest sendtoaddress "$(bitcoin-cli -regtest getnewaddress)" 0.1  
 Stop the node with `bitcoin-cli -regtest stop`. Fee estimates stay
 empty (`-- SvB`) on regtest until enough blocks with transactions are mined.
 
-### A remote node through an SSH tunnel
+### A remote Bitcoin full node through an SSH tunnel
 
 For development only: to run `satop` from your working copy against a node on
 another machine, without exposing its RPC port on the network.
@@ -223,16 +216,3 @@ Then run `cargo run -- --rpcuser=<username> --rpcpassword=<password>`.
   cookie and pass it with `--rpccookiefile`.
 - The system panels show your machine, not the node.
 - Close the tunnel with `pkill -f 'ssh -fN .*-L 127.0.0.1:8332:localhost:8332'`.
-
-## Comparing with the original
-
-The Node.js version lives in the
-[v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch;
-clone it outside this repository:
-
-```sh
-git clone -b v2.5.x-nodejs https://github.com/st3b1t/SatoshiTop satoshitop-nodejs
-cd satoshitop-nodejs
-npm install
-FAKERPC=1 npm run dev
-```
