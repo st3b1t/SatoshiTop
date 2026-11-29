@@ -45,6 +45,9 @@ pub const EXAMPLE_CONF: &str = include_str!("dot.satoprc.example");
 pub struct Config {
     /// Absolute path of the configuration file (it may not exist).
     pub conf: PathBuf,
+    /// What the configuration file sets; `None` when it does not exist.
+    #[serde(skip)]
+    pub file: Option<FileValues>,
     pub rpcconnect: String,
     pub rpcport: u16,
     /// HTTP timeout in milliseconds; 0 means no timeout.
@@ -64,9 +67,11 @@ impl Config {
     /// Builds the configuration from the parsed command line (which already
     /// includes environment variables) and the configuration file, if any.
     pub fn merge(cli: &Cli, file: Option<&FileValues>, conf: PathBuf) -> Self {
+        let loaded = file.cloned();
         let file = file.cloned().unwrap_or_default();
         Self {
             conf,
+            file: loaded,
             rpcconnect: cli
                 .rpcconnect
                 .clone()

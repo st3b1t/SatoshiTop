@@ -27,6 +27,34 @@ pub struct FileValues {
     pub verbose: Option<bool>,
 }
 
+impl FileValues {
+    /// The settings present in the file as `(key, value)`, in the order of
+    /// the options. The password is masked.
+    pub fn entries(&self) -> Vec<(&'static str, String)> {
+        let path = |p: &PathBuf| p.display().to_string();
+        [
+            ("rpcconnect", self.rpcconnect.clone()),
+            ("rpcport", self.rpcport.map(|v| v.to_string())),
+            (
+                "rpcclienttimeout",
+                self.rpcclienttimeout.map(|v| v.to_string()),
+            ),
+            ("rpccookiefile", self.rpccookiefile.as_ref().map(path)),
+            ("rpcuser", self.rpcuser.clone()),
+            (
+                "rpcpassword",
+                self.rpcpassword.as_ref().map(|_| "***".to_owned()),
+            ),
+            ("intervalsys", self.intervalsys.map(|v| v.to_string())),
+            ("intervalrpc", self.intervalrpc.map(|v| v.to_string())),
+            ("verbose", self.verbose.map(|v| v.to_string())),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| value.map(|v| (key, v)))
+        .collect()
+    }
+}
+
 /// Loads the configuration file at `path`. A missing file is not an error and
 /// gives `None`, as in the original.
 pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
@@ -122,6 +150,23 @@ mod tests {
 
     fn parse_ok(text: &str) -> FileValues {
         parse(text, Path::new("test.satoprc")).expect("valid file")
+    }
+
+    #[test]
+    fn entries_list_what_the_file_sets_and_mask_the_password() {
+        let values = parse_ok(
+            "rpcport = 18332\nrpcuser = alice\nrpcpassword = s3cret\nintervalsys = 1000\n",
+        );
+        assert_eq!(
+            values.entries(),
+            [
+                ("rpcport", "18332".to_owned()),
+                ("rpcuser", "alice".to_owned()),
+                ("rpcpassword", "***".to_owned()),
+                ("intervalsys", "1000".to_owned()),
+            ]
+        );
+        assert!(FileValues::default().entries().is_empty());
     }
 
     #[test]

@@ -4,13 +4,14 @@ pub mod about;
 pub mod dashboard;
 pub mod menu;
 pub mod panels;
+pub mod settings;
 pub mod widgets;
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::Line;
-use ratatui::widgets::{Block, Paragraph};
+use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use crate::app::AppState;
 use menu::Tab;
@@ -31,6 +32,27 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
         // Titles sit on the border line and would take its color.
         .title_style(Style::default().fg(Color::Reset))
         .title(title)
+}
+
+/// A page of plain text: `lines` centered in a panel titled `title`,
+/// vertically too when there is room.
+pub fn render_centered(frame: &mut Frame, area: Rect, title: &str, lines: &[String]) {
+    let block = panel_block(title);
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    if inner.is_empty() {
+        return;
+    }
+    let top = inner.height.saturating_sub(lines.len() as u16) / 2;
+    let text_area = Rect {
+        y: inner.y + top,
+        height: inner.height - top,
+        ..inner
+    };
+    let text = Paragraph::new(lines.join("\n"))
+        .alignment(Alignment::Center)
+        .wrap(Wrap { trim: true });
+    frame.render_widget(text, text_area);
 }
 
 /// Whether the application fits in `area`.
@@ -74,9 +96,8 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     menu::render(frame, menu_area, state.tab);
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
-        // Nothing to set yet: an empty page.
-        Tab::Settings => frame.render_widget(panel_block(Tab::Settings.label()), page),
-        Tab::About => about::render(frame, page, state),
+        Tab::Settings => settings::render(frame, page, state),
+        Tab::About => about::render(frame, page),
     }
 }
 
@@ -113,27 +134,26 @@ mod tests {
     }
 
     #[test]
-    fn settings_is_an_empty_page() {
-        let rows = screen(80, 24, &state_on(Tab::Settings));
-        assert!(rows[1].starts_with("┌Settings"), "{}", rows[1]);
-        assert!(
-            rows[2..23]
-                .iter()
-                .all(|r| r.trim_matches(['│', ' ']).is_empty())
-        );
-        assert!(!rows.join("\n").contains("Cpu"));
+    fn settings_shows_the_setup_of_this_instance() {
+        let text = screen(80, 24, &state_on(Tab::Settings)).join("\n");
+        assert!(text.contains("┌Settings"), "{text}");
+        for expected in [
+            "Configuration file: /x",
+            "Node: 127.0.0.1:8332",
+            "Refresh: system 3000 ms",
+        ] {
+            assert!(text.contains(expected), "missing {expected:?}:\n{text}");
+        }
+        assert!(!text.contains("Cpu") && !text.contains("License"), "{text}");
     }
 
     #[test]
     fn about_replaces_the_dashboard() {
         let text = screen(80, 24, &state_on(Tab::About)).join("\n");
         assert!(text.contains("┌About"), "{text}");
+        assert!(text.contains("by st3b1t"), "{text}");
         assert!(
-            text.contains("by st3b1t") && text.contains("License: MIT"),
-            "{text}"
-        );
-        assert!(
-            !text.contains("Cpu") && !text.contains("Tor Network"),
+            !text.contains("Cpu") && !text.contains("Tor Network") && !text.contains("Node:"),
             "{text}"
         );
     }

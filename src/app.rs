@@ -19,7 +19,7 @@ use tokio::time::{Interval, MissedTickBehavior};
 
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
-use crate::config::Config;
+use crate::config::{Config, FileValues};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
@@ -59,8 +59,10 @@ pub struct AppState {
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
-    /// Path of the configuration file, shown in the About page.
+    /// Path of the configuration file, shown in the Settings page.
     pub conf: PathBuf,
+    /// What the configuration file sets; `None` when it does not exist.
+    pub file: Option<FileValues>,
     /// The page selected in the menu.
     pub tab: Tab,
 }
@@ -73,6 +75,7 @@ impl AppState {
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             conf: config.conf.clone(),
+            file: config.file.clone(),
             tab: Tab::default(),
         }
     }
