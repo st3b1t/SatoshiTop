@@ -1,16 +1,20 @@
 //! Seven-segment display, a replacement for the `lcd` widget of
 //! blessed-contrib (malevich has no such mark).
 //!
-//! Digits scale to the area, as in the original. Supported characters:
-//! `0`–`9`, `C`, `-` and space; anything else is blank.
+//! Digits scale to the area, as in the original. Each segment is a separate
+//! line that never touches its neighbours, as on a liquid crystal display.
+//! Supported characters: `0`–`9`, `C`, `-` and space; anything else is blank.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::Style;
 use ratatui::widgets::{Paragraph, Widget};
 
-/// Glyph used to draw the segments.
-const SEGMENT: &str = "█";
+/// Glyphs used to draw the horizontal and the vertical segments.
+const HORIZONTAL: &str = "━";
+const VERTICAL: &str = "┃";
+/// Shortest digit whose vertical segments fit between the horizontal ones.
+const SEPARATE_HEIGHT: u16 = 5;
 /// Columns between two digits.
 const GAP: u16 = 1;
 /// Smallest digit that still reads as seven segments.
@@ -85,27 +89,36 @@ impl Widget for Lcd<'_> {
     }
 }
 
+/// Draws one character. Horizontal segments leave the corners free, so no
+/// two segments share a cell. Vertical segments run between the horizontal
+/// ones; a digit shorter than `SEPARATE_HEIGHT` has no rows left for that, so
+/// they stand beside the middle and the bottom segment instead.
 fn draw_digit(buf: &mut Buffer, cell: Rect, c: char, style: Style) {
     let [a, b, c_, d, e, f, g] = segments(c);
     let (x0, x1) = (cell.x, cell.x + cell.width - 1);
     let (y0, y1) = (cell.y, cell.y + cell.height - 1);
     let ym = y0 + (cell.height - 1) / 2;
-    let mut set = |x: u16, y: u16| {
-        buf[(x, y)].set_symbol(SEGMENT).set_style(style);
+    let (upper, lower) = if cell.height >= SEPARATE_HEIGHT {
+        (y0 + 1..ym, ym + 1..y1)
+    } else {
+        (y0 + 1..ym + 1, ym + 1..y1 + 1)
+    };
+    let mut set = |x: u16, y: u16, glyph: &str| {
+        buf[(x, y)].set_symbol(glyph).set_style(style);
     };
     for (on, y) in [(a, y0), (g, ym), (d, y1)] {
         if on {
-            (x0..=x1).for_each(|x| set(x, y));
+            (x0 + 1..x1).for_each(|x| set(x, y, HORIZONTAL));
         }
     }
-    for (on, x, from, to) in [
-        (f, x0, y0, ym),
-        (b, x1, y0, ym),
-        (e, x0, ym, y1),
-        (c_, x1, ym, y1),
+    for (on, x, rows) in [
+        (f, x0, &upper),
+        (b, x1, &upper),
+        (e, x0, &lower),
+        (c_, x1, &lower),
     ] {
         if on {
-            (from..=to).for_each(|y| set(x, y));
+            rows.clone().for_each(|y| set(x, y, VERTICAL));
         }
     }
 }
@@ -125,18 +138,52 @@ mod tests {
 
     #[test]
     fn digits_are_drawn_with_segments() {
-        assert_eq!(draw("8", 3, 5), ["███", "█ █", "███", "█ █", "███"]);
-        assert_eq!(draw("1", 3, 5), ["  █", "  █", "  █", "  █", "  █"]);
-        assert_eq!(draw("C", 3, 3), ["███", "█  ", "███"]);
-        assert_eq!(draw("-", 3, 3), ["   ", "███", "   "]);
+        assert_eq!(draw("8", 3, 5), [" ━ ", "┃ ┃", " ━ ", "┃ ┃", " ━ "]);
+        assert_eq!(draw("1", 3, 5), ["   ", "  ┃", "   ", "  ┃", "   "]);
+        assert_eq!(draw("2", 3, 5), [" ━ ", "  ┃", " ━ ", "┃  ", " ━ "]);
+        assert_eq!(draw("-", 3, 5), ["   ", "   ", " ━ ", "   ", "   "]);
+    }
+
+    #[test]
+    fn segments_grow_with_the_area_and_leave_the_corners_free() {
+        let rows = draw("8", 5, 7);
+        assert_eq!(
+            rows,
+            [
+                " ━━━ ",
+                "┃   ┃",
+                "┃   ┃",
+                " ━━━ ",
+                "┃   ┃",
+                "┃   ┃",
+                " ━━━ "
+            ]
+        );
+        for y in [0, 3, 6] {
+            assert!(
+                rows[y].starts_with(' ') && rows[y].ends_with(' '),
+                "row {y} must not reach the corners: {:?}",
+                rows[y]
+            );
+        }
+    }
+
+    #[test]
+    fn short_digits_put_vertical_segments_beside_the_horizontal_ones() {
+        assert_eq!(draw("8", 3, 3), [" ━ ", "┃━┃", "┃━┃"]);
+        assert_eq!(draw("C", 3, 3), [" ━ ", "┃  ", "┃━ "]);
+        assert_eq!(draw("-", 3, 3), ["   ", " ━ ", "   "]);
+        assert_eq!(draw("4", 3, 4), ["   ", "┃━┃", "  ┃", "  ┃"]);
     }
 
     #[test]
     fn several_characters_are_spaced_and_centered() {
         let rows = draw("45C", 13, 5);
-        assert_eq!(rows[0], " █ █ ███ ███ ");
-        assert_eq!(rows[2], " ███ ███ █   ");
-        assert_eq!(rows[4], "   █ ███ ███ ");
+        assert_eq!(rows[0], "      ━   ━  ");
+        assert_eq!(rows[1], " ┃ ┃ ┃   ┃   ");
+        assert_eq!(rows[2], "  ━   ━      ");
+        assert_eq!(rows[3], "   ┃   ┃ ┃   ");
+        assert_eq!(rows[4], "      ━   ━  ");
     }
 
     #[test]
