@@ -47,6 +47,9 @@ pub struct PeerInfo {
     pub lastsend: i64,
     #[serde(default)]
     pub lastrecv: i64,
+    /// Whether the peer connected to us; `false` is a connection we opened.
+    #[serde(default)]
+    pub inbound: bool,
 }
 
 /// `getmempoolinfo`. Amounts are in BTC, fee rates in BTC/kvB.

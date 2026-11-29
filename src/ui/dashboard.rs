@@ -278,7 +278,9 @@ mod tests {
             "Blocks: 840004",
             "Status: Syncing 7%",
             "UserAgent: Satoshi:22.0.0",
-            "connected)",
+            " connected (",
+            " in / ",
+            " out)",
             "UserAgent",
             "satoshitopm72cepqoa2l54adxtg3qwdd7ci6oddzcco5yjqd7mrdwqk.onion:8333",
             "Transaction Fees",
@@ -306,7 +308,7 @@ mod tests {
             screen.contains("Connection error: 127.0.0.1:8332") && screen.contains("refused"),
             "{screen}"
         );
-        assert!(!screen.contains("connected)"), "{screen}");
+        assert!(!screen.contains(" out)"), "{screen}");
     }
 
     #[test]

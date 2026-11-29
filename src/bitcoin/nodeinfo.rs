@@ -10,20 +10,36 @@ use crate::util::human::{human_secs, human_subver};
 pub enum NodeStatus {
     /// Still downloading or verifying blocks; progress in whole percent.
     Syncing(u8),
+    /// Past the initial download, but this many blocks behind the known
+    /// headers; always at least [`MIN_BEHIND`].
+    Behind(u64),
     Synched,
 }
 
+/// Smallest gap reported as [`NodeStatus::Behind`]. One block is not: the
+/// header of a new block arrives just before the block is validated.
+pub const MIN_BEHIND: u64 = 2;
+
 impl NodeStatus {
-    /// `Syncing` while in initial block download or behind the known headers.
+    /// `Syncing` during the initial block download, `Behind` when at least
+    /// [`MIN_BEHIND`] blocks short of the known headers.
     pub fn of(info: &BlockchainInfo) -> Self {
-        if info.initialblockdownload || info.headers > info.blocks {
+        let behind = info.headers.saturating_sub(info.blocks);
+        if info.initialblockdownload {
             let percent = (info.verificationprogress * 100.0)
                 .floor()
                 .clamp(0.0, 100.0);
             Self::Syncing(percent as u8)
+        } else if behind >= MIN_BEHIND {
+            Self::Behind(behind)
         } else {
             Self::Synched
         }
+    }
+
+    /// Whether the node has caught up with the network.
+    pub fn is_synched(self) -> bool {
+        self == Self::Synched
     }
 }
 
@@ -32,6 +48,7 @@ impl std::fmt::Display for NodeStatus {
         match self {
             // Texts of the original.
             Self::Syncing(percent) => write!(f, "Syncing {percent}%"),
+            Self::Behind(blocks) => write!(f, "Behind {blocks} blocks"),
             Self::Synched => f.write_str("Synched"),
         }
     }
@@ -113,9 +130,10 @@ mod tests {
             NodeStatus::of(&info(10, 10, true, 0.037)),
             NodeStatus::Syncing(3)
         );
+        // The initial download wins over the gap.
         assert_eq!(
-            NodeStatus::of(&info(10, 12, false, 0.999)),
-            NodeStatus::Syncing(99)
+            NodeStatus::of(&info(10, 500, true, 0.5)),
+            NodeStatus::Syncing(50)
         );
         assert_eq!(
             NodeStatus::of(&info(10, 10, false, 0.9999)),
@@ -123,6 +141,34 @@ mod tests {
         );
         assert_eq!(NodeStatus::Syncing(3).to_string(), "Syncing 3%");
         assert_eq!(NodeStatus::Synched.to_string(), "Synched");
+    }
+
+    #[test]
+    fn behind_counts_the_missing_blocks() {
+        assert_eq!(
+            NodeStatus::of(&info(10, 12, false, 0.999)),
+            NodeStatus::Behind(2)
+        );
+        assert_eq!(
+            NodeStatus::of(&info(10, 40, false, 0.99)),
+            NodeStatus::Behind(30)
+        );
+        assert_eq!(NodeStatus::Behind(2).to_string(), "Behind 2 blocks");
+        assert!(!NodeStatus::Behind(2).is_synched());
+    }
+
+    #[test]
+    fn one_block_behind_is_still_synched() {
+        assert_eq!(
+            NodeStatus::of(&info(10, 11, false, 0.9999)),
+            NodeStatus::Synched
+        );
+        // More blocks than headers can happen for a moment; never underflows.
+        assert_eq!(
+            NodeStatus::of(&info(12, 10, false, 1.0)),
+            NodeStatus::Synched
+        );
+        assert!(NodeStatus::Synched.is_synched());
     }
 
     fn snapshot() -> NodeSnapshot {

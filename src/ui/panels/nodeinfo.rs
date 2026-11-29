@@ -7,7 +7,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::bitcoin::nodeinfo::{NodeLine, NodeStatus, node_lines};
+use crate::bitcoin::nodeinfo::{NodeLine, node_lines};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -21,10 +21,10 @@ pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String
 }
 
 /// Colors of the original: yellow labels, green values, white `unknown`,
-/// red while syncing.
+/// red while syncing or behind.
 fn styled(line: &NodeLine) -> Line<'static> {
     let value_color = match line.status {
-        Some(NodeStatus::Syncing(_)) => Color::Red,
+        Some(status) if !status.is_synched() => Color::Red,
         _ => Color::Green,
     };
     let value = match &line.value {
@@ -82,6 +82,22 @@ mod tests {
             plain(&text(Some(&snapshot), "127.0.0.1:8332")),
             ["Connection error: 127.0.0.1:8332 Connection refused (os error 111)"]
         );
+    }
+
+    #[test]
+    fn the_status_is_red_until_synched() {
+        use crate::bitcoin::nodeinfo::NodeStatus;
+        let color = |status: NodeStatus| {
+            let line = NodeLine {
+                label: "Status",
+                value: Some(status.to_string()),
+                status: Some(status),
+            };
+            styled(&line).spans[1].style.fg
+        };
+        assert_eq!(color(NodeStatus::Syncing(37)), Some(Color::Red));
+        assert_eq!(color(NodeStatus::Behind(3)), Some(Color::Red));
+        assert_eq!(color(NodeStatus::Synched), Some(Color::Green));
     }
 
     #[test]

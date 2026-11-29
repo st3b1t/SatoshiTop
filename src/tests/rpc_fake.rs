@@ -23,6 +23,8 @@ const UPTIME_STEP: u64 = 17;
 const SYNC_STEP: f64 = 0.037;
 /// Chance of starting a new sync animation once synced.
 const RESYNC_CHANCE: f64 = 0.1;
+/// Chance, once synced, of answering with headers ahead of the blocks.
+const BEHIND_CHANCE: f64 = 0.2;
 
 /// `estimatesmartfee` answers: three per target (1, 3, 6), picked with a
 /// random shift as in the original.
@@ -107,6 +109,12 @@ impl State {
             } else {
                 1.0
             };
+            // Now and then the node falls 2 to 5 blocks behind. Only the
+            // headers move: the blocks stay at the tip of the fixtures.
+            if self.rng.next_f64() < BEHIND_CHANCE {
+                let blocks = info["blocks"].as_u64().unwrap_or(0);
+                info["headers"] = json!(blocks + 2 + self.rng.below(4));
+            }
         }
         info
     }
@@ -195,6 +203,20 @@ mod tests {
             synced |= !info.initialblockdownload;
         }
         assert!(synced);
+    }
+
+    #[tokio::test]
+    async fn the_node_sometimes_falls_behind_but_the_tip_stays() {
+        let rpc = rpc();
+        let mut behind = false;
+        for _ in 0..300 {
+            let info: BlockchainInfo = call_as(&rpc, "getblockchaininfo", vec![]).await.unwrap();
+            assert_eq!(info.blocks, 840_004);
+            let gap = info.headers - info.blocks;
+            assert!(gap == 0 || (2..=5).contains(&gap), "gap {gap}");
+            behind |= gap > 0 && !info.initialblockdownload;
+        }
+        assert!(behind);
     }
 
     #[tokio::test]

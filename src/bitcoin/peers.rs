@@ -4,9 +4,15 @@ use super::types::PeerInfo;
 use crate::util::human::human_subver;
 use crate::util::truncate;
 
-/// Panel title: `Peers (N connected)`.
+/// Panel title: `Peers N connected (I in / O out)`, the total with the
+/// inbound and outbound connections.
 pub fn title(peers: &[PeerInfo]) -> String {
-    format!("Peers ({} connected)", peers.len())
+    let inbound = peers.iter().filter(|p| p.inbound).count();
+    format!(
+        "Peers {} connected ({inbound} in / {} out)",
+        peers.len(),
+        peers.len() - inbound
+    )
 }
 
 /// Table rows `[user agent, address]`, most recently active peer first (by
@@ -31,6 +37,14 @@ mod tests {
             subver: subver.into(),
             lastsend,
             lastrecv,
+            inbound: false,
+        }
+    }
+
+    fn inbound(addr: &str) -> PeerInfo {
+        PeerInfo {
+            inbound: true,
+            ..peer(addr, "", 0, 0)
         }
     }
 
@@ -55,11 +69,24 @@ mod tests {
     }
 
     #[test]
-    fn title_counts_the_peers() {
-        assert_eq!(title(&[]), "Peers (0 connected)");
+    fn title_counts_inbound_and_outbound_peers() {
+        assert_eq!(title(&[]), "Peers 0 connected (0 in / 0 out)");
         assert_eq!(
             title(&[peer("a", "", 0, 0), peer("b", "", 0, 0)]),
-            "Peers (2 connected)"
+            "Peers 2 connected (0 in / 2 out)"
         );
+        assert_eq!(
+            title(&[inbound("a"), peer("b", "", 0, 0), inbound("c")]),
+            "Peers 3 connected (2 in / 1 out)"
+        );
+    }
+
+    #[test]
+    fn a_peer_without_the_inbound_field_is_outbound() {
+        let peer: PeerInfo = serde_json::from_str(r#"{"addr": "1.1.1.1:8333"}"#).unwrap();
+        assert!(!peer.inbound);
+        let peer: PeerInfo =
+            serde_json::from_str(r#"{"addr": "1.1.1.1:8333", "inbound": true}"#).unwrap();
+        assert!(peer.inbound);
     }
 }

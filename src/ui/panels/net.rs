@@ -11,8 +11,11 @@ use crate::ui::panel_block;
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Network";
-/// Sparkline color, as in the original (`style.fg: 'blue'`).
-const COLOR: Color = Color::Blue;
+/// Color of the received traffic, as in the original (`style.fg: 'blue'`).
+pub const RX_COLOR: Color = Color::Blue;
+/// Color of the transmitted traffic: a lighter shade, to tell the two
+/// sparklines apart. A named color, so it also works on a 16-color console.
+pub const TX_COLOR: Color = Color::BrightBlue;
 
 /// Panel title, with the interface when known: `Network (enp2s0)`.
 pub fn title(history: &SysHistory) -> String {
@@ -43,13 +46,13 @@ pub fn labels(history: &SysHistory) -> (String, String) {
     )
 }
 
-/// A sparkline (bars without axes, like `malevich::sparkline`) in the panel
-/// color. The x axis always spans the whole window, newest sample on the
+/// A sparkline (bars without axes, like `malevich::sparkline`) in `color`.
+/// The x axis always spans the whole window, newest sample on the
 /// right, so the line does not stretch while the history fills up.
-pub fn sparkline(values: Vec<f64>) -> Plot<'static> {
+pub fn sparkline(values: Vec<f64>, color: Color) -> Plot<'static> {
     let start = HISTORY_LEN.saturating_sub(values.len()) as f64;
     Plot::new()
-        .layer(Bars::spans(start, 1.0, values).color(COLOR))
+        .layer(Bars::spans(start, 1.0, values).color(color))
         .axes(false)
         .x_domain(0.0, HISTORY_LEN as f64)
 }
@@ -74,10 +77,13 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     .areas(inner);
     frame.render_widget(Paragraph::new(rx_label), rx_text);
     frame.render_widget(Paragraph::new(tx_label), tx_text);
-    for (ring, chart) in [(&history.rx, rx_chart), (&history.tx, tx_chart)] {
+    for (ring, chart, color) in [
+        (&history.rx, rx_chart, RX_COLOR),
+        (&history.tx, tx_chart, TX_COLOR),
+    ] {
         let values = ring.snapshot();
         if !values.is_empty() && !chart.is_empty() {
-            frame.render_widget(sparkline(values).widget(), chart);
+            frame.render_widget(sparkline(values, color).widget(), chart);
         }
     }
 }
@@ -127,8 +133,39 @@ mod tests {
 
     #[test]
     fn sparklines_render_on_the_right() {
-        let rendered = sparkline(vec![1.0, 5.0, 3.0]).render(&malevich::Frame::plain(61, 3));
+        let rendered =
+            sparkline(vec![1.0, 5.0, 3.0], RX_COLOR).render(&malevich::Frame::plain(61, 3));
         let first_line_with_ink = rendered.lines().find(|l| !l.trim().is_empty()).unwrap();
         assert!(first_line_with_ink.trim_end().len() > 50, "{rendered:?}");
+    }
+
+    #[test]
+    fn in_and_out_are_drawn_in_different_colors() {
+        use ratatui::Terminal;
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Color as Fg;
+
+        assert_ne!(RX_COLOR, TX_COLOR);
+        let history = history();
+        let mut terminal = Terminal::new(TestBackend::new(63, 12)).unwrap();
+        terminal
+            .draw(|frame| render(frame, frame.area(), &history))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        // Rows 1 and 6 hold the labels; the sparklines fill the rows below.
+        let colors = |rows: std::ops::Range<u16>| -> Vec<Fg> {
+            let mut found = Vec::new();
+            for y in rows {
+                for x in 1..62 {
+                    let cell = &buffer[(x, y)];
+                    if cell.symbol() != " " && !found.contains(&cell.fg) {
+                        found.push(cell.fg);
+                    }
+                }
+            }
+            found
+        };
+        assert_eq!(colors(2..6), [Fg::Blue]);
+        assert_eq!(colors(7..11), [Fg::LightBlue]);
     }
 }
