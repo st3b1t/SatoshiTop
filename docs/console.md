@@ -86,46 +86,7 @@ sudo systemctl stop satop
 
 `systemctl status satop` shows whether it is running.
 
-### Starting at boot
-
-Put the same settings in `/etc/systemd/system/satop.service`:
-
-```ini
-[Unit]
-Description=SatoshiTop dashboard on the console
-After=network-online.target bitcoind.service
-Wants=network-online.target
-
-[Service]
-User=bitcoin
-Environment=TERM=linux
-ExecStart=/usr/local/bin/satop
-StandardInput=tty
-StandardOutput=tty
-TTYPath=/dev/tty8
-TTYReset=yes
-TTYVHangup=yes
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Change `User=` to the user whose `~/.satoprc` should be used, and drop
-`bitcoind.service` if the node runs elsewhere or under another unit name. Then:
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now satop
-sudo chvt 8
-```
-
-With `Restart=always` the dashboard comes back five seconds after `q`; stop it
-with `sudo systemctl stop satop`.
-
-To show console 8 at boot without typing `chvt`, add
-`ExecStartPre=+/usr/bin/chvt 8` to the `[Service]` section.
+To start it at every boot, see [Starting at boot](install.md#starting-at-boot).
 
 ## Without root
 

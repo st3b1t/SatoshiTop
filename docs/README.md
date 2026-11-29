@@ -6,6 +6,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 
 - [Precompiled binaries](install.md#precompiled-binaries)
 - [Compile from source](install.md#compile-from-source)
+- [Starting at boot](install.md#starting-at-boot): the systemd unit in `scripts/satop.service`
 - [Building on one machine, running on another](install.md#building-on-one-machine-running-on-another):
   the static musl build
 
@@ -21,8 +22,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 ## [Showing satop on the machine's console](console.md)
 
 - [Permissions on the tty device](console.md#permissions-on-the-tty-device)
-- [With systemd-run (recommended)](console.md#with-systemd-run-recommended),
-  also at boot
+- [With systemd-run (recommended)](console.md#with-systemd-run-recommended)
 - [Without root](console.md#without-root)
 - [Screen size: rows and columns](console.md#screen-size-rows-and-columns)
 - [Limits of the Linux console](console.md#limits-of-the-linux-console)

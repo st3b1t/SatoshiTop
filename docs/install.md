@@ -40,6 +40,29 @@ sudo install -m 0755 target/release/satop /usr/local/bin/satop
 Or, only for the current user: `cargo install --path .` (into `~/.cargo/bin`).
 To uninstall: `sudo rm /usr/local/bin/satop` or `cargo uninstall satoshitop`.
 
+## Starting at boot
+
+To show `satop` on the machine's console at every boot (see [console.md](console.md)), install the systemd unit [scripts/satop.service](../scripts/satop.service):
+
+```sh
+sudo install -m 0644 scripts/satop.service /etc/systemd/system/satop.service
+```
+
+It starts `satop` on console 8 (`/dev/tty8`) after the network and `bitcoind.service`. Change `User=` to the user whose `~/.satoprc` should be used, and drop
+`bitcoind.service` if the node runs elsewhere or under another unit name. Then:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now satop
+sudo chvt 8
+```
+
+With `Restart=always` the dashboard comes back five seconds after `q`; stop it
+with `sudo systemctl stop satop`.
+
+To show console 8 at boot without typing `chvt`, add
+`ExecStartPre=+/usr/bin/chvt 8` to the `[Service]` section.
+
 ## Building on one machine, running on another
 
 The binary needs the glibc it was built with or a newer one. Copied to an older

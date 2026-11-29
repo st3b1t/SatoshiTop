@@ -1,0 +1,23 @@
+# systemd unit that starts satop on console 8 at boot.
+# Install: copy to /etc/systemd/system/satop.service, set User= to the user
+# whose ~/.satoprc should be used, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now satop
+[Unit]
+Description=SatoshiTop dashboard on the console
+After=network-online.target bitcoind.service
+Wants=network-online.target
+
+[Service]
+User=bitcoin
+Environment=TERM=linux
+ExecStart=/usr/local/bin/satop
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty8
+TTYReset=yes
+TTYVHangup=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
