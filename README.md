@@ -1,36 +1,38 @@
 # SatoshiTop
 
-Bitcoin full node monitoring dashboard for terminal.
+Terminal dashboard to monitor a Bitcoin full node.
 
-*UPDATE NOVEMBER 2026:
-Since version 3.x a complete porting in Rust previously it was a NodeJs project, still available and archived in the [v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch*
+*Update, November 2026: since version 3 SatoshiTop is written in Rust.
+The original Node.js version is archived in the [v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.*
 
 ## What is SatoshiTop?
 
-SatoshiTop is an *htop for Bitcoin*: a dashboard that shows much of what a modern Bitcoin
-explorer shows, with very low requirements it's zerodeps. It needs no graphical environment
-and exchanges very little data with the node, so it suits slow connections such
-as Tor and low-resolution, low-refresh monitors and little LCDs.
+SatoshiTop is an *htop for Bitcoin*: a dashboard that shows much of what a
+modern Bitcoin explorer shows, with very low requirements and zero
+dependencies. It needs no graphical environment and exchanges very little data
+with the node, so it suits slow connections such as Tor and small,
+low-resolution, low-refresh displays.
 
 ## Features
 
 - **System resources:** cpu, memory, disks, network, processes, temperature
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, Tor address
-- If the node cannot be reached, the Bitcoin Node panel shows the error and
-  `satop` keeps retrying; system panels keep working
+- **Fault tolerant:** if the node cannot be reached, the Bitcoin Node panel
+  shows the error and `satop` keeps retrying, while the system panels keep
+  working
 
 ## Requirements
 
-- **Zero dependencies:** a single binary that needs nothing installed at
-  runtime, no Node.js, no OpenSSL, no ncurses; only the system C library that
-  every Linux has (the static musl build not even that)
-- Linux is the only supported platform
+- Zero dependencies: a single binary with nothing to install at runtime
+  (no Node.js, OpenSSL or ncurses), only the system C library; the static musl
+  build does not need even that
+- Linux, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
 - A terminal of at least 40x12 characters; 120x40 or larger shows every panel
   comfortably
-- If after running you see strange characters or question marks (`?`) set (for example in
-`~/.profile` the line: `export LANG=en_US.utf8 TERM=xterm-256color`
+- A UTF-8 locale: if you see strange characters or question marks (`?`), add
+  `export LANG=en_US.utf8 TERM=xterm-256color` to `~/.profile`
 
 ## Quick start
 
@@ -43,7 +45,7 @@ cd SatoshiTop
 cargo dev
 ```
 
-The widgets adapts to the size of the terminal:
+The panels adapt to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.gif)
 
@@ -51,30 +53,29 @@ Press `q`, `Esc` or `Ctrl-C` to quit.
 
 ## Installing
 
-Download and run the precompiled binary for your system (Debian 12 and 13,
-Ubuntu 22.04 and 24.04 on x86_64, Raspberry Pi OS 64-bit):
+Download and run the precompiled binary for your system, here Debian 13:
 
 ```sh
-curl -fL "https://github.com/st3b1t/SatoshiTop/releases/latest/download/satop-$os.tar.gz" | tar xz
-./satop-$os/satop
+curl -fL https://github.com/st3b1t/SatoshiTop/releases/latest/download/satop-debian-13-x86-64.tar.gz | tar xz
+./satop
 ```
 
-Other systems, the static build and building from source: see [docs/install.md](docs/install.md).
+For other systems, the static build and building from source, see [docs/install.md](docs/install.md).
 
 ## Usage
 
-Start `satop` on the machine whose resources you want to monitor, with the
-cookie file of Bitcoin Core (its path depends on the node's [datadir](https://github.com/bitcoin/bitcoin/blob/master/doc/init.md#configuration)):
+Run `satop` on the machine you want to monitor, with the cookie file of
+Bitcoin Core (its path depends on the node's [datadir](https://github.com/bitcoin/bitcoin/blob/master/doc/init.md#configuration)):
 
 ```sh
 satop --rpccookiefile=/home/<user>/.bitcoin/.cookie
 ```
 
-For user name and password instead of the cookie, see [Authentication](docs/config.md#authentication). To keep the settings in a
-configuration file:
+For user name and password instead of the cookie, see [Authentication](docs/config.md#authentication).
+To keep the settings in a configuration file:
 
 ```sh
-satop --confgen      # create a new commented ~/.satoprc, readable only by you
+satop --confgen      # create a commented ~/.satoprc, readable only by you
 ```
 
 ## Documentation
@@ -84,12 +85,12 @@ The full documentation is in [docs/README.md](docs/README.md).
 ## Credits and License
 
 SatoshiTop is written by [st3b1t](https://github.com/st3b1t).
-Proposals and bug reports go to its [issue tracker](https://github.com/st3b1t/SatoshiTop/issues).
-The License is MIT, see [LICENSE](LICENSE).
+Proposals and bug reports are welcome in the [issue tracker](https://github.com/st3b1t/SatoshiTop/issues).
+Released under the [MIT License](LICENSE).
 
 ## Donate
 
-Donate via Lightning Network Bolt12 ⚡ to incentivize features development and bug fixes.
+Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes.
 
 ![donate](https://github.com/st3b1t/st3b1t/raw/main/donate_bolt12.png)
 

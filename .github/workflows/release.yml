@@ -25,9 +25,8 @@ jobs:
       - name: Package
         run: |
           name="satop-${GITHUB_REF_NAME}-x86_64-linux-musl"
-          mkdir "$name"
-          cp target/x86_64-unknown-linux-musl/release/satop LICENSE README.md "$name/"
-          tar czf "$name.tar.gz" "$name"
+          tar czf "$name.tar.gz" -C target/x86_64-unknown-linux-musl/release satop \
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
       - name: Upload to the release
         env:

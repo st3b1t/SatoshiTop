@@ -57,10 +57,10 @@ jobs:
           objdump -T target/release/satop | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
       - name: Package
         run: |
-          mkdir "$ARTIFACT"
-          cp target/release/satop LICENSE README.md "$ARTIFACT/"
-          # A tar archive keeps the executable bit, which artifacts drop.
-          tar czf "$ARTIFACT.tar.gz" "$ARTIFACT"
+          # The binary and its license, at the top level of the archive. A tar
+          # archive keeps the executable bit, which artifacts drop.
+          tar czf "$ARTIFACT.tar.gz" -C target/release satop \
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}
@@ -96,9 +96,8 @@ jobs:
           objdump -T "target/$TARGET/release/satop" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
       - name: Package
         run: |
-          mkdir "$ARTIFACT"
-          cp "target/$TARGET/release/satop" LICENSE README.md "$ARTIFACT/"
-          tar czf "$ARTIFACT.tar.gz" "$ARTIFACT"
+          tar czf "$ARTIFACT.tar.gz" -C "target/$TARGET/release" satop \
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}
