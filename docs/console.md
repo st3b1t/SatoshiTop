@@ -122,8 +122,8 @@ sudo stty size </dev/tty8     # prints: rows columns
 
 | size (columns x rows) | result |
 |---|---|
-| below 40x12 | only the message `Terminal too small` / `WxH (min 40x12)` |
-| 40x12 to about 80x24 | every panel, with shortened labels and few rows per table |
+| below 40x13 | only the message `Terminal too small` / `WxH (min 40x13)` |
+| 40x13 to about 80x24 | every panel, with shortened labels and few rows per table |
 | 120x40 or more | every panel comfortably |
 
 ### Getting more rows and columns

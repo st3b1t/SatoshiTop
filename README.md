@@ -29,7 +29,7 @@ low-resolution, low-refresh displays.
   build does not need even that
 - Linux, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
-- A terminal of at least 40x12 characters; 120x40 or larger shows every panel
+- A terminal of at least 40x13 characters; 120x40 or larger shows every panel
   comfortably
 - A UTF-8 locale: if you see strange characters or question marks (`?`), add
   `export LANG=en_US.utf8 TERM=xterm-256color` to `~/.profile`
@@ -49,7 +49,7 @@ The panels adapt to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.gif)
 
-Press `q`, `Esc` or `Ctrl-C` to quit.
+The menu on the first row has one tab per page: move between them with the `←` and `→` keys. Press `q`, `Esc` or `Ctrl-C` to quit.
 
 ## Installing
 

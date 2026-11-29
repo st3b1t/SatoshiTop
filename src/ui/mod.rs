@@ -1,12 +1,24 @@
 //! Terminal UI: layout and panels. Views are pure functions of the app state.
 
+pub mod about;
 pub mod dashboard;
+pub mod menu;
 pub mod panels;
 pub mod widgets;
 
+use ratatui::Frame;
+use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::Line;
-use ratatui::widgets::Block;
+use ratatui::widgets::{Block, Paragraph};
+
+use crate::app::AppState;
+use menu::Tab;
+
+/// Smallest terminal the application is drawn in: the menu row above the
+/// smallest dashboard.
+pub const MIN_WIDTH: u16 = dashboard::MIN_WIDTH;
+pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 
 /// Border color of every panel: `#06989a`.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
@@ -21,13 +33,135 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
         .title(title)
 }
 
+/// Whether the application fits in `area`.
+pub fn fits(area: Rect) -> bool {
+    area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
+}
+
+/// Two short lines, to fit narrow terminals: `Terminal too small` and
+/// `35x10 (min 40x13)`.
+pub fn too_small_message(area: Rect) -> [String; 2] {
+    [
+        "Terminal too small".to_owned(),
+        format!(
+            "{}x{} (min {MIN_WIDTH}x{MIN_HEIGHT})",
+            area.width, area.height
+        ),
+    ]
+}
+
+/// Draws the whole screen: the menu on the first row, the selected page below.
+pub fn draw(frame: &mut Frame, state: &AppState) {
+    let area = frame.area();
+    if !fits(area) {
+        let height = area.height.min(2);
+        let y = area.y + (area.height - height) / 2;
+        let lines = Rect::new(area.x, y, area.width, height);
+        let message =
+            Paragraph::new(too_small_message(area).join("\n")).alignment(Alignment::Center);
+        frame.render_widget(message, lines);
+        return;
+    }
+    let menu_area = Rect {
+        height: menu::HEIGHT,
+        ..area
+    };
+    let page = Rect {
+        y: area.y + menu::HEIGHT,
+        height: area.height - menu::HEIGHT,
+        ..area
+    };
+    menu::render(frame, menu_area, state.tab);
+    match state.tab {
+        Tab::Dashboard => dashboard::draw(frame, page, state),
+        // Nothing to set yet: an empty page.
+        Tab::Settings => frame.render_widget(panel_block(Tab::Settings.label()), page),
+        Tab::About => about::render(frame, page, state),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
     use ratatui::buffer::Buffer;
-    use ratatui::layout::Rect;
     use ratatui::widgets::Widget;
 
     use super::*;
+
+    fn screen(width: u16, height: u16, state: &AppState) -> Vec<String> {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| draw(frame, state)).unwrap();
+        let buffer = terminal.backend().buffer();
+        (0..height)
+            .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
+            .collect()
+    }
+
+    fn state_on(tab: Tab) -> AppState {
+        let mut state = AppState::for_tests();
+        state.tab = tab;
+        state
+    }
+
+    #[test]
+    fn the_menu_is_above_the_dashboard() {
+        let rows = screen(80, 24, &state_on(Tab::Dashboard));
+        assert!(rows[0].contains("SatoshiTop v") && rows[0].contains("About"));
+        assert!(rows[1].starts_with("┌Cpu"), "{}", rows[1]);
+        assert!(rows[23].starts_with("└"), "{}", rows[23]);
+    }
+
+    #[test]
+    fn settings_is_an_empty_page() {
+        let rows = screen(80, 24, &state_on(Tab::Settings));
+        assert!(rows[1].starts_with("┌Settings"), "{}", rows[1]);
+        assert!(
+            rows[2..23]
+                .iter()
+                .all(|r| r.trim_matches(['│', ' ']).is_empty())
+        );
+        assert!(!rows.join("\n").contains("Cpu"));
+    }
+
+    #[test]
+    fn about_replaces_the_dashboard() {
+        let text = screen(80, 24, &state_on(Tab::About)).join("\n");
+        assert!(text.contains("┌About"), "{text}");
+        assert!(
+            text.contains("by st3b1t") && text.contains("License: MIT"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("Cpu") && !text.contains("Tor Network"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn small_terminals_get_a_message_on_every_tab() {
+        for tab in Tab::ALL {
+            let text = screen(35, 10, &state_on(tab)).join("\n");
+            assert!(text.contains("Terminal too small"), "{text}");
+            assert!(text.contains("35x10 (min 40x13)"), "{text}");
+            let text = screen(40, 12, &state_on(tab)).join("\n");
+            assert!(text.contains("40x12 (min 40x13)"), "{text}");
+            let text = screen(40, 13, &state_on(tab)).join("\n");
+            assert!(!text.contains("too small"), "{text}");
+        }
+    }
+
+    #[test]
+    fn no_size_panics_on_any_tab() {
+        for tab in Tab::ALL {
+            let state = state_on(tab);
+            for width in (0..=200).step_by(9) {
+                for height in (0..=60).step_by(4) {
+                    screen(width, height, &state);
+                }
+            }
+        }
+    }
 
     #[test]
     fn borders_use_the_panel_color() {

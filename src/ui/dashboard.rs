@@ -5,8 +5,7 @@
 //! panels share the rest on an 11-row by 12-column grid.
 
 use ratatui::Frame;
-use ratatui::layout::{Alignment, Rect};
-use ratatui::widgets::Paragraph;
+use ratatui::layout::Rect;
 
 use crate::app::AppState;
 use crate::ui::panel_block;
@@ -18,7 +17,7 @@ pub const GRID_COLS: u16 = 12;
 pub const GRID_ROWS: u16 = 11;
 /// Height of the Tor Network panel: border and one line of text.
 pub const TOR_HEIGHT: u16 = 3;
-/// Smallest terminal the dashboard is drawn in.
+/// Smallest area the dashboard is drawn in.
 pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 12;
 
@@ -62,11 +61,6 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::tor::TITLE, 11, 0, 1, 12),
 ];
 
-/// Whether the dashboard fits in `area`.
-pub fn fits(area: Rect) -> bool {
-    area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
-}
-
 /// The screen area of a panel. Grid edges are computed from cumulative
 /// positions, so adjacent panels never overlap or leave gaps.
 pub fn panel_rect(area: Rect, cell: &Cell) -> Rect {
@@ -85,30 +79,8 @@ pub fn panel_rect(area: Rect, cell: &Cell) -> Rect {
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
-/// Two short lines, to fit narrow terminals: `Terminal too small` and
-/// `35x10 (min 40x12)`.
-pub fn too_small_message(area: Rect) -> [String; 2] {
-    [
-        "Terminal too small".to_owned(),
-        format!(
-            "{}x{} (min {MIN_WIDTH}x{MIN_HEIGHT})",
-            area.width, area.height
-        ),
-    ]
-}
-
-/// Draws the whole dashboard.
-pub fn draw(frame: &mut Frame, state: &AppState) {
-    let area = frame.area();
-    if !fits(area) {
-        let height = area.height.min(2);
-        let y = area.y + (area.height - height) / 2;
-        let lines = Rect::new(area.x, y, area.width, height);
-        let message =
-            Paragraph::new(too_small_message(area).join("\n")).alignment(Alignment::Center);
-        frame.render_widget(message, lines);
-        return;
-    }
+/// Draws every panel inside `area`.
+pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     for cell in &PANELS {
         let rect = panel_rect(area, cell);
         if rect.width == 0 || rect.height == 0 {
@@ -230,7 +202,9 @@ mod tests {
 
     fn render(width: u16, height: u16, state: &AppState) -> String {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|frame| draw(frame, state)).unwrap();
+        terminal
+            .draw(|frame| crate::ui::draw(frame, state))
+            .unwrap();
         let buffer = terminal.backend().buffer();
         (0..height)
             .map(|y| {
@@ -312,13 +286,13 @@ mod tests {
     }
 
     #[test]
-    fn small_terminals_get_a_message() {
-        let screen = render(35, 10, &AppState::for_tests());
-        assert!(screen.contains("Terminal too small"), "{screen}");
-        assert!(screen.contains("35x10 (min 40x12)"), "{screen}");
-        assert!(!screen.contains("Cpu"), "{screen}");
-        let screen = render(40, 12, &AppState::for_tests());
-        assert!(screen.contains("Cpu"), "{screen}");
+    fn the_smallest_screen_still_shows_the_panels() {
+        let screen = render(
+            crate::ui::MIN_WIDTH,
+            crate::ui::MIN_HEIGHT,
+            &AppState::for_tests(),
+        );
+        assert!(screen.contains("Cpu") && screen.contains("Tor"), "{screen}");
     }
 
     /// Every size from nothing to large, with every panel full of data.

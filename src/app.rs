@@ -8,6 +8,7 @@
 //! node never blocks keys or redraws.
 
 use std::io;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -21,7 +22,8 @@ use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::config::Config;
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
-use crate::ui::dashboard;
+use crate::ui;
+use crate::ui::menu::Tab;
 
 /// How often each group of metrics is refreshed, as in the original.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +59,10 @@ pub struct AppState {
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
+    /// Path of the configuration file, shown in the About page.
+    pub conf: PathBuf,
+    /// The page selected in the menu.
+    pub tab: Tab,
 }
 
 impl AppState {
@@ -66,6 +72,8 @@ impl AppState {
             node: None,
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
+            conf: config.conf.clone(),
+            tab: Tab::default(),
         }
     }
 
@@ -81,10 +89,15 @@ impl AppState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Quit,
+    /// Select the menu tab on the left.
+    PrevTab,
+    /// Select the menu tab on the right.
+    NextTab,
     Nothing,
 }
 
-/// `q`, `Esc` and `Ctrl-C` quit, as in the original.
+/// `q`, `Esc` and `Ctrl-C` quit, as in the original; the left and right
+/// arrows move between the menu tabs.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
@@ -92,6 +105,8 @@ pub fn action_for(key: &KeyEvent) -> Action {
     match key.code {
         KeyCode::Char('q') | KeyCode::Esc => Action::Quit,
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
+        KeyCode::Left => Action::PrevTab,
+        KeyCode::Right => Action::NextTab,
         _ => Action::Nothing,
     }
 }
@@ -162,15 +177,16 @@ async fn event_loop(terminal: &mut DefaultTerminal, config: &Config) -> io::Resu
     let mut last_net = Instant::now();
 
     loop {
-        terminal.draw(|frame| dashboard::draw(frame, &state))?;
+        terminal.draw(|frame| ui::draw(frame, &state))?;
 
         tokio::select! {
             event = events.next() => match event {
-                Some(Ok(Event::Key(key))) => {
-                    if action_for(&key) == Action::Quit {
-                        return Ok(());
-                    }
-                }
+                Some(Ok(Event::Key(key))) => match action_for(&key) {
+                    Action::Quit => return Ok(()),
+                    Action::PrevTab => state.tab = state.tab.prev(),
+                    Action::NextTab => state.tab = state.tab.next(),
+                    Action::Nothing => {}
+                },
                 // Resize and other events: just redraw.
                 Some(Ok(_)) => {}
                 Some(Err(e)) => return Err(e),
@@ -236,6 +252,22 @@ mod tests {
         );
         assert_eq!(
             action_for(&key(KeyCode::Char('x'), KeyModifiers::NONE)),
+            Action::Nothing
+        );
+    }
+
+    #[test]
+    fn arrows_move_between_the_tabs() {
+        assert_eq!(
+            action_for(&key(KeyCode::Left, KeyModifiers::NONE)),
+            Action::PrevTab
+        );
+        assert_eq!(
+            action_for(&key(KeyCode::Right, KeyModifiers::NONE)),
+            Action::NextTab
+        );
+        assert_eq!(
+            action_for(&key(KeyCode::Up, KeyModifiers::NONE)),
             Action::Nothing
         );
     }
