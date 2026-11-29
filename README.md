@@ -33,8 +33,7 @@ as Tor and low-resolution, low-refresh monitors and LCDs.
 ## Quick start
 
 Try SatoshiTop on simulated data, with no Bitcoin full node and no
-configuration: every panel is fed by fake system metrics and fake RPC responses
-(see [Fake mode](docs/development.md#fake-mode)). It needs Rust 1.88 or later:
+configuration: every panel is fed by fake system metrics and fake RPC responses (see [Fake mode](docs/development.md#fake-mode)).
 
 ```sh
 git clone https://github.com/st3b1t/SatoshiTop.git
@@ -42,7 +41,7 @@ cd SatoshiTop
 cargo dev
 ```
 
-The dashboard adapts to the size of the terminal:
+The widgets adapts to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.gif)
 
