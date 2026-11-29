@@ -1,0 +1,37 @@
+# SatoshiTop documentation
+
+For an overview of SatoshiTop, see the [main README](../README.md).
+
+## [Installing](install.md)
+
+- [Precompiled binaries](install.md#precompiled-binaries)
+- [Compile from source](install.md#compile-from-source)
+- [Building on one machine, running on another](install.md#building-on-one-machine-running-on-another):
+  the static musl build
+
+## [Configuration](config.md)
+
+- [Options](config.md#options): command line and environment variables
+- [Authentication](config.md#authentication): cookie or user and password
+- [Configuration file .satoprc](config.md#configuration-file-satoprc)
+- [Examples](config.md#examples)
+- [Bitcoin Core RPC Configuration](config.md#bitcoin-core-rpc-configuration):
+  enabling RPC on the node, read-only access, a node on another machine
+
+## [Showing satop on the machine's console](console.md)
+
+- [Permissions on the tty device](console.md#permissions-on-the-tty-device)
+- [With systemd-run (recommended)](console.md#with-systemd-run-recommended),
+  also at boot
+- [Without root](console.md#without-root)
+- [Screen size: rows and columns](console.md#screen-size-rows-and-columns)
+- [Limits of the Linux console](console.md#limits-of-the-linux-console)
+
+## [Development](development.md)
+
+- [Requirements](development.md#requirements)
+- [Code layout](development.md#code-layout)
+- [Adding a feature](development.md#adding-a-feature): conventions, new node
+  values, system metrics and panels, [fake mode](development.md#fake-mode)
+- [Test environment](development.md#test-environment): unit tests, regtest, a
+  remote node through an SSH tunnel

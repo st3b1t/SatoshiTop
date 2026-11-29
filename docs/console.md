@@ -1,5 +1,9 @@
 # Showing satop on the machine's console
 
+> [!WARNING]
+> Work in progress: this page is still being written and tested, and may be
+> incomplete or change.
+
 How to start `satop` from a remote shell (SSH) and have it drawn on the screen
 attached to the machine: a virtual console such as `/dev/tty8`, typically a
 small display on a node without a desktop.
@@ -16,7 +20,7 @@ have the same size, the dashboard is laid out for the wrong one and the screen
 is garbled.
 
 The process must have the console as its controlling terminal, or none at all.
-The three ways below take care of that.
+The two ways below take care of that.
 
 ## Permissions on the tty device
 
@@ -45,8 +49,6 @@ depends on how you start `satop`:
 - **systemd-run, systemd unit:** nothing. systemd opens the device as root and
   hands it to the user given with `--uid` / `User=`, making that user its owner
   for as long as the service runs.
-- **openvt:** nothing. It opens the device as root and `satop` inherits it
-  already open.
 - **Without root:** you must own the device, that is, be logged in on that
   console; for a serial line, be a member of `dialout`
   (`sudo usermod -aG dialout "$USER"`, then log in again).
@@ -125,19 +127,6 @@ with `sudo systemctl stop satop`.
 To show console 8 at boot without typing `chvt`, add
 `ExecStartPre=+/usr/bin/chvt 8` to the `[Service]` section.
 
-## With openvt
-
-`openvt` runs a command on a virtual console and makes that console its
-controlling terminal:
-
-```sh
-sudo openvt -c 8 -s -- sudo -u "$USER" /usr/local/bin/satop
-```
-
-`-c 8` selects the console, `-s` switches the screen to it. The inner `sudo -u`
-runs `satop` as your user rather than as root. Stop it with `q` on the
-console's keyboard or with `pkill satop`.
-
 ## Without root
 
 Log in on `tty1` at the machine (the console then belongs to you, see
@@ -200,7 +189,7 @@ within a few seconds, without a restart.
 
 - **The screen is garbled, with lines wrapping:** `satop` was started with a
   plain redirection and uses the size of the remote terminal (see the first
-  section). Start it in one of the three ways above.
+  section). Start it in one of the two ways above.
 - **Serial lines** do not know the size of the display at the other end and
   report `0 0`. Set it by hand before starting `satop`, with the real size of
   the display:

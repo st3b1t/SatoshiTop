@@ -53,6 +53,15 @@ When `rpccookiefile` is set, it takes precedence over `rpcuser` and
   new cookie) does not require restarting `satop`.
 
 Without a cookie file, both `rpcuser` and `rpcpassword` are required in the configuration file.
+They can also be given on the command line:
+
+```sh
+ satop --rpcuser=<username> --rpcpassword=<password>
+```
+
+The leading space keeps the command, and the password, out of the shell
+history in most setups; the configuration file avoids the problem altogether.
+
 There is no default cookie path: set `rpccookiefile`
 explicitly. Credentials for `rpcuser`/`rpcpassword` can be generated with
 Bitcoin Core utility [rpcauth.py](https://github.com/bitcoin/bitcoin/blob/master/share/rpcauth/README.md).
