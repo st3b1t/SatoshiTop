@@ -30,9 +30,34 @@ as Tor and low-resolution, low-refresh monitors and LCDs.
 - If after running you see strange characters or question marks (`?`) set (for example in
 `~/.profile` the line: `export LANG=en_US.utf8 TERM=xterm-256color`
 
+## Quick start
+
+Try SatoshiTop on simulated data, with no Bitcoin full node and no
+configuration: every panel is fed by fake system metrics and fake RPC responses
+(see [Fake mode](docs/development.md#fake-mode)). It needs Rust 1.88 or later:
+
+```sh
+git clone https://github.com/st3b1t/SatoshiTop.git
+cd SatoshiTop
+cargo dev
+```
+
+The dashboard adapts to the size of the terminal:
+
+![Screenshot](docs/satoshitop-v3.gif)
+
 ## Installing
 
-Precompiled binaries or building from source: see [docs/install.md](docs/install.md).
+Download and run the precompiled binary for your system (Debian 12 and 13,
+Ubuntu 22.04 and 24.04 on x86_64, Raspberry Pi OS 64-bit):
+
+```sh
+curl -fL "https://github.com/st3b1t/SatoshiTop/releases/latest/download/satop-$os.tar.gz" | tar xz
+./satop-$os/satop
+```
+
+Other systems, the static build and building from source: see
+[docs/install.md](docs/install.md).
 
 ## Usage
 
