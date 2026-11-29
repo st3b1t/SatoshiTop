@@ -12,10 +12,11 @@ pub const TITLE: &str = "About";
 /// Lightning (Bolt12) offer for donations, the same as in the README.
 pub const DONATE_OFFER: &str = "lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878s98hg39x6ct93flx6jjkpcygfnqzmap67azxk5m792zhs0mg50z8vqgpqc4ecv0ff9klzlrru7uz95jylq9nfhzc5fpk0ezgu6490tr6rrwcqx06a2clgplqdqzfgd3x4h960zypk9md35uxh4suz3frxcz9dckyfm0gs5hl5lgxt8mgawyt63nsu4lzz0pvs95j825qfsvyxcuy9ntytqa7ljz70pcqletnnuklslxgx7zrj8ylrqqertseym9scshtsgcqe0tlyfhwynug9qve279l8j6txr72qr7qrnjrkm3lh7v23vpwlk298jgf34jlrl46s";
 
-/// Heads the offer when it is shown as text, where the QR code does not fit.
+/// Ends the line of text, right above the offer.
 pub const DONATE_LABEL: &str = "Donate via Lightning (Bolt12):";
 
-/// The line of text: program and version, author, project page, license.
+/// The line of text: program and version, author, project page, and the
+/// label of the donation offer shown below.
 pub fn line() -> String {
     format!(
         "SatoshiTop v{} - by st3b1t - github.com/st3b1t/SatoshiTop - {}",
@@ -70,7 +71,7 @@ pub fn render(frame: &mut Frame, area: Rect) {
             frame.render_widget(Qr(&qr), place);
         }
         // No room for the code: the offer as text, wrapped to the page.
-        None => frame.render_widget(centered(format!("{DONATE_OFFER}")), below),
+        None => frame.render_widget(centered(DONATE_OFFER.to_owned()), below),
     }
 }
 
@@ -82,13 +83,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_names_program_author_page_and_license() {
+    fn the_line_names_program_author_page_and_donation() {
         assert_eq!(
             line(),
             concat!(
                 "SatoshiTop v",
                 env!("CARGO_PKG_VERSION"),
-                " - by st3b1t - github.com/st3b1t/SatoshiTop - MIT"
+                " - by st3b1t - github.com/st3b1t/SatoshiTop - Donate via Lightning (Bolt12):"
             )
         );
     }
@@ -123,7 +124,8 @@ mod tests {
         assert!(rows[1].contains(&line()), "{}", rows[1]);
         let text = rows.join("\n");
         assert!(text.contains('▀') && text.contains('▄'), "{text}");
-        assert!(!text.contains(DONATE_LABEL), "{text}");
+        // The code, not the offer as text.
+        assert!(!text.contains("lno1"), "{text}");
         // Only the line and the code: every other row inside is blank.
         let used = rows[1..38]
             .iter()
@@ -141,8 +143,9 @@ mod tests {
         // As under the menu of an 80x24 terminal.
         let rows = page(80, 23);
         let text = rows.join("\n");
-        assert!(text.contains(&line()), "{text}");
-        assert!(text.contains(DONATE_LABEL), "{text}");
+        // The line wraps at this width.
+        assert!(text.contains("SatoshiTop v"), "{text}");
+        assert!(text.contains("Lightning (Bolt12):"), "{text}");
         assert!(!text.contains('▀'), "{text}");
         // The whole offer is there, wrapped over several rows.
         let inside: String = rows[1..22]
