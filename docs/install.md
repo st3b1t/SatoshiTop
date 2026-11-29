@@ -2,13 +2,21 @@
 
 ## Precompiled binaries
 
-Download the archive for your system from the releases page.
+Download the archive for your system from the [releases page](https://github.com/st3b1t/SatoshiTop/releases):
 
-Each archive holds the `satop` binary and its license, `satop.LICENSE`. Extract
-it and install the binary:
+| archive | system |
+|---|---|
+| `satop-<version>-x86_64-linux-gnu.tar.gz` | x86_64 with glibc 2.35 or later: Debian 12 and 13, Ubuntu 22.04 and 24.04 |
+| `satop-<version>-aarch64-linux-gnu.tar.gz` | 64-bit ARM: Raspberry Pi OS 64-bit |
+| `satop-<version>-x86_64-linux-portable.tar.gz` | any x86_64 Linux: a static binary, for older or other distributions |
+
+Each archive holds the `satop` binary and its license, `satop.LICENSE`. Check
+it against `SHA256SUMS`, from the same release, then extract it and install the
+binary:
 
 ```sh
-tar xzf satop-debian-12-x86-64.tar.gz
+sha256sum -c SHA256SUMS --ignore-missing
+tar xzf satop-3.0.0-x86_64-linux-gnu.tar.gz
 sudo install -m 0755 satop /usr/local/bin/satop
 satop --version
 ```
@@ -41,10 +49,19 @@ system it fails, for example from Ubuntu 24.04 to Debian 12:
 ./satop: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found
 ```
 
-Build a static binary with musl instead; it runs on any x86_64 Linux:
+Build a static binary with musl instead; it runs on any x86_64 Linux. It is
+the same build as the precompiled `satop-<version>-x86_64-linux-portable.tar.gz`:
 
 ```sh
 rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
 # binary in target/x86_64-unknown-linux-musl/release/satop
+```
+
+For a 64-bit ARM machine such as a Raspberry Pi, build on the machine itself or
+cross-compile with [cross](https://github.com/cross-rs/cross), as the precompiled `satop-<version>-aarch64-linux-gnu.tar.gz` is:
+
+```sh
+cross build --release --target aarch64-unknown-linux-gnu
+# binary in target/aarch64-unknown-linux-gnu/release/satop
 ```

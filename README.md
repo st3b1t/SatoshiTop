@@ -53,14 +53,14 @@ Press `q`, `Esc` or `Ctrl-C` to quit.
 
 ## Installing
 
-Download and run the precompiled binary for your system, here Debian 13:
+Download and run the precompiled binary, here for x86_64:
 
 ```sh
-curl -fL https://github.com/st3b1t/SatoshiTop/releases/latest/download/satop-debian-13-x86-64.tar.gz | tar xz
+curl -fL https://github.com/st3b1t/SatoshiTop/releases/download/v3.0.0/satop-3.0.0-x86_64-linux-gnu.tar.gz | tar xz
 ./satop
 ```
 
-For other systems, the static build and building from source, see [docs/install.md](docs/install.md).
+For other systems, the portable static build and building from source, see [docs/install.md](docs/install.md).
 
 ## Usage
 

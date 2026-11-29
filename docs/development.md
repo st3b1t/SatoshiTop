@@ -71,16 +71,17 @@ mark or preset in malevich that already does it.
 - `.github/workflows/` holds the GitHub Actions workflows:
   - `ci.yml`, on every push and pull request to `master`, runs the same checks
     with Rust 1.88 (`cargo fmt --check`, clippy with `-D warnings`, tests);
-  - `build.yml` and `release.yml` run on every pushed `v*` tag (`v3.0.1`,
-    `v3.1.0`, `v3.1.0-alpha.1`; a tag with a `-` suffix gives a GitHub
-    pre-release). They create the GitHub release of the tag if it does not
-    exist and attach the archives, each with its `.sha256`: `build.yml` the five
-    `satop-debian-13-x86-64`, `satop-debian-12-x86-64`,
-    `satop-ubuntu-24.04-x86-64`, `satop-ubuntu-22.04-x86-64` (built inside a
-    container of each distribution) and `satop-raspios-64-arm64` (built with
-    `cross`); `release.yml` the static `satop-<tag>-x86_64-linux-musl`.
+  - `build.yml` runs on every pushed `v*` tag (`v3.0.1`, `v3.1.0`,
+    `v3.1.0-alpha.1`; a tag with a `-` suffix gives a GitHub pre-release). It
+    creates the GitHub release of the tag if it does not exist and attaches
+    three archives, named like those of Bitcoin Core with the tag without its
+    `v` as version, and their `SHA256SUMS`:
+    `satop-<version>-x86_64-linux-gnu` (built inside an Ubuntu 22.04 container,
+    the oldest glibc supported), `satop-<version>-aarch64-linux-gnu` (built
+    with `cross`) and the static `satop-<version>-x86_64-linux-portable` (musl).
 
-  To publish a release: `git tag v3.1.0 && git push origin v3.1.0`.
+  To publish a release, update `version` in `Cargo.toml` and the download
+  command in `README.md`, then `git tag v3.1.0 && git push origin v3.1.0`.
 
 ### A new value from the node
 

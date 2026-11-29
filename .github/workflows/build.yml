@@ -1,9 +1,10 @@
-# Builds satop for each supported distribution from the same sources and the
-# same Cargo.toml:
-# - x86-64: inside a container of the distribution itself, so the binary is
-#   linked against its glibc and runs there and on newer releases;
-# - Raspberry Pi OS 64 bit: cross-compiled with cross, whose container has an
-#   older glibc than any Raspberry Pi OS release that supports arm64.
+# Builds satop from the same sources and the same Cargo.toml, and attaches the
+# archives to the release of the tag, named like those of Bitcoin Core:
+# - x86_64-linux-gnu: inside a container of the oldest supported distribution,
+#   so the binary is linked against its glibc and runs there and on newer ones;
+# - aarch64-linux-gnu (Raspberry Pi OS 64 bit): cross-compiled with cross, whose
+#   container has an older glibc than any Raspberry Pi OS release for arm64;
+# - x86_64-linux-portable: a static musl binary, for any x86_64 Linux.
 name: Build binaries
 
 on:
@@ -16,24 +17,11 @@ env:
   RUST_VERSION: '1.88'
 
 jobs:
-  x86-64:
-    name: satop-${{ matrix.platform }}-x86-64
+  x86_64-linux-gnu:
     runs-on: ubuntu-latest
-    container: ${{ matrix.image }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: debian-13
-            image: debian:13
-          - platform: debian-12
-            image: debian:12
-          - platform: ubuntu-24.04
-            image: ubuntu:24.04
-          - platform: ubuntu-22.04
-            image: ubuntu:22.04
-    env:
-      ARTIFACT: satop-${{ matrix.platform }}-x86-64
+    # Ubuntu 22.04 has the oldest glibc (2.35) among Debian 12 and 13 and
+    # Ubuntu 22.04 and 24.04.
+    container: ubuntu:22.04
     steps:
       - name: Install build tools
         run: |
@@ -57,6 +45,9 @@ jobs:
           objdump -T target/release/satop | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
       - name: Package
         run: |
+          # The version is the tag without its "v": satop-3.0.0-...
+          ARTIFACT="satop-${GITHUB_REF_NAME#v}-x86_64-linux-gnu"
+          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
           # The binary and its license, at the top level of the archive. A tar
           # archive keeps the executable bit, which artifacts drop.
           tar czf "$ARTIFACT.tar.gz" -C target/release satop \
@@ -67,11 +58,9 @@ jobs:
           path: ${{ env.ARTIFACT }}.tar.gz
           if-no-files-found: error
 
-  raspios-arm64:
-    name: satop-raspios-64-arm64
+  aarch64-linux-gnu:
     runs-on: ubuntu-latest
     env:
-      ARTIFACT: satop-raspios-64-arm64
       TARGET: aarch64-unknown-linux-gnu
       CROSS_VERSION: v0.2.5
     steps:
@@ -96,6 +85,8 @@ jobs:
           objdump -T "target/$TARGET/release/satop" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
       - name: Package
         run: |
+          ARTIFACT="satop-${GITHUB_REF_NAME#v}-aarch64-linux-gnu"
+          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
           tar czf "$ARTIFACT.tar.gz" -C "target/$TARGET/release" satop \
             --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
       - uses: actions/upload-artifact@v4
@@ -104,9 +95,38 @@ jobs:
           path: ${{ env.ARTIFACT }}.tar.gz
           if-no-files-found: error
 
-  # Attaches the five archives, each with its .sha256, to the release of the tag.
+  x86_64-linux-portable:
+    runs-on: ubuntu-latest
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust ${{ env.RUST_VERSION }}
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TARGET"
+          rustup default "$RUST_VERSION"
+      # A static binary runs on any x86_64 Linux, whatever its glibc.
+      - name: Build
+        run: cargo build --locked --release --target "$TARGET"
+      - name: Check the binary
+        run: |
+          "target/$TARGET/release/satop" -V
+          file "target/$TARGET/release/satop"
+      - name: Package
+        run: |
+          ARTIFACT="satop-${GITHUB_REF_NAME#v}-x86_64-linux-portable"
+          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
+          tar czf "$ARTIFACT.tar.gz" -C "target/$TARGET/release" satop \
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ env.ARTIFACT }}.tar.gz
+          if-no-files-found: error
+
+  # Attaches the three archives and their SHA256SUMS to the release of the tag.
   release:
-    needs: [x86-64, raspios-arm64]
+    needs: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-linux-portable]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,14 +141,14 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done
+        run: |
+          sha256sum satop-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
       - name: Upload to the release
         working-directory: dist
         run: |
           # A tag with a suffix (v3.1.0-alpha.1) is a pre-release, never "Latest".
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
-          # The other build workflow may have created it already.
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $pre \
-            || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" --clobber satop-*.tar.gz satop-*.tar.gz.sha256
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $pre
+          gh release upload "$GITHUB_REF_NAME" --clobber satop-*.tar.gz SHA256SUMS
