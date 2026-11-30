@@ -95,7 +95,7 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
                 .filter(|s| !s.is_empty()),
         ),
         line(
-            "UserAgent",
+            "Name",
             snapshot
                 .network
                 .as_ref()

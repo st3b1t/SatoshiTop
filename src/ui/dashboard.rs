@@ -55,8 +55,8 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::temp::TITLE, 3, 5, 3, 3),
     cell(panels::nodeinfo::TITLE, 6, 0, 2, 3),
     cell(panels::fees::TITLE, 6, 3, 2, 5),
-    cell(panels::mempool::TITLE, 8, 0, 3, 4),
-    cell(panels::blocks::TITLE, 8, 4, 3, 4),
+    cell(panels::mempool::TITLE, 8, 0, 3, 3),
+    cell(panels::blocks::TITLE, 8, 3, 3, 5),
     cell(panels::peers::TITLE, 7, 8, 4, 4),
     cell(panels::tor::TITLE, 11, 0, 1, 12),
 ];

@@ -77,9 +77,12 @@ the same build as the precompiled `satop-<version>-x86_64-linux-portable.tar.gz`
 
 ```sh
 rustup target add x86_64-unknown-linux-musl
-cargo build --release --target x86_64-unknown-linux-musl
+cargo compile-unknown-linux
 # binary in target/x86_64-unknown-linux-musl/release/satop
 ```
+
+`cargo compile-unknown-linux` is an alias defined in `.cargo/config.toml`, the
+same as `cargo build --release --locked --target x86_64-unknown-linux-musl`.
 
 For a 64-bit ARM machine such as a Raspberry Pi, build on the machine itself or
 cross-compile with [cross](https://github.com/cross-rs/cross), as the precompiled `satop-<version>-aarch64-linux-gnu.tar.gz` is:

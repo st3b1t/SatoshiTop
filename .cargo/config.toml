@@ -4,6 +4,6 @@ dev = [
   "--config", "env.FAKERPC=\"1\"",
   "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
 ]
-compile-unknown-linux = [
+musl = [
   "build", "--release", "--locked", "--target", "x86_64-unknown-linux-musl",
 ]

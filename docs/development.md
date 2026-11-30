@@ -10,6 +10,7 @@ feature and test it, with or without a Bitcoin node.
 | Rust | 1.88 or later, edition 2024 | building ([rustup](https://rustup.rs)) |
 | `rustfmt`, `clippy` | from the same toolchain | formatting and lints (`rustup component add rustfmt clippy`) |
 | tmux | any | optional: trying the dashboard at fixed sizes |
+| [cargo-watch](https://crates.io/crates/cargo-watch) | any | optional: running checks again at every save (`cargo install cargo-watch`) |
 | Node.js | 18 or later | optional: running the original for comparison |
 | Bitcoin Core | any recent release | optional: testing against a real node (regtest is enough) |
 
@@ -113,9 +114,6 @@ mark or preset in malevich that already does it.
 3. Show an empty `panel_block(TITLE)` until the data arrives, and the error in
    red if its field of the snapshot failed, like the other Bitcoin panels.
 
-
-`cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
-
 ### Fake mode
 
 Environment variables replace the real data sources with simulated data:
@@ -137,9 +135,15 @@ FAKESYS=1 cargo run                                    # real node, simulated sy
 FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
 ```
 
+`cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
 `FAKESYS=1 FAKERPC=1 cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
 everything simulated, faster refresh, and the final configuration printed on
 stderr before the dashboard starts.
+
+With [cargo-watch](#running-checks-at-every-save), `cargo watch -x dev` rebuilds
+and restarts the simulated dashboard at every save, so a change shows up
+without quitting and starting again by hand. Quit the dashboard with `q`
+before stopping `cargo watch` with `Ctrl-C`.
 
 The fake node sits at height 840004 and is syncing; its peers, blocks and
 mempool come from the fixtures. The fake system has 4 cores, 16 GiB of memory,
@@ -174,6 +178,23 @@ What is tested and how:
 Tests never change the process environment (`set_var` is unsafe in edition
 2024 and tests run in parallel): code that reads a variable takes it as a
 parameter.
+
+### Running checks at every save
+
+[cargo-watch](https://crates.io/crates/cargo-watch) runs cargo commands again
+whenever a file of the project changes (files ignored by git, like `target/`,
+do not count):
+
+```sh
+cargo watch -x test                                # the tests
+cargo watch -c -x 'clippy --all-targets' -x test   # lints, then tests, on a cleared screen
+cargo watch -x 'test fees'                         # only the tests about fees
+cargo watch -x dev                                 # the dashboard on simulated data, restarted
+```
+
+With `-x dev`, quit the dashboard with `q` before stopping `cargo watch` with
+`Ctrl-C`: a dashboard stopped by a restart does not restore the terminal, and
+`reset` brings it back.
 
 ### A real node on regtest
 
