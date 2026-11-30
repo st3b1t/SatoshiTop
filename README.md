@@ -29,8 +29,9 @@ low-resolution, low-refresh displays.
   build does not need even that
 - Linux, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
-- A terminal of at least 40x13 characters; 120x40 or larger shows every panel
-  comfortably
+- A terminal of at least 40x13 characters. The layout is designed for a 12-inch
+  display with a 100x37 terminal; it adapts reasonably well to other sizes, but
+  on very small screens some panels cannot show all of their content
 - A UTF-8 locale: if you see strange characters or question marks (`?`), add
   `export LANG=en_US.utf8 TERM=xterm-256color` to `~/.profile`
 
@@ -90,7 +91,7 @@ Released under the [MIT License](LICENSE).
 
 ## Donate
 
-Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes. The About tab of `satop` shows the same offer: as a QR code on terminals of at least 63x35 characters, as text on smaller ones.
+Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes. The About tab of `satop` shows the same offer: as a QR code on terminals of at least 63x37 characters, as a link to the picture and as text on smaller ones.
 
 ![donate](https://github.com/st3b1t/st3b1t/raw/main/donate_bolt12.png)
 

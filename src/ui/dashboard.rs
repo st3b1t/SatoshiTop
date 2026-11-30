@@ -49,15 +49,15 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
 pub const PANELS: [Cell; 12] = [
     cell(panels::cpu::TITLE, 0, 0, 3, 5),
     cell(panels::net::TITLE, 3, 0, 3, 5),
-    cell(panels::ram::TITLE, 0, 5, 4, 2),
-    cell(panels::disks::TITLE, 0, 7, 4, 5),
-    cell(panels::procs::TITLE, 4, 8, 4, 4),
-    cell(panels::temp::TITLE, 4, 5, 2, 3),
+    cell(panels::ram::TITLE, 0, 5, 3, 2),
+    cell(panels::disks::TITLE, 0, 7, 3, 5),
+    cell(panels::procs::TITLE, 3, 8, 4, 4),
+    cell(panels::temp::TITLE, 3, 5, 3, 3),
     cell(panels::nodeinfo::TITLE, 6, 0, 2, 3),
     cell(panels::fees::TITLE, 6, 3, 2, 5),
     cell(panels::mempool::TITLE, 8, 0, 3, 4),
     cell(panels::blocks::TITLE, 8, 4, 3, 4),
-    cell(panels::peers::TITLE, 8, 8, 3, 4),
+    cell(panels::peers::TITLE, 7, 8, 4, 4),
     cell(panels::tor::TITLE, 11, 0, 1, 12),
 ];
 

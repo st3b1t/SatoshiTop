@@ -7,8 +7,6 @@ use ratatui::layout::Rect;
 use crate::app::AppState;
 use crate::ui::render_centered;
 
-pub const TITLE: &str = "Settings";
-
 /// The text of the page, one entry per line. The password is masked.
 pub fn lines(state: &AppState) -> Vec<String> {
     let mut lines = vec![format!("Configuration file: {}", state.conf.display())];
@@ -41,7 +39,7 @@ pub fn lines(state: &AppState) -> Vec<String> {
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
-    render_centered(frame, area, TITLE, &lines(state));
+    render_centered(frame, area, &lines(state));
 }
 
 #[cfg(test)]

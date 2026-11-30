@@ -4,13 +4,16 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::ui::panel_block;
+use crate::ui::page_block;
 use crate::ui::widgets::qr::{Matrix, Qr};
-
-pub const TITLE: &str = "About";
 
 /// Lightning (Bolt12) offer for donations, the same as in the README.
 pub const DONATE_OFFER: &str = "lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878s98hg39x6ct93flx6jjkpcygfnqzmap67azxk5m792zhs0mg50z8vqgpqc4ecv0ff9klzlrru7uz95jylq9nfhzc5fpk0ezgu6490tr6rrwcqx06a2clgplqdqzfgd3x4h960zypk9md35uxh4suz3frxcz9dckyfm0gs5hl5lgxt8mgawyt63nsu4lzz0pvs95j825qfsvyxcuy9ntytqa7ljz70pcqletnnuklslxgx7zrj8ylrqqertseym9scshtsgcqe0tlyfhwynug9qve279l8j6txr72qr7qrnjrkm3lh7v23vpwlk298jgf34jlrl46s";
+
+/// Picture of the QR code of the offer, shown as a link where the code does
+/// not fit.
+pub const DONATE_URL: &str =
+    "https://raw.githubusercontent.com/st3b1t/st3b1t/main/donate_bolt12.png";
 
 /// Ends the line of text, right above the offer.
 pub const DONATE_LABEL: &str = "Donate via Lightning (Bolt12):";
@@ -31,18 +34,40 @@ pub fn donate_qr() -> Option<Matrix> {
     Matrix::encode(&DONATE_OFFER.to_uppercase())
 }
 
+/// Rows `text` takes when wrapped between words at `width` columns; a word
+/// longer than a row is cut.
+pub fn wrapped_rows(text: &str, width: u16) -> u16 {
+    let width = usize::from(width.max(1));
+    let (mut rows, mut used) = (1usize, 0usize);
+    for word in text.split_whitespace() {
+        let len = word.chars().count();
+        // One space before every word but the first of a row.
+        let needed = if used == 0 { len } else { used + 1 + len };
+        if needed <= width {
+            used = needed;
+        } else {
+            if used > 0 {
+                rows += 1;
+            }
+            // A long word fills whole rows and leaves its tail on the last.
+            rows += (len - 1) / width;
+            used = (len - 1) % width + 1;
+        }
+    }
+    u16::try_from(rows).unwrap_or(u16::MAX)
+}
+
 pub fn render(frame: &mut Frame, area: Rect) {
-    let block = panel_block(TITLE);
+    let block = page_block();
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.is_empty() {
         return;
     }
     let line = line();
-    // The line wraps on narrow pages.
-    let text_rows = (line.chars().count() as u16)
-        .div_ceil(inner.width)
-        .clamp(1, inner.height);
+    // The line wraps on narrow pages; an empty row separates it from what
+    // comes below.
+    let text_rows = (wrapped_rows(&line, inner.width) + 1).min(inner.height);
     let below = Rect {
         y: inner.y + text_rows,
         height: inner.height - text_rows,
@@ -53,7 +78,6 @@ pub fn render(frame: &mut Frame, area: Rect) {
             .alignment(Alignment::Center)
             .wrap(Wrap { trim: true })
     };
-    frame.render_widget(centered(line), inner);
 
     let qr = donate_qr().filter(|qr| {
         let (width, height) = qr.size();
@@ -68,10 +92,15 @@ pub fn render(frame: &mut Frame, area: Rect) {
                 width,
                 height,
             };
+            frame.render_widget(centered(line), inner);
             frame.render_widget(Qr(&qr), place);
         }
-        // No room for the code: the offer as text, wrapped to the page.
-        None => frame.render_widget(centered(DONATE_OFFER.to_owned()), below),
+        // No room for the code: the link to its picture, then the offer as
+        // text, each after an empty row, all wrapped to the page.
+        None => {
+            let text = format!("{line}\n\n{DONATE_URL}\n\n{DONATE_OFFER}");
+            frame.render_widget(centered(text), inner);
+        }
     }
 }
 
@@ -124,8 +153,11 @@ mod tests {
         assert!(rows[1].contains(&line()), "{}", rows[1]);
         let text = rows.join("\n");
         assert!(text.contains('▀') && text.contains('▄'), "{text}");
-        // The code, not the offer as text.
-        assert!(!text.contains("lno1"), "{text}");
+        // The code, not the link or the offer as text.
+        assert!(
+            !text.contains("lno1") && !text.contains("https://"),
+            "{text}"
+        );
         // Only the line and the code: every other row inside is blank.
         let used = rows[1..38]
             .iter()
@@ -136,23 +168,53 @@ mod tests {
             1 + 31 - 2,
             "line plus the code without its margin rows"
         );
+        assert!(rows[2].trim_matches(['│', ' ']).is_empty(), "{}", rows[2]);
+    }
+
+    /// The text inside the border, rows joined without the padding.
+    fn inside(rows: &[String]) -> String {
+        rows[1..rows.len() - 1]
+            .iter()
+            .map(|r| r.trim_matches(['│', ' ']))
+            .collect::<Vec<_>>()
+            .join("|")
     }
 
     #[test]
-    fn a_small_page_shows_the_line_and_the_offer_as_text() {
+    fn a_small_page_shows_the_line_the_link_and_the_offer() {
         // As under the menu of an 80x24 terminal.
         let rows = page(80, 23);
-        let text = rows.join("\n");
-        // The line wraps at this width.
-        assert!(text.contains("SatoshiTop v"), "{text}");
-        assert!(text.contains("Lightning (Bolt12):"), "{text}");
+        let text = inside(&rows);
         assert!(!text.contains('▀'), "{text}");
-        // The whole offer is there, wrapped over several rows.
-        let inside: String = rows[1..22]
-            .iter()
-            .map(|r| r.trim_matches(['│', ' ']))
-            .collect();
-        assert!(inside.ends_with(DONATE_OFFER), "{inside}");
+        // The line wraps at this width; then the link, then the whole offer.
+        let link = text.find(DONATE_URL).expect("the link on one row");
+        // An empty row before the link and one after it.
+        assert!(text[..link].ends_with("Lightning (Bolt12):||"), "{text}");
+        let after = &text[link + DONATE_URL.len()..];
+        assert!(after.starts_with("||lno1"), "{text}");
+        assert_eq!(after.replace('|', ""), DONATE_OFFER);
+    }
+
+    #[test]
+    fn nothing_is_hidden_when_the_line_wraps_between_words() {
+        // As under the menu of a 50x20 terminal: the line takes three rows.
+        let text = inside(&page(50, 19));
+        assert!(text.contains("Lightning (Bolt12):"), "{text}");
+        assert!(text.replace('|', "").contains(DONATE_URL), "{text}");
+        assert!(text.replace('|', "").ends_with(DONATE_OFFER), "{text}");
+    }
+
+    #[test]
+    fn wrapped_rows_counts_like_the_page() {
+        assert_eq!(wrapped_rows("", 10), 1);
+        assert_eq!(wrapped_rows("one two", 10), 1);
+        assert_eq!(wrapped_rows("one two three", 10), 2);
+        assert_eq!(wrapped_rows("abcdefghij", 10), 1);
+        assert_eq!(wrapped_rows("abcdefghijk", 10), 2);
+        assert_eq!(wrapped_rows("one abcdefghijklmnopqrstu", 10), 4);
+        assert_eq!(wrapped_rows(&line(), 48), 3);
+        assert_eq!(wrapped_rows(&line(), 98), 1);
+        assert_eq!(wrapped_rows("anything", 0), 8);
     }
 
     #[test]

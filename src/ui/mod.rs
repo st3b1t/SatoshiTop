@@ -34,10 +34,16 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
         .title(title)
 }
 
-/// A page of plain text: `lines` centered in a panel titled `title`,
-/// vertically too when there is room.
-pub fn render_centered(frame: &mut Frame, area: Rect, title: &str, lines: &[String]) {
-    let block = panel_block(title);
+/// The box around a whole page (Settings, About): the panel border without a
+/// title, since the menu already names the page.
+pub fn page_block() -> Block<'static> {
+    Block::bordered().border_style(Style::default().fg(BORDER_COLOR))
+}
+
+/// A page of plain text: `lines` centered in a [`page_block`], vertically too
+/// when there is room.
+pub fn render_centered(frame: &mut Frame, area: Rect, lines: &[String]) {
+    let block = page_block();
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.is_empty() {
@@ -135,8 +141,9 @@ mod tests {
 
     #[test]
     fn settings_shows_the_setup_of_this_instance() {
-        let text = screen(80, 24, &state_on(Tab::Settings)).join("\n");
-        assert!(text.contains("┌Settings"), "{text}");
+        let rows = screen(80, 24, &state_on(Tab::Settings));
+        assert_eq!(rows[1], format!("┌{}┐", "─".repeat(78)), "no title");
+        let text = rows.join("\n");
         for expected in [
             "Configuration file: /x",
             "Node: 127.0.0.1:8332",
@@ -149,8 +156,9 @@ mod tests {
 
     #[test]
     fn about_replaces_the_dashboard() {
-        let text = screen(80, 24, &state_on(Tab::About)).join("\n");
-        assert!(text.contains("┌About"), "{text}");
+        let rows = screen(80, 24, &state_on(Tab::About));
+        assert_eq!(rows[1], format!("┌{}┐", "─".repeat(78)), "no title");
+        let text = rows.join("\n");
         assert!(text.contains("by st3b1t"), "{text}");
         assert!(
             !text.contains("Cpu") && !text.contains("Tor Network") && !text.contains("Node:"),
