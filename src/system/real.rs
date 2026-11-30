@@ -82,6 +82,8 @@ impl SysSource for RealSys {
         RamSample {
             total: self.system.total_memory(),
             available: self.system.available_memory(),
+            swap_total: self.system.total_swap(),
+            swap_used: self.system.used_swap(),
         }
     }
 

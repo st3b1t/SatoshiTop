@@ -124,6 +124,30 @@ mod tests {
             .collect()
     }
 
+    /// The size the layout is designed for: a 100x37 terminal, whose first
+    /// row is the menu, leaves 100x36 to the dashboard.
+    #[test]
+    fn rects_at_100x37() {
+        let r = |x, y, w, h| Rect::new(x, y, w, h);
+        assert_eq!(
+            rects(100, 37 - crate::ui::menu::HEIGHT),
+            [
+                ("Cpu", r(0, 0, 41, 9)),
+                ("Network", r(0, 9, 41, 9)),
+                ("Ram", r(41, 0, 17, 9)),
+                ("Disks", r(58, 0, 42, 9)),
+                ("Processes", r(66, 9, 34, 12)),
+                ("Temperature", r(41, 9, 25, 9)),
+                ("Bitcoin Node", r(0, 18, 25, 6)),
+                ("Fees", r(25, 18, 41, 6)),
+                ("Mempool", r(0, 24, 33, 9)),
+                ("Blocks", r(33, 24, 33, 9)),
+                ("Peers", r(66, 21, 34, 12)),
+                ("Tor Network", r(0, 33, 100, 3)),
+            ]
+        );
+    }
+
     #[test]
     fn rects_at_80x24() {
         let r = |x, y, w, h| Rect::new(x, y, w, h);
@@ -132,15 +156,15 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 33, 5)),
                 ("Network", r(0, 5, 33, 6)),
-                ("Ram", r(33, 0, 13, 7)),
-                ("Disks", r(46, 0, 34, 7)),
-                ("Processes", r(53, 7, 27, 8)),
-                ("Temperature", r(33, 7, 20, 4)),
+                ("Ram", r(33, 0, 13, 5)),
+                ("Disks", r(46, 0, 34, 5)),
+                ("Processes", r(53, 5, 27, 8)),
+                ("Temperature", r(33, 5, 20, 6)),
                 ("Bitcoin Node", r(0, 11, 20, 4)),
                 ("Fees", r(20, 11, 33, 4)),
                 ("Mempool", r(0, 15, 26, 6)),
                 ("Blocks", r(26, 15, 27, 6)),
-                ("Peers", r(53, 15, 27, 6)),
+                ("Peers", r(53, 13, 27, 8)),
                 ("Tor Network", r(0, 21, 80, 3)),
             ]
         );
@@ -154,15 +178,15 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 16, 3)),
                 ("Network", r(0, 3, 16, 3)),
-                ("Ram", r(16, 0, 7, 4)),
-                ("Disks", r(23, 0, 17, 4)),
-                ("Processes", r(26, 4, 14, 4)),
-                ("Temperature", r(16, 4, 10, 2)),
+                ("Ram", r(16, 0, 7, 3)),
+                ("Disks", r(23, 0, 17, 3)),
+                ("Processes", r(26, 3, 14, 4)),
+                ("Temperature", r(16, 3, 10, 3)),
                 ("Bitcoin Node", r(0, 6, 10, 2)),
                 ("Fees", r(10, 6, 16, 2)),
                 ("Mempool", r(0, 8, 13, 4)),
                 ("Blocks", r(13, 8, 13, 4)),
-                ("Peers", r(26, 8, 14, 4)),
+                ("Peers", r(26, 7, 14, 5)),
                 ("Tor Network", r(0, 12, 40, 3)),
             ]
         );

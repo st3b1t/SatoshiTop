@@ -16,6 +16,8 @@ const PROCESSES: &str = include_str!("fixtures/sys-processes.json");
 const CORES: usize = 4;
 /// Simulated memory: 16 GiB.
 const RAM_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
+/// Simulated swap size.
+const SWAP_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
 /// Highest simulated process CPU load, as in the original (`rnd()*30`).
 const PROCESS_CPU_MAX: f64 = 30.0;
 
@@ -45,6 +47,7 @@ pub struct FakeSys {
     rng: Rng,
     cores: Vec<f64>,
     ram_used: f64,
+    swap_used: f64,
     rx_total: u64,
     tx_total: u64,
     temperature: f64,
@@ -60,6 +63,7 @@ impl FakeSys {
             .list;
         Self {
             ram_used: RAM_TOTAL as f64 * (0.3 + 0.4 * rng.next_f64()),
+            swap_used: SWAP_TOTAL as f64 * (0.05 + 0.3 * rng.next_f64()),
             rx_total: rng.below(1 << 40),
             tx_total: rng.below(1 << 38),
             temperature: 40.0 + rng.next_f64() * 30.0,
@@ -99,9 +103,13 @@ impl SysSource for FakeSys {
     fn ram(&mut self) -> RamSample {
         let total = RAM_TOTAL as f64;
         self.ram_used = self.wander(self.ram_used, total * 0.02, total * 0.1, total * 0.95);
+        let swap = SWAP_TOTAL as f64;
+        self.swap_used = self.wander(self.swap_used, swap * 0.01, 0.0, swap * 0.6);
         RamSample {
             total: RAM_TOTAL,
             available: RAM_TOTAL - self.ram_used as u64,
+            swap_total: SWAP_TOTAL,
+            swap_used: self.swap_used as u64,
         }
     }
 
@@ -155,6 +163,8 @@ mod sys_fake_tests {
         let ram = sys.ram();
         assert_eq!(ram.total, RAM_TOTAL);
         assert!((10.0..=95.0).contains(&ram.used_percent()));
+        assert_eq!(ram.swap_total, SWAP_TOTAL);
+        assert!((0.0..=60.0).contains(&ram.swap_percent().unwrap()));
 
         let first = sys.net();
         let second = sys.net();

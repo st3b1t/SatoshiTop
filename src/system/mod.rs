@@ -28,11 +28,14 @@ pub struct NetSample {
     pub tx_total: u64,
 }
 
-/// Memory, in bytes.
+/// Memory and swap, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RamSample {
     pub total: u64,
     pub available: u64,
+    /// Swap size; 0 without swap.
+    pub swap_total: u64,
+    pub swap_used: u64,
 }
 
 impl RamSample {
@@ -48,6 +51,11 @@ impl RamSample {
         } else {
             100.0 * self.used() as f64 / self.total as f64
         }
+    }
+
+    /// Swap in use, in percent (0–100); `None` without swap.
+    pub fn swap_percent(&self) -> Option<f64> {
+        (self.swap_total > 0).then(|| 100.0 * self.swap_used as f64 / self.swap_total as f64)
     }
 }
 
@@ -162,14 +170,20 @@ mod tests {
         let ram = RamSample {
             total: 16,
             available: 4,
+            swap_total: 8,
+            swap_used: 2,
         };
         assert_eq!(ram.used(), 12);
         assert_eq!(ram.used_percent(), 75.0);
+        assert_eq!(ram.swap_percent(), Some(25.0));
         let empty = RamSample {
             total: 0,
             available: 0,
+            swap_total: 0,
+            swap_used: 0,
         };
         assert_eq!(empty.used_percent(), 0.0);
+        assert_eq!(empty.swap_percent(), None);
     }
 
     #[test]

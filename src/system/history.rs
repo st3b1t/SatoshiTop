@@ -195,10 +195,14 @@ mod tests {
         history.push_ram(RamSample {
             total: 10,
             available: 5,
+            swap_total: 0,
+            swap_used: 0,
         });
         history.push_ram(RamSample {
             total: 10,
             available: 2,
+            swap_total: 0,
+            swap_used: 0,
         });
         assert_eq!(history.ram.unwrap().used(), 8);
         history.push_disks(vec![]);

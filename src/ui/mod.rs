@@ -8,6 +8,7 @@ pub mod settings;
 pub mod widgets;
 
 use ratatui::Frame;
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::Line;
@@ -38,6 +39,29 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
 /// title, since the menu already names the page.
 pub fn page_block() -> Block<'static> {
     Block::bordered().border_style(Style::default().fg(BORDER_COLOR))
+}
+
+/// Rows a malevich chart takes under its data: the x axis line and the row
+/// of its tick or band labels.
+pub const X_AXIS_ROWS: u16 = 2;
+
+/// Draws a malevich chart in `area` without its x axis, so the data fill the
+/// whole height. `draw` paints the chart into the area it is given, which is
+/// `area` grown by [`X_AXIS_ROWS`] at the bottom; it is drawn aside and only
+/// the rows of `area` are copied, so nothing spills below.
+pub fn draw_without_x_axis(frame: &mut Frame, area: Rect, draw: impl FnOnce(Rect, &mut Buffer)) {
+    let chart = Rect {
+        height: area.height + X_AXIS_ROWS,
+        ..area
+    };
+    let mut aside = Buffer::empty(chart);
+    draw(chart, &mut aside);
+    let buf = frame.buffer_mut();
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            buf[(x, y)] = aside[(x, y)].clone();
+        }
+    }
 }
 
 /// A page of plain text: `lines` centered in a [`page_block`], vertically too
