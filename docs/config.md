@@ -26,6 +26,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
+| `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
 | `-?`, `--help` | — | — | — | print help and exit |
 | `-V`, `--version` | — | — | — | print version and exit |
 

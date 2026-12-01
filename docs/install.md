@@ -40,6 +40,22 @@ sudo install -m 0755 target/release/satop /usr/local/bin/satop
 Or, only for the current user: `cargo install --path .` (into `~/.cargo/bin`).
 To uninstall: `sudo rm /usr/local/bin/satop` or `cargo uninstall satoshitop`.
 
+## Bash completion
+
+`satop --completion` prints the bash completion script, so that Tab completes
+the options. Install it for your user, or for everyone as root:
+
+```sh
+# your user
+mkdir -p ~/.local/share/bash-completion/completions
+satop --completion > ~/.local/share/bash-completion/completions/satop
+
+# everyone
+satop --completion | sudo tee /etc/bash_completion.d/satop >/dev/null
+```
+
+It takes effect in new shells; in the current one, `source <(satop --completion)`.
+
 ## Starting at boot
 
 To show `satop` on the machine's console at every boot (see [console.md](console.md)), install the systemd unit [scripts/satop.service](../scripts/satop.service):

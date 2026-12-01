@@ -89,6 +89,10 @@ pub struct Cli {
     #[arg(long)]
     pub confgen: bool,
 
+    /// Print the bash completion script and exit
+    #[arg(long)]
+    pub completion: bool,
+
     /// Verbose mode on; also accepts --verbose=true|false
     #[arg(
         short = 'v',
@@ -111,6 +115,20 @@ pub struct Cli {
     pub version: bool,
 }
 
+/// The bash completion script of `satop`, generated from the options above.
+pub fn bash_completion() -> String {
+    use clap::CommandFactory;
+
+    let mut script = Vec::new();
+    clap_complete::generate(
+        clap_complete::Shell::Bash,
+        &mut Cli::command(),
+        "satop",
+        &mut script,
+    );
+    String::from_utf8(script).expect("the completion script is UTF-8")
+}
+
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory;
@@ -127,6 +145,25 @@ mod tests {
     // are checked only for the error kind.
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("satop").chain(args.iter().copied()))
+    }
+
+    #[test]
+    fn completion_prints_a_bash_script_with_every_option() {
+        assert!(parse(&["--completion"]).unwrap().completion);
+        assert!(!parse(&[]).unwrap().completion);
+        let script = bash_completion();
+        assert!(script.contains("_satop()"), "{script}");
+        assert!(script.contains("complete -F _satop"), "{script}");
+        for option in [
+            "--rpcconnect",
+            "--rpccookiefile",
+            "--confgen",
+            "--completion",
+            "-?",
+            "-V",
+        ] {
+            assert!(script.contains(option), "missing {option}");
+        }
     }
 
     #[test]

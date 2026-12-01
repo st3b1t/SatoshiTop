@@ -15,6 +15,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    // Before reading the configuration, which the script does not need.
+    if cli.completion {
+        print!("{}", config::cli::bash_completion());
+        return ExitCode::SUCCESS;
+    }
+
     let config = match config::home_dir().and_then(|home| Config::load(&cli, &home)) {
         Ok(config) => config,
         Err(e) => {

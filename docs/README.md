@@ -6,6 +6,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 
 - [Precompiled binaries](install.md#precompiled-binaries)
 - [Compile from source](install.md#compile-from-source)
+- [Bash completion](install.md#bash-completion): `satop --completion`
 - [Starting at boot](install.md#starting-at-boot): the systemd unit in `scripts/satop.service`
 - [Building on one machine, running on another](install.md#building-on-one-machine-running-on-another):
   the static musl build
