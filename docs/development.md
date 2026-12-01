@@ -3,6 +3,9 @@
 How to set up a development environment, find your way in the code, add a
 feature and test it, with or without a Bitcoin node.
 
+The reference for the behaviour is the original Node.js version, in the
+[v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.
+
 ## Requirements
 
 | tool | version | needed for |
@@ -11,8 +14,6 @@ feature and test it, with or without a Bitcoin node.
 | `rustfmt`, `clippy` | from the same toolchain | formatting and lints (`rustup component add rustfmt clippy`) |
 | tmux | any | optional: trying the dashboard at fixed sizes |
 | [cargo-watch](https://crates.io/crates/cargo-watch) | any | optional: running checks again at every save (`cargo install cargo-watch`) |
-| Node.js | 18 or later | optional: running the original for comparison |
-| Bitcoin Core | any recent release | optional: testing against a real node (regtest is enough) |
 
 No C libraries are needed. Cargo downloads every dependency, including the
 charting library [malevich](https://crates.io/crates/malevich), then check that
@@ -21,10 +22,6 @@ everything is green:
 ```sh
 cargo build && cargo test && cargo clippy --all-targets
 ```
-
-The reference for the behaviour is the original Node.js version, in the
-[v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.
-If malevich lacks something, work around it in our code.
 
 ## Code layout
 
@@ -66,23 +63,6 @@ mark or preset in malevich that already does it.
 - Comments, doc comments and test messages are in English.
 - Panels use `ui::panel_block(title)` for their border, so all borders share
   `ui::BORDER_COLOR`.
-- A feature is done when `cargo build` and `cargo clippy --all-targets` give no
-  warnings, `cargo test` passes and `FAKESYS=1 FAKERPC=1 cargo run` shows it.
-  Run `cargo fmt` before committing.
-- `.github/workflows/` holds the GitHub Actions workflows:
-  - `ci.yml`, on every push and pull request to `master`, runs the same checks
-    with Rust 1.88 (`cargo fmt --check`, clippy with `-D warnings`, tests);
-  - `build.yml` runs on every pushed `v*` tag (`v3.0.1`, `v3.1.0`,
-    `v3.1.0-alpha.1`; a tag with a `-` suffix gives a GitHub pre-release). It
-    creates the GitHub release of the tag if it does not exist and attaches
-    three archives, named like those of Bitcoin Core with the tag without its
-    `v` as version, and their `SHA256SUMS`:
-    `satop-<version>-x86_64-linux-gnu` (built inside an Ubuntu 22.04 container,
-    the oldest glibc supported), `satop-<version>-aarch64-linux-gnu` (built
-    with `cross`) and the static `satop-<version>-x86_64-linux-portable` (musl).
-
-  To publish a release, update `version` in `Cargo.toml` and the download
-  command in `README.md`, then `git tag v3.1.0 && git push origin v3.1.0`.
 
 ### A new value from the node
 
