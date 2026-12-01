@@ -48,69 +48,104 @@ pub const SWAP_COLOR: Color = Color::BrightYellow;
 /// the bar's color as its background.
 const PERCENT_COLOR: Color = Color::Black;
 
-/// Width of the x axis the bars sit on; the axis itself is not drawn.
-const X_SPAN: f64 = 10.0;
+/// Columns left of the bars taken by the y axis and its labels (`100 ┤`).
+const Y_AXIS_COLUMNS: u16 = 5;
 
-/// One bar: its value, color, and center and width on the x axis.
+/// Columns every bar gets on top of its share of the width.
+const EXTRA_BAR_COLUMNS: u16 = 1;
+
+/// One bar: its value, color, and first column and width on the x axis,
+/// which counts one unit per column.
 struct Bar {
     percent: f64,
     color: Color,
-    center: f64,
-    width: f64,
+    left: u16,
+    width: u16,
 }
 
-/// The bars: memory, then swap when there is one. The swap bar is half as
-/// wide as the memory one, with a gap between the two; alone, the memory bar
-/// sits in the middle.
-fn bars(ram: &RamSample) -> Vec<Bar> {
-    let memory = |center, width| Bar {
+impl Bar {
+    fn center(&self) -> f64 {
+        f64::from(self.left) + f64::from(self.width) / 2.0
+    }
+}
+
+/// The bars, `columns` wide in all: memory, then swap when there is one, half
+/// as wide as the memory bar, with at least one blank column between the two.
+/// Alone, the memory bar sits in the middle. Each bar takes its share of the
+/// width plus [`EXTRA_BAR_COLUMNS`], when they fit.
+fn bars(ram: &RamSample, columns: u16) -> Vec<Bar> {
+    let share = |fraction: f64| (fraction * f64::from(columns)).round() as u16;
+    let memory = |left, width| Bar {
         percent: percent(ram),
         color: RAM_COLOR,
-        center,
+        left,
         width,
     };
-    match swap_percent(ram) {
-        None => vec![memory(X_SPAN / 2.0, 6.0)],
-        Some(swap) => vec![
-            memory(3.0, 4.0),
-            Bar {
-                percent: swap,
-                color: SWAP_COLOR,
-                center: 7.5,
-                width: 2.0,
-            },
-        ],
-    }
+    let Some(swap) = swap_percent(ram) else {
+        let width = (share(0.6) + EXTRA_BAR_COLUMNS).clamp(1, columns.max(1));
+        return vec![memory(columns.saturating_sub(width) / 2, width)];
+    };
+    let layout = |extra: u16| {
+        let left = share(0.1);
+        let width = share(0.4).max(1) + extra;
+        let swap_left = share(0.65).max(left + width + 1);
+        let swap_width = share(0.2).max(1) + extra;
+        (swap_left + swap_width <= columns).then_some((left, width, swap_left, swap_width))
+    };
+    // Too narrow for the extra column: the shares alone, then one column each.
+    let (left, width, swap_left, swap_width) = layout(EXTRA_BAR_COLUMNS)
+        .or_else(|| layout(0))
+        .unwrap_or((0, 1, 2, 1));
+    vec![
+        memory(left, width),
+        Bar {
+            percent: swap,
+            color: SWAP_COLOR,
+            left: swap_left,
+            width: swap_width,
+        },
+    ]
 }
 
 /// The percents written in the bars, in bar order: `46%`.
 pub fn percent_texts(ram: &RamSample) -> Vec<String> {
-    bars(ram)
+    bars(ram, 10)
         .iter()
         .map(|b| format!("{:.0}%", b.percent))
         .collect()
 }
 
 /// One bar per value on a 0–100 axis (memory, then the narrower swap), for an
-/// area `rows` tall. The percent of bar `i` is written inside it, on the
-/// lowest row, when `shown[i]` is true.
-pub fn ram_plot(ram: &RamSample, rows: u16, shown: &[bool]) -> Plot<'static> {
+/// area `width` columns by `rows` tall; every bar is at least one row tall. The percent of bar `i` is written
+/// inside it, on the lowest row, when `shown[i]` is true.
+pub fn ram_plot(ram: &RamSample, (width, rows): (u16, u16), shown: &[bool]) -> Plot<'static> {
+    let columns = width.saturating_sub(Y_AXIS_COLUMNS).max(1);
     // The axis and its labels take two rows; the text goes in the middle of
     // the lowest of the others.
     let data_rows = f64::from(rows.saturating_sub(2).max(1));
-    let bottom_row = 100.0 / data_rows / 2.0;
+    let one_row = 100.0 / data_rows;
+    let bottom_row = one_row / 2.0;
     let mut plot = Plot::new();
-    for (i, (bar, text)) in bars(ram).iter().zip(percent_texts(ram)).enumerate() {
-        plot = plot.layer(Bars::at([bar.center], bar.width, [bar.percent]).color(bar.color));
+    for (i, (bar, text)) in bars(ram, columns)
+        .iter()
+        .zip(percent_texts(ram))
+        .enumerate()
+    {
+        // At least one row tall, even near 0%, so the percent written on the
+        // lowest row always has the bar under it.
+        let height = bar.percent.max(one_row);
+        plot =
+            plot.layer(Bars::at([bar.center()], f64::from(bar.width), [height]).color(bar.color));
         if shown.get(i).copied().unwrap_or(false) {
             plot = plot.layer(
-                Text::at(bar.center, bottom_row, text)
+                Text::at(bar.center(), bottom_row, text)
                     .align(Align::Center)
                     .color(PERCENT_COLOR),
             );
         }
     }
-    plot.x_domain(0.0, X_SPAN).y_domain(0.0, 100.0)
+    // One unit per column, so the bars sit on whole columns.
+    plot.x_domain(0.0, f64::from(columns)).y_domain(0.0, 100.0)
 }
 
 /// Whether `text` is written whole on some row of `area`, every character on
@@ -141,11 +176,15 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
         let texts = percent_texts(ram);
         draw_without_x_axis(frame, inner, |chart, buf| {
             let all = vec![true; texts.len()];
-            ram_plot(ram, rows, &all).widget().render(chart, buf);
+            ram_plot(ram, (chart.width, rows), &all)
+                .widget()
+                .render(chart, buf);
             let fits: Vec<bool> = texts.iter().map(|t| inside_a_bar(buf, chart, t)).collect();
             if fits != all {
                 buf.reset();
-                ram_plot(ram, rows, &fits).widget().render(chart, buf);
+                ram_plot(ram, (chart.width, rows), &fits)
+                    .widget()
+                    .render(chart, buf);
             }
         });
     }
@@ -190,8 +229,8 @@ mod tests {
     #[test]
     fn the_percent_is_inside_the_bar_at_the_bottom() {
         for rows in [5, 9, 16, 30] {
-            let rendered =
-                ram_plot(&NO_SWAP, rows, &[true]).render(&malevich::Frame::plain(14, rows.into()));
+            let rendered = ram_plot(&NO_SWAP, (14, rows), &[true])
+                .render(&malevich::Frame::plain(14, rows.into()));
             assert_percent_at_the_bottom(&rendered);
         }
     }
@@ -298,19 +337,61 @@ mod tests {
 
     #[test]
     fn each_percent_only_if_it_fits_in_its_bar() {
-        // As in a 100x37 terminal: the memory bar is wide enough for "46%",
-        // the narrower swap bar is not.
-        let (rows, _) = panel(RAM, 17, 9);
+        // As in a 100x37 terminal: both bars are wide enough.
+        let (rows, _) = panel(RAM, 20, 9);
+        assert!(
+            rows[7].contains("46%") && rows[7].contains("25%"),
+            "{}",
+            rows[7]
+        );
+        // Narrower, the swap bar has no room for its percent.
+        let (rows, _) = panel(RAM, 16, 9);
         let inside = rows[1..8].join("\n");
         assert!(inside.contains("46%"), "{inside}");
         assert!(!inside.contains("25%"), "{inside}");
-        // Wider, both fit.
-        let (rows, _) = panel(RAM, 25, 12);
-        assert!(
-            rows[10].contains("46%") && rows[10].contains("25%"),
-            "{}",
-            rows[10]
-        );
+    }
+
+    #[test]
+    fn an_almost_empty_swap_still_shows_its_percent() {
+        // 0% of swap in use: the bar is one row tall, so "0%" has it under.
+        let idle = RamSample {
+            swap_used: 0,
+            ..RAM
+        };
+        let (rows, buffer) = panel(idle, 20, 9);
+        assert!(rows[7].contains("0%"), "{}", rows[7]);
+        let x = rows[7]
+            .rfind("0%")
+            .map(|i| rows[7][..i].chars().count())
+            .unwrap();
+        assert_eq!(buffer[(x as u16, 7)].bg, ratatui::style::Color::LightYellow);
+        // The row above stays empty: the bar is only one row tall.
+        let above: String = rows[6].chars().skip(x - 1).collect();
+        assert!(!above.contains('█'), "{}", rows[6]);
+    }
+
+    #[test]
+    fn each_bar_gets_one_more_column_than_its_share() {
+        // A 20-column panel leaves 13 columns to the bars: shares of 5 and 3
+        // columns (40% and 20%), plus one each, with a blank column between.
+        assert_eq!(bars_of(&RAM, 13), [(1, 6), (8, 4)]);
+        // Without swap, one bar in the middle.
+        let alone = bars_of(&NO_SWAP, 13);
+        assert_eq!(alone, [(2, 9)]);
+        // Never past the right edge, never touching, at any width.
+        for columns in 1..60 {
+            let spans = bars_of(&RAM, columns);
+            let (memory, swap) = (spans[0], spans[1]);
+            assert!(swap.0 + swap.1 <= columns.max(3), "{columns}: {spans:?}");
+            assert!(swap.0 > memory.0 + memory.1, "{columns}: {spans:?}");
+        }
+    }
+
+    fn bars_of(ram: &RamSample, columns: u16) -> Vec<(u16, u16)> {
+        bars(ram, columns)
+            .iter()
+            .map(|b| (b.left, b.width))
+            .collect()
     }
 
     #[test]

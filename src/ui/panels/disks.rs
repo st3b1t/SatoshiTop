@@ -1,6 +1,7 @@
 //! Disks panel, ported from `lib/system/disk.js`. The original donut becomes
 //! one horizontal bar per mount point on a 0–100% axis.
 
+use malevich::scale::Unit;
 use malevich::{Align, Bars, Color, Plot, Text};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -51,9 +52,13 @@ pub fn percent(disk: &DiskSample) -> String {
 /// bar takes the bar's color as its background.
 const PERCENT_COLOR: Color = Color::Black;
 
-/// One bar per disk, each in its palette color (one layer per bar: `color_by`
-/// would use another palette and add a legend), with its percent inside, at
-/// the left. `None` without disks.
+/// Bytes in a gigabyte, the unit of the x axis.
+const GB: f64 = 1e9;
+
+/// One bar per disk, as long as the space in use, each in its palette color
+/// (one layer per bar: `color_by` would use another palette and add a
+/// legend), with its percent inside, at the left. The x axis is in
+/// gigabytes, up to the size of the largest disk. `None` without disks.
 pub fn disks_plot(disks: &[DiskSample]) -> Option<Plot<'static>> {
     let disks = visible(disks);
     if disks.is_empty() {
@@ -65,7 +70,7 @@ pub fn disks_plot(disks: &[DiskSample]) -> Option<Plot<'static>> {
         .enumerate()
         .fold(Plot::new(), |plot, (i, disk)| {
             let mut values = vec![f64::NAN; disks.len()];
-            values[i] = disk.use_percent();
+            values[i] = disk.used as f64 / GB;
             plot.layer(
                 Bars::new(labels.clone(), values)
                     .horizontal()
@@ -77,7 +82,11 @@ pub fn disks_plot(disks: &[DiskSample]) -> Option<Plot<'static>> {
                     .color(PERCENT_COLOR),
             )
         });
-    Some(plot.x_domain(0.0, 100.0))
+    let largest = disks.iter().map(|d| d.total).max().unwrap_or(0) as f64 / GB;
+    Some(
+        plot.x_domain(0.0, largest.max(f64::MIN_POSITIVE))
+            .x_unit(Unit::suffix("GB")),
+    )
 }
 
 pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
@@ -159,7 +168,38 @@ mod tests {
         assert!(rendered.contains("/ ┤98%"), "{rendered}");
         assert!(rendered.contains("/data ┤26%"), "{rendered}");
         assert!(!rendered.contains("efi"), "{rendered}");
-        assert!(rendered.contains("100"), "{rendered}");
+    }
+
+    #[test]
+    fn bars_are_as_long_as_the_space_in_use_in_gigabytes() {
+        let gb = 1_000_000_000;
+        let sized = |mount: &str, total: u64, used: u64| DiskSample {
+            total: total * gb,
+            used: used * gb,
+            ..disk(mount, 0)
+        };
+        // A 500 GB disk half full and a 2000 GB one a quarter full: the same
+        // 25%/50% would draw the bars the other way round on a percent axis.
+        let disks = [sized("/", 500, 250), sized("/data", 2000, 500)];
+        let rendered = disks_plot(&disks)
+            .unwrap()
+            .render(&malevich::Frame::plain(60, 7));
+        assert!(rendered.contains("GB"), "{rendered}");
+        assert!(
+            rendered.contains("50%") && rendered.contains("25%"),
+            "{rendered}"
+        );
+        let bar = |mount: &str| {
+            let row = rendered
+                .lines()
+                .find(|l| l.contains(&format!("{mount} ┤")))
+                .unwrap();
+            row.chars()
+                .filter(|c| "▏▎▍▌▋▊▉█%0123456789".contains(*c))
+                .count()
+        };
+        // 500 GB in use is twice as long as 250 GB.
+        assert!(bar("/data") > bar("/"), "{rendered}");
     }
 
     #[test]
