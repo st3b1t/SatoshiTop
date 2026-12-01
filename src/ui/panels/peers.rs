@@ -1,4 +1,4 @@
-//! Peers panel, ported from `lib/bitcoin/peers.js`.
+//! Peers panel: the connected peers, most recently active first.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -11,13 +11,13 @@ use crate::ui::panel_block;
 
 pub const TITLE: &str = "Peers";
 pub const HEADERS: [&str; 2] = ["UserAgent", "Address"];
-/// Width of the user agent column, as in the original (`columnWidth: [18, 30]`).
+/// Width of the user agent column.
 const AGENT_WIDTH: u16 = 18;
 
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let peers = match snapshot {
         Some(snapshot) if snapshot.connection_error().is_none() => &snapshot.peers,
-        // Nothing yet, or no node: an empty box, as in the original.
+        // Nothing yet, or no node: an empty box.
         _ => {
             frame.render_widget(panel_block(TITLE), area);
             return;
@@ -33,8 +33,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
             return;
         }
     };
-    // The address column takes the rest of the width (the original uses a
-    // fixed 30 and a TODO to follow the screen width).
+    // The address column takes the rest of the width.
     let address_width = area.width.saturating_sub(2 + AGENT_WIDTH) as usize;
     let visible = area.height.saturating_sub(3) as usize;
     let rows = peer_rows(peers, address_width)
@@ -44,7 +43,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let table = Table::new(rows, [Constraint::Length(AGENT_WIDTH), Constraint::Fill(1)])
         .header(Row::new(HEADERS))
         .column_spacing(0)
-        // Rows are green in the original table widget.
+        // Rows in green.
         .style(Style::default().fg(Color::Green))
         .block(panel_block(title(peers)));
     frame.render_widget(table, area);

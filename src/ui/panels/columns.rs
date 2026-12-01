@@ -1,5 +1,5 @@
-//! Column chart with text, the shared shape of the Fees and Blocks panels
-//! (the custom `block` widget of the original): one bar per column, text
+//! Column chart with text, the shared shape of the Fees and Blocks panels:
+//! one bar per column, text
 //! lines inside the bar from its foot, and a title under it.
 //!
 //! malevich draws it: bars at whole-column positions on an x axis one unit

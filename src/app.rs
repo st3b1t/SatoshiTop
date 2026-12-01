@@ -1,5 +1,4 @@
-//! The application: state, scheduler and event loop, ported from
-//! `lib/satop.js` and the `setInterval` calls of every panel.
+//! The application: state, scheduler and event loop.
 //!
 //! Everything runs on one tokio `current_thread` runtime, in a single
 //! `tokio::select!` over keys, the system timers, the RPC timer and the RPC
@@ -25,7 +24,7 @@ use crate::system::{AnySys, SysSource};
 use crate::ui;
 use crate::ui::menu::Tab;
 
-/// How often each group of metrics is refreshed, as in the original.
+/// How often each group of metrics is refreshed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cadence {
     /// `intervalsys/3`: cpu, network, ram.
@@ -99,7 +98,7 @@ pub enum Action {
     Nothing,
 }
 
-/// `q`, `Esc` and `Ctrl-C` quit, as in the original; the left and right
+/// `q`, `Esc` and `Ctrl-C` quit; the left and right
 /// arrows move between the menu tabs.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
@@ -236,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn quit_keys_match_the_original() {
+    fn quit_keys() {
         assert_eq!(
             action_for(&key(KeyCode::Char('q'), KeyModifiers::NONE)),
             Action::Quit

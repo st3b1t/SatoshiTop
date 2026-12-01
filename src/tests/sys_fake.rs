@@ -1,7 +1,7 @@
-//! Simulated machine for `FAKESYS` (`FAKEMODE` in the original), ported from `test/sys-fake.js`.
+//! Simulated machine for `FAKESYS`.
 //!
-//! The original simulates only disks and processes; here every metric is
-//! simulated, so that the dashboard is reproducible in containers, CI and VMs.
+//! Every metric is simulated, so that the dashboard is reproducible in
+//! containers, CI and VMs.
 
 use serde::Deserialize;
 
@@ -18,10 +18,10 @@ const CORES: usize = 4;
 const RAM_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
 /// Simulated swap size.
 const SWAP_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
-/// Highest simulated process CPU load, as in the original (`rnd()*30`).
+/// Highest simulated process CPU load.
 const PROCESS_CPU_MAX: f64 = 30.0;
 
-/// The three file systems of the original fake, with its size and use
+/// The three simulated file systems, with their size and use
 /// percent (`/boot/efi` included: the panel hides it).
 const DISKS: [(&str, &str, u64, f64); 3] = [
     ("/dev/nvme0n1p3", "/", 398_394_933_248, 97.89),

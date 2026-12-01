@@ -1,4 +1,4 @@
-//! Entry point of `satop`, ported from `bin/satop` and `lib/cli.js`.
+//! Entry point of `satop`.
 
 use std::process::ExitCode;
 

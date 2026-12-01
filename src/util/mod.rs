@@ -1,10 +1,10 @@
-//! Small helpers shared by the panels, ported from `lib/utils/index.js`.
+//! Small helpers shared by the panels.
 
 pub mod human;
 
 use malevich::Color;
 
-/// Series palette, in the original order. Panels cycle through it (`i % 6`).
+/// Series palette. Panels cycle through it (`i % 6`).
 pub const COLORS: [Color; 6] = [
     Color::Magenta,
     Color::Cyan,
@@ -16,9 +16,8 @@ pub const COLORS: [Color; 6] = [
 
 /// Shortens `s` to at most `max` characters, ending with `...` when cut.
 ///
-/// Counts characters rather than UTF-16 units. Unlike the original, which
-/// returns a string longer than the input when `max < 3`, the result never
-/// exceeds `max` characters: below 3 the text is cut without the ellipsis.
+/// Counts characters. The result never exceeds `max` characters: below 3
+/// the text is cut without the ellipsis.
 pub fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         return s.to_owned();
@@ -36,7 +35,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colors_follow_the_original_order() {
+    fn colors_order() {
         assert_eq!(COLORS[0], Color::Magenta);
         assert_eq!(COLORS[5], Color::Red);
     }
@@ -52,7 +51,6 @@ mod tests {
 
     #[test]
     fn truncate_never_exceeds_max() {
-        // JavaScript gives "abcde..." and "abc..." here.
         assert_eq!(truncate("abcdef", 2), "ab");
         assert_eq!(truncate("abcdef", 0), "");
     }

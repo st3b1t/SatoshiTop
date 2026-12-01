@@ -1,6 +1,5 @@
 //! Simulated data sources for developing without a Bitcoin node (`FAKERPC`)
-//! or on a machine without real metrics (`FAKESYS`, `FAKEMODE` in the original), ported from
-//! `test/`.
+//! or on a machine without real metrics (`FAKESYS`).
 
 pub mod rpc_fake;
 pub mod sys_fake;
@@ -39,7 +38,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    /// Uniform in `[0, 1)`, like `Math.random()`.
+    /// Uniform in `[0, 1)`.
     pub fn next_f64(&mut self) -> f64 {
         (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
     }

@@ -1,5 +1,4 @@
-//! Node info, ported from `lib/bitcoin/nodeinfo.js` and the `status` helper
-//! of `lib/bitcoin/rpc.js`.
+//! Node info: the lines of the Bitcoin Node panel and the sync status.
 
 use super::snapshot::NodeSnapshot;
 use super::types::BlockchainInfo;
@@ -46,7 +45,6 @@ impl NodeStatus {
 impl std::fmt::Display for NodeStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            // Texts of the original.
             Self::Syncing(percent) => write!(f, "Syncing {percent}%"),
             Self::Behind(blocks) => write!(f, "Behind {blocks} blocks"),
             Self::Synched => f.write_str("Synched"),
@@ -64,7 +62,7 @@ pub struct NodeLine {
 }
 
 /// The four lines: Blocks, Status, UpTime, Name (the user agent of the node). A field
-/// that failed, or is zero, is unknown, as in the original.
+/// that failed, or is zero, is unknown.
 pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
     let blockchain = snapshot.blockchain.as_ref().ok();
     let status = blockchain.map(NodeStatus::of);
@@ -125,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn status_follows_the_original() {
+    fn status_from_blockchain_info() {
         assert_eq!(
             NodeStatus::of(&info(10, 10, true, 0.037)),
             NodeStatus::Syncing(3)

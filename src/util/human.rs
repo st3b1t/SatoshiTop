@@ -1,20 +1,16 @@
-//! Human-readable formatting, ported from `lib/utils/human.js` and
-//! `lib/utils/fees.js`.
+//! Human-readable formatting of sizes, durations and fee rates.
 //!
-//! Output formats match the JavaScript original, quirks included. The one known
-//! difference is
-//! rounding of exact ties in [`human_bytes`]: Rust rounds half to even, so
-//! `1250` is `1.2KB` here and `1.3KB` in JavaScript.
+//! [`human_bytes`] rounds exact ties to even: `1250` is `1.2KB`.
 
 const SECS_PER_YEAR: i64 = 31_536_000;
-/// Average month length used by the original (30.44 days).
+/// Average month length (30.44 days).
 const SECS_PER_MONTH: i64 = 2_629_744;
 const SECS_PER_DAY: i64 = 86_400;
 const SECS_PER_HOUR: i64 = 3_600;
 const SECS_PER_MIN: i64 = 60;
 /// Target block interval of the Bitcoin network, in seconds.
 const SECS_PER_BLOCK: i64 = 600;
-/// Unit prefixes indexed by exponent; index 0 is a space, as in the original.
+/// Unit prefixes indexed by exponent; index 0 is a space.
 const PREFIXES: [char; 6] = [' ', 'K', 'M', 'G', 'T', 'P'];
 
 /// Strips every `/` from a node user agent: `/Satoshi:27.0.0/` → `Satoshi:27.0.0`.
@@ -37,10 +33,9 @@ fn format_bytes(bytes: f64, binary: bool) -> String {
         return "0.00 B".to_owned();
     }
     let base: f64 = if binary { 1024.0 } else { 1000.0 };
-    // Same formula as the original, so the unit boundaries round the same way.
     let exp = (bytes.ln() / base.ln()).floor();
     let value = bytes / base.powf(exp);
-    // `' KMGTP'.charAt(e)` yields an empty string outside the table.
+    // No prefix outside the table.
     let prefix = usize::try_from(exp as i64)
         .ok()
         .and_then(|i| PREFIXES.get(i))
@@ -53,7 +48,7 @@ fn format_bytes(bytes: f64, binary: bool) -> String {
 /// Formats a duration in seconds as `1D 2h 3m 4s` (or `1day 2hour 3min 4sec`
 /// when `long`). Zero or negative durations give an empty string.
 ///
-/// Like the original, months are not taken modulo the year and days are taken
+/// Months are not taken modulo the year and days are taken
 /// modulo the year only: 400 days is `1Y 13M 35D`.
 pub fn human_secs(secs: i64, long: bool) -> String {
     let rem_year = secs % SECS_PER_YEAR;
@@ -67,7 +62,7 @@ pub fn human_secs(secs: i64, long: bool) -> String {
         (rem_day % SECS_PER_HOUR % SECS_PER_MIN, "s", "sec"),
     ];
     // Truncating division is enough: for negative input every part is <= 0
-    // and gets skipped, exactly as with `Math.floor` in the original.
+    // and gets skipped.
     parts
         .iter()
         .filter(|(n, _, _)| *n > 0)
@@ -78,9 +73,9 @@ pub fn human_secs(secs: i64, long: bool) -> String {
 
 /// Formats seconds as `Nm` or `NmSs`: `602` → `10m2s`.
 ///
-/// Like the original, a remainder of exactly one second is hidden (`61` → `1m`).
+/// A remainder of exactly one second is hidden (`61` → `1m`).
 pub fn human_mins(secs: i64) -> String {
-    // `Math.floor` for minutes, truncating `%` for the remainder, as in JS.
+    // Minutes rounded down, truncating `%` for the remainder.
     let mins = secs.div_euclid(SECS_PER_MIN);
     let rem = secs % SECS_PER_MIN;
     if rem > 1 {
@@ -106,9 +101,6 @@ pub fn virtual_bytes(btc_per_kvb: f64) -> i64 {
 mod tests {
     use super::*;
 
-    // Expected values generated with `node -e` from lib/utils/human.js of the
-    // original (branch v2.5.x-nodejs).
-
     #[test]
     fn human_subver_strips_slashes() {
         assert_eq!(human_subver("/Satoshi:27.0.0/"), "Satoshi:27.0.0");
@@ -120,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn human_bytes_matches_js() {
+    fn human_bytes_formats() {
         let cases = [
             (0.0, "0.00 B"),
             (1.0, "1.0 B"),
@@ -150,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn human_bytes_binary_matches_js() {
+    fn human_bytes_binary_formats() {
         let cases = [
             (0.0, "0.00 B"),
             (1.0, "1.0 B"),
@@ -181,13 +173,13 @@ mod tests {
 
     #[test]
     fn human_bytes_rounds_exact_ties_to_even() {
-        // Deliberate difference: JavaScript's toFixed gives 1.3KB and 1.3KiB.
+        // Exact ties round to even.
         assert_eq!(human_bytes(1250.0), "1.2KB");
         assert_eq!(human_bytes_binary(1280.0), "1.2KiB");
     }
 
     #[test]
-    fn human_secs_matches_js() {
+    fn human_secs_formats() {
         let cases = [
             (0, "", ""),
             (-5, "", ""),
@@ -232,7 +224,7 @@ mod tests {
     }
 
     #[test]
-    fn human_mins_matches_js() {
+    fn human_mins_formats() {
         let cases = [
             (0, "0m"),
             (1, "0m"),
@@ -255,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn human_blocks_matches_js() {
+    fn human_blocks_formats() {
         let cases = [
             (1, "10m", "10min"),
             (2, "20m", "20min"),
@@ -276,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn virtual_bytes_matches_js() {
+    fn virtual_bytes_formats() {
         let cases = [
             (0.0, 0),
             (0.00001, 1),

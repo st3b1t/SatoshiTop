@@ -1,7 +1,6 @@
-//! The dashboard layout, ported from the 12x12 grid of `lib/satop.js` and
-//! refined to 20 columns.
+//! The dashboard layout: a grid of 10 rows by 20 columns.
 //!
-//! The Tor Network panel, the last grid row in the original, gets a fixed
+//! The Tor Network panel, the last grid row, gets a fixed
 //! height at the bottom so that its line of text is always visible; the other
 //! panels share the rest on a 10-row by 20-column grid.
 
@@ -23,9 +22,6 @@ pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 12;
 
 /// A panel and its grid cell: row, column, row span, column span.
-///
-/// The original uses fractional spans for Network (3.2), Processes (4.2) and
-/// Temperature (2.2), which overlap the panels below; they are rounded down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
     pub title: &'static str,
@@ -45,20 +41,20 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
     }
 }
 
-/// Every panel of the original, in its order. Tor Network keeps its grid row
+/// Every panel, in drawing order. Tor Network keeps its grid row
 /// (10) for reference, but is placed by [`panel_rect`] at a fixed height.
 pub const PANELS: [Cell; 12] = [
     cell(panels::cpu::TITLE, 0, 0, 3, 8),
     cell(panels::net::TITLE, 3, 0, 2, 8),
     cell(panels::ram::TITLE, 0, 8, 3, 4),
     cell(panels::disks::TITLE, 0, 12, 3, 8),
-    cell(panels::procs::TITLE, 3, 13, 3, 7),
+    cell(panels::procs::TITLE, 3, 13, 4, 7),
     cell(panels::temp::TITLE, 3, 8, 2, 5),
     cell(panels::nodeinfo::TITLE, 5, 0, 2, 5),
     cell(panels::fees::TITLE, 5, 5, 2, 8),
     cell(panels::mempool::TITLE, 7, 0, 3, 6),
     cell(panels::blocks::TITLE, 7, 6, 3, 7),
-    cell(panels::peers::TITLE, 6, 13, 4, 7),
+    cell(panels::peers::TITLE, 7, 13, 4, 7),
     cell(panels::tor::TITLE, 10, 0, 1, 20),
 ];
 
@@ -137,13 +133,13 @@ mod tests {
                 ("Network", r(0, 9, 40, 7)),
                 ("Ram", r(40, 0, 20, 9)),
                 ("Disks", r(60, 0, 40, 9)),
-                ("Processes", r(65, 9, 35, 10)),
+                ("Processes", r(65, 9, 35, 14)),
                 ("Temperature", r(40, 9, 25, 7)),
                 ("Bitcoin Node", r(0, 16, 25, 7)),
                 ("Fees", r(25, 16, 40, 7)),
                 ("Mempool", r(0, 23, 30, 10)),
                 ("Blocks", r(30, 23, 35, 10)),
-                ("Peers", r(65, 19, 35, 14)),
+                ("Peers", r(65, 23, 35, 10)),
                 ("Tor Network", r(0, 33, 100, 3)),
             ]
         );
@@ -159,13 +155,13 @@ mod tests {
                 ("Network", r(0, 6, 32, 4)),
                 ("Ram", r(32, 0, 16, 6)),
                 ("Disks", r(48, 0, 32, 6)),
-                ("Processes", r(52, 6, 28, 6)),
+                ("Processes", r(52, 6, 28, 8)),
                 ("Temperature", r(32, 6, 20, 4)),
                 ("Bitcoin Node", r(0, 10, 20, 4)),
                 ("Fees", r(20, 10, 32, 4)),
                 ("Mempool", r(0, 14, 24, 7)),
                 ("Blocks", r(24, 14, 28, 7)),
-                ("Peers", r(52, 12, 28, 9)),
+                ("Peers", r(52, 14, 28, 7)),
                 ("Tor Network", r(0, 21, 80, 3)),
             ]
         );
@@ -181,13 +177,13 @@ mod tests {
                 ("Network", r(0, 3, 16, 3)),
                 ("Ram", r(16, 0, 8, 3)),
                 ("Disks", r(24, 0, 16, 3)),
-                ("Processes", r(26, 3, 14, 4)),
+                ("Processes", r(26, 3, 14, 5)),
                 ("Temperature", r(16, 3, 10, 3)),
                 ("Bitcoin Node", r(0, 6, 10, 2)),
                 ("Fees", r(10, 6, 16, 2)),
                 ("Mempool", r(0, 8, 12, 4)),
                 ("Blocks", r(12, 8, 14, 4)),
-                ("Peers", r(26, 7, 14, 5)),
+                ("Peers", r(26, 8, 14, 4)),
                 ("Tor Network", r(0, 12, 40, 3)),
             ]
         );
@@ -284,7 +280,7 @@ mod tests {
             "satoshitopm72cepqoa2l54adxtg3qwdd7ci6oddzcco5yjqd7mrdwqk.onion:8333",
             "Transaction Fees",
             "SvB",
-            "Mempool ( 78.8MB / 300.0MB )",
+            "Mempool (78.8MB / 300.0MB)",
             "Transactions: 70853",
             "Blocks (tot 556.7GB)",
             "840004",

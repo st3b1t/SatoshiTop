@@ -1,4 +1,4 @@
-//! System metrics, ported from `lib/system/*.js`.
+//! System metrics.
 //!
 //! A [`SysSource`] reads one metric at a time, so that the app can sample
 //! each one at its own cadence (cpu, network and ram every `intervalsys/3`,
@@ -39,7 +39,7 @@ pub struct RamSample {
 }
 
 impl RamSample {
-    /// Memory in use: total minus available, as in the original.
+    /// Memory in use: total minus available.
     pub fn used(&self) -> u64 {
         self.total.saturating_sub(self.available)
     }

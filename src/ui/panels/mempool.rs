@@ -1,5 +1,4 @@
-//! Mempool panel: a usage bar and the details (the original is a work in
-//! progress showing a static gauge).
+//! Mempool panel: a usage bar and the details.
 
 use malevich::{Bars, Color, Plot};
 use ratatui::Frame;

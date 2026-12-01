@@ -1,5 +1,4 @@
-//! JSON-RPC access to the Bitcoin node, ported from `lib/utils/rpc-client.js`
-//! and `lib/bitcoin/rpc.js`.
+//! JSON-RPC access to the Bitcoin node.
 //!
 //! [`RpcBackend`] is the single entry point used by the rest of the program;
 //! [`HttpRpc`] talks to a real node and [`FakeRpc`] simulates one. [`AnyRpc`]
@@ -73,7 +72,6 @@ impl fmt::Display for RpcError {
         match self {
             Self::Connection(message) => f.write_str(message),
             Self::Timeout => f.write_str("timeout"),
-            // Message of the original.
             Self::Unauthorized => f.write_str("Incorrect rpcuser or rpcpassword"),
             Self::Auth(message) => f.write_str(message),
             Self::Rpc { code, message } => write!(f, "{message} (code {code})"),

@@ -8,7 +8,7 @@ use malevich::stream::{Rate, Ring};
 
 use super::{CpuSample, DiskSample, NetSample, ProcSample, RamSample, TempSample};
 
-/// Samples kept per chart: 61, as in the original (x from 60 down to 0).
+/// Samples kept per chart: 61 (x from 60 down to 0).
 pub const HISTORY_LEN: usize = 61;
 
 /// History and latest values of every system metric.
@@ -71,8 +71,7 @@ impl SysHistory {
     /// Records a network reading taken `elapsed_secs` after the previous one.
     ///
     /// The first reading only sets the baseline. A counter that goes back
-    /// (interface reset, or a switch to another interface) counts as 0, like
-    /// `Math.max(0, rx_sec)` in the original.
+    /// (interface reset, or a switch to another interface) counts as 0.
     pub fn push_net(&mut self, sample: NetSample, elapsed_secs: f64) {
         if self.net.as_ref().map(|n| &n.iface) != Some(&sample.iface) {
             // New interface: its counters are unrelated to the previous ones.

@@ -1,5 +1,4 @@
-//! Disks panel, ported from `lib/system/disk.js`. The original donut becomes
-//! one horizontal bar per mount point on a 0–100% axis.
+//! Disks panel: one horizontal bar per mount point, on an axis in gigabytes.
 
 use malevich::scale::Unit;
 use malevich::{Align, Bars, Color, Plot, Text};
@@ -14,7 +13,7 @@ use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Disks";
 
-/// The disks shown: boot partitions are hidden, as in the original.
+/// The disks shown: boot partitions are hidden.
 pub fn visible(disks: &[DiskSample]) -> Vec<&DiskSample> {
     disks
         .iter()

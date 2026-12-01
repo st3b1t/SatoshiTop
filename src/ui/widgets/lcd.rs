@@ -1,7 +1,6 @@
-//! Seven-segment display, a replacement for the `lcd` widget of
-//! blessed-contrib (malevich has no such mark).
+//! Seven-segment display (malevich has no such mark).
 //!
-//! Digits scale to the area, as in the original. Each segment is a separate
+//! Digits scale to the area. Each segment is a separate
 //! line that never touches its neighbours, as on a liquid crystal display.
 //! Supported characters: `0`–`9`, `C`, `-` and space; anything else is blank.
 

@@ -1,4 +1,4 @@
-//! Temperature panel, ported from `lib/system/temp.js`: a red seven-segment
+//! Temperature panel: a red seven-segment
 //! display and the session maximum in the title.
 
 use ratatui::Frame;
@@ -11,8 +11,8 @@ use crate::ui::widgets::lcd::Lcd;
 
 pub const TITLE: &str = "Temperature";
 
-/// `Temperature` before the first reading, then `Temp (max 64C)` as in the
-/// original; `--` without sensors.
+/// `Temperature` before the first reading, then `Temp (max 64C)`; `--`
+/// without sensors.
 pub fn title(history: &SysHistory) -> String {
     match history.temperature {
         None => TITLE.to_owned(),

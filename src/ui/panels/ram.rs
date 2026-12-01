@@ -1,5 +1,4 @@
-//! Ram panel, ported from `lib/system/ram.js`. The original donut becomes a
-//! vertical bar 0–100%, which suits the narrow, tall panel better; the swap,
+//! Ram panel: a vertical bar 0–100%, which suits the narrow, tall panel; the swap,
 //! when there is one, gets a second bar on the right.
 
 use malevich::{Align, Bars, Color, Plot, Text};
@@ -16,8 +15,7 @@ use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Ram";
 
-/// `Ram used/total`, e.g. `Ram 7.9GB/17.2GB` (the donut label of the
-/// original).
+/// `Ram used/total`, e.g. `Ram 7.9GB/17.2GB`.
 pub fn title(ram: Option<&RamSample>) -> String {
     match ram {
         Some(ram) => format!(
@@ -29,7 +27,7 @@ pub fn title(ram: Option<&RamSample>) -> String {
     }
 }
 
-/// Used memory in whole percent, rounded as in the original.
+/// Used memory in whole percent, rounded.
 pub fn percent(ram: &RamSample) -> f64 {
     ram.used_percent().round()
 }

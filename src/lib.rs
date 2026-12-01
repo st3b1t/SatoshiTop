@@ -14,7 +14,7 @@ pub mod util;
 #[cfg(test)]
 mod test_util;
 
-/// Program name, as in the original npm package.
+/// Program name.
 pub const NAME: &str = "SatoshiTop";
 
 /// Crate version, from `Cargo.toml`.

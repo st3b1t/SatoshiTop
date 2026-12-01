@@ -120,7 +120,7 @@ impl SysSource for RealSys {
             .filter(|p| p.thread_kind().is_none())
             .map(|p| ProcSample {
                 pid: p.pid().as_u32(),
-                // sysinfo gives percent of one core; the original shows
+                // sysinfo gives percent of one core; the panel shows
                 // percent of the whole machine.
                 cpu: f64::from(p.cpu_usage()) / cores,
                 mem: 100.0 * p.memory() as f64 / total_memory,
@@ -277,7 +277,7 @@ docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
             raw("/dev/nvme0n1p2", "/boot/efi", "vfat", 8),
         ]);
         let mounts: Vec<&str> = disks.iter().map(|d| d.mount.as_str()).collect();
-        // `/boot` is hidden by the panel, not here (as in the original).
+        // `/boot` is hidden by the panel, not here.
         assert_eq!(mounts, ["/", "/boot/efi"]);
         assert_eq!(disks[0].used, 300);
         assert_eq!(disks[0].use_percent(), 75.0);

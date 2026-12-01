@@ -1,8 +1,8 @@
 //! One consistent view of the node per refresh tick.
 //!
-//! The original lets every panel poll the node on its own timer, so the same
-//! call runs several times per tick. Here one [`SnapshotFetcher::fetch`] makes
-//! each call once, in parallel, and caches `getblockstats` by height.
+//! One [`SnapshotFetcher::fetch`] makes each call once, in parallel, and
+//! caches `getblockstats` by height, so panels never poll the node on their
+//! own.
 
 use std::collections::BTreeMap;
 

@@ -1,8 +1,7 @@
-//! Simulated Bitcoin node, ported from `test/rpc-fake.js`.
+//! Simulated Bitcoin node for `FAKERPC`.
 //!
-//! Differences from the original: the chain tip is 840004, so the five blocks
-//! shown by the Blocks panel are all in the fixtures; an unknown height or
-//! method returns a JSON-RPC error instead of `{}` or `undefined`.
+//! The chain tip is 840004, so the five blocks shown by the Blocks panel are
+//! all in the fixtures; an unknown height or method returns a JSON-RPC error.
 
 use std::sync::Mutex;
 
@@ -27,7 +26,7 @@ const RESYNC_CHANCE: f64 = 0.1;
 const BEHIND_CHANCE: f64 = 0.2;
 
 /// `estimatesmartfee` answers: three per target (1, 3, 6), picked with a
-/// random shift as in the original.
+/// random shift.
 const FEES: [(f64, u32); 9] = [
     (0.000443831, 2),
     (0.000344821, 3),

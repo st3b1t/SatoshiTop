@@ -1,4 +1,4 @@
-//! Tor Network panel, ported from `lib/bitcoin/tor.js`.
+//! Tor Network panel: the address the node is reachable at.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -15,7 +15,6 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let block = panel_block(TITLE);
     let paragraph = match snapshot {
         Some(snapshot) if snapshot.connection_error().is_none() => match &snapshot.network {
-            // Blue, as in the original.
             Ok(network) => {
                 Paragraph::new(tor_address(network)).style(Style::default().fg(Color::Blue))
             }

@@ -1,4 +1,4 @@
-//! Cpu panel, ported from `lib/system/cpu.js` and `lib/widget/line.js`: the
+//! Cpu panel: the
 //! load of every core as dots, axis pinned to 0–100%, no legend.
 
 use malevich::{Charset, Color, Plot, Points, Viewport};
@@ -11,7 +11,7 @@ use crate::system::history::{HISTORY_LEN, SysHistory};
 use crate::ui::{draw_without_x_axis, panel_block};
 use crate::util::COLORS;
 
-/// Panel title, as in the original.
+/// Panel title.
 pub const TITLE: &str = "Cpu";
 
 /// The glyph of every sample.

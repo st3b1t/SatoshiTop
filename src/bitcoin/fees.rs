@@ -1,4 +1,4 @@
-//! Fee estimates, ported from `lib/bitcoin/fees.js`.
+//! Fee estimates.
 
 use super::snapshot::FEE_TARGETS;
 use super::types::{MempoolInfo, SmartFee};
@@ -14,7 +14,7 @@ pub struct FeeColumn {
 }
 
 impl FeeColumn {
-    /// `15 SvB`, or `-- SvB` without an estimate (`NaN SvB` in the original).
+    /// `15 SvB`, or `-- SvB` without an estimate.
     pub fn label(&self) -> String {
         match self.sat_vb {
             Some(fee) => format!("{fee} SvB"),
@@ -23,7 +23,7 @@ impl FeeColumn {
     }
 }
 
-/// The four columns of the original: slow, then the estimates for 6, 3 and
+/// The four columns: slow, then the estimates for 6, 3 and
 /// 1 blocks. `fees` are the estimates for [`FEE_TARGETS`] (1, 3, 6).
 ///
 /// Slow is `min(2 * mempoolminfee, estimate for 6 blocks)`; without a 6-block
@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[test]
-    fn columns_follow_the_original() {
+    fn columns_slow_then_targets() {
         let fees = [
             fee(Some(0.000443831), 2),
             fee(Some(0.000344821), 3),

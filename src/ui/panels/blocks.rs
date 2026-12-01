@@ -1,5 +1,4 @@
-//! Blocks panel, ported from `lib/bitcoin/blocks.js` and the custom `block`
-//! widget: the last four blocks as blue columns as tall as their size, the
+//! Blocks panel: the last four blocks as blue columns as tall as their size, the
 //! newest on the left.
 
 use malevich::Color;
@@ -36,7 +35,7 @@ fn compact_lines(columns: &[BlockColumn], bar: u16) -> bool {
     usize::from(bar) < longest + 1
 }
 
-/// Colors of the original: blue bars, white text, blue heights. The heights
+/// Colors: blue bars, white text, blue heights. The heights
 /// sit under the bars, so they stay readable.
 const STYLE: ColumnStyle = ColumnStyle {
     bar: Color::Blue,

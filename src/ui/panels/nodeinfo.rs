@@ -1,5 +1,4 @@
-//! Bitcoin Node panel, ported from `lib/bitcoin/nodeinfo.js`, and the
-//! connection error of `lib/satop.js`.
+//! Bitcoin Node panel: the state of the node, or the connection error.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -13,14 +12,14 @@ use crate::ui::panel_block;
 
 pub const TITLE: &str = "Bitcoin Node";
 
-/// `Connection error: host:port message`, as in the original.
+/// `Connection error: host:port message`.
 pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String> {
     snapshot
         .connection_error()
         .map(|e| format!("Connection error: {address} {e}"))
 }
 
-/// Colors of the original: yellow labels, green values, white `unknown`,
+/// Colors: yellow labels, green values, white `unknown`,
 /// red while syncing or behind.
 fn styled(line: &NodeLine) -> Line<'static> {
     let value_color = match line.status {
@@ -74,7 +73,7 @@ mod tests {
     }
 
     #[test]
-    fn connection_error_as_in_the_original() {
+    fn connection_error_message() {
         let snapshot = NodeSnapshot::failed(RpcError::Connection(
             "Connection refused (os error 111)".into(),
         ));

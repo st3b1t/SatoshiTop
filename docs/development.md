@@ -144,8 +144,7 @@ cargo test -- --nocapture      # show what the tests print
 What is tested and how:
 
 - **Pure logic** (formatting, fees, block columns, config precedence,
-  credentials): plain inputs and expected values. Expected formats were
-  generated from the JavaScript with `node -e`, so they match the original.
+  credentials): plain inputs and expected values.
 - **Charts:** a malevich `Plot` is rendered to a string with
   `malevich::Frame::plain(width, height)` and checked for its labels.
 - **Panels and layout:** drawn on ratatui's `TestBackend` at fixed sizes;

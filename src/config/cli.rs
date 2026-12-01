@@ -1,4 +1,4 @@
-//! Command-line options, ported from `lib/utils/options.js`.
+//! Command-line options.
 //!
 //! Every value option is an `Option` without a clap default: clap fills it from
 //! the command line or, failing that, from its environment variable, and the
@@ -11,8 +11,7 @@ use std::path::PathBuf;
 use clap::builder::BoolishValueParser;
 use clap::{ArgAction, Parser};
 
-/// First lines of `--help` and the whole output of `--version`, as in
-/// `lib/utils/print-help.js`.
+/// First lines of `--help` and the whole output of `--version`.
 pub const HEADER: &str = concat!(
     "SatoshiTop v",
     env!("CARGO_PKG_VERSION"),
@@ -21,7 +20,7 @@ pub const HEADER: &str = concat!(
     "https://github.com/st3b1t/SatoshiTop",
 );
 
-/// Options of `satop`. Field names match the original options and the keys of
+/// Options of `satop`. Field names match the options and the keys of
 /// the configuration file.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Parser)]
 #[command(
@@ -179,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn short_flags_match_the_original() {
+    fn short_flags() {
         assert_eq!(parse(&["-?"]).unwrap_err().kind(), ErrorKind::DisplayHelp);
         assert_eq!(
             parse(&["--help"]).unwrap_err().kind(),
@@ -187,7 +186,7 @@ mod tests {
         );
         assert!(parse(&["-V"]).unwrap().version);
         assert!(parse(&["--confgen"]).unwrap().confgen);
-        // `-h` is not an option of the original.
+        // `-h` is not an option: help is `-?`.
         assert!(parse(&["-h"]).is_err());
     }
 

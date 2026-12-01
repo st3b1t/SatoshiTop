@@ -1,5 +1,4 @@
-//! Fees panel, ported from `lib/bitcoin/fees.js`: four yellow columns,
-//! taller for higher fees (the original draws them all at the same height).
+//! Fees panel: four yellow columns, taller for higher fees.
 
 use malevich::Color;
 use ratatui::Frame;
@@ -12,7 +11,7 @@ use crate::bitcoin::fees::fee_columns;
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
-/// Title before the first data; then [`DATA_TITLE`], as in the original.
+/// Title before the first data; then [`DATA_TITLE`].
 pub const TITLE: &str = "Fees";
 pub const DATA_TITLE: &str = "Transaction Fees";
 

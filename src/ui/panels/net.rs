@@ -1,4 +1,4 @@
-//! Network panel, ported from `lib/system/net.js`: received and transmitted
+//! Network panel: received and transmitted
 //! rates of the default interface, each with a label and a sparkline.
 
 use malevich::{Bars, Color, Plot};
@@ -11,7 +11,7 @@ use crate::ui::panel_block;
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Network";
-/// Color of the received traffic, as in the original (`style.fg: 'blue'`).
+/// Color of the received traffic.
 pub const RX_COLOR: Color = Color::Blue;
 /// Color of the transmitted traffic: a lighter shade, to tell the two
 /// sparklines apart. A named color, so it also works on a 16-color console.
@@ -25,7 +25,7 @@ pub fn title(history: &SysHistory) -> String {
     }
 }
 
-/// The two labels of the original: `In: …/s Tot: …` and `Out: …/s Tot: …`.
+/// The two labels: `In: …/s Tot: …` and `Out: …/s Tot: …`.
 pub fn labels(history: &SysHistory) -> (String, String) {
     let (rx, tx) = history.net_rates();
     let (rx_total, tx_total) = history
@@ -112,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn labels_match_the_original_format() {
+    fn labels_format() {
         let (rx, tx) = labels(&history());
         assert_eq!(rx, "In: 2.5KB/s Tot: 5.0KB");
         assert_eq!(tx, "Out: 200.0 B/s Tot: 1.2KB");

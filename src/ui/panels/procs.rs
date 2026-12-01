@@ -1,4 +1,4 @@
-//! Processes panel, ported from `lib/system/proc.js`: a table sorted by CPU.
+//! Processes panel: a table sorted by CPU.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -10,10 +10,9 @@ use crate::system::history::SysHistory;
 use crate::ui::panel_block;
 
 pub const TITLE: &str = "Processes";
-/// Column headers, as in the original.
+/// Column headers.
 pub const HEADERS: [&str; 4] = ["%CPU", "%Ram", "User", "Command"];
-/// Column widths and spacing of the original (`columnWidth: [4, 4, 6, 20]`,
-/// `columnSpacing: 2`); the command takes the remaining width.
+/// Column widths and spacing; the command takes the remaining width.
 const WIDTHS: [Constraint; 4] = [
     Constraint::Length(4),
     Constraint::Length(4),
@@ -21,6 +20,18 @@ const WIDTHS: [Constraint; 4] = [
     Constraint::Fill(1),
 ];
 const SPACING: u16 = 2;
+
+/// `Processes 312 (8 users)`: how many processes and how many users own
+/// them; just `Processes` before the first reading.
+pub fn title(processes: &[ProcSample]) -> String {
+    if processes.is_empty() {
+        return TITLE.to_owned();
+    }
+    let users: std::collections::BTreeSet<&str> =
+        processes.iter().map(|p| p.user.as_str()).collect();
+    let noun = if users.len() == 1 { "user" } else { "users" };
+    format!("{TITLE} {} ({} {noun})", processes.len(), users.len())
+}
 
 /// Table rows, busiest process first, numbers with one decimal.
 pub fn rows(processes: &[ProcSample]) -> Vec<[String; 4]> {
@@ -49,9 +60,9 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     let table = Table::new(rows, WIDTHS)
         .header(Row::new(HEADERS).style(Style::default().add_modifier(Modifier::BOLD)))
         .column_spacing(SPACING)
-        // Rows are green in the original table widget.
+        // Rows in green.
         .style(Style::default().fg(Color::Green))
-        .block(panel_block(TITLE));
+        .block(panel_block(title(&history.processes)));
     frame.render_widget(table, area);
 }
 
@@ -67,6 +78,18 @@ mod tests {
             user: "bitcoin".into(),
             command: command.into(),
         }
+    }
+
+    #[test]
+    fn title_counts_processes_and_users() {
+        assert_eq!(title(&[]), "Processes");
+        let mut processes = vec![process(1.0, "bitcoind"), process(2.0, "tor")];
+        assert_eq!(title(&processes), "Processes 2 (1 user)");
+        processes.push(ProcSample {
+            user: "root".into(),
+            ..process(0.5, "init")
+        });
+        assert_eq!(title(&processes), "Processes 3 (2 users)");
     }
 
     #[test]

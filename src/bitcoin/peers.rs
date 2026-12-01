@@ -1,4 +1,4 @@
-//! Peer list, ported from `lib/bitcoin/peers.js`.
+//! Peer list.
 
 use super::types::PeerInfo;
 use crate::util::human::human_subver;

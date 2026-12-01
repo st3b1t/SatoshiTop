@@ -1,4 +1,4 @@
-//! JSON-RPC credentials, ported from `lib/utils/load-auth.js`.
+//! JSON-RPC credentials.
 //!
 //! The auth cookie written by the node takes precedence over `rpcuser` and
 //! `rpcpassword`. The node rewrites the cookie at every start, so callers are
@@ -57,7 +57,6 @@ impl fmt::Display for AuthError {
             Self::CookieUnreadable(path, e) => {
                 write!(f, "Cannot read cookie file {}: {e}", path.display())
             }
-            // Message of the original.
             Self::CookieMalformed(path) => {
                 write!(f, "Cookie file {} in unexpected format", path.display())
             }
@@ -127,7 +126,7 @@ fn load(
 }
 
 /// Parses `user:password`, splitting on the first `:` so that a password may
-/// contain colons (the original drops everything after a second one).
+/// contain colons.
 fn parse_cookie(text: &str) -> Option<Credentials> {
     let (user, password) = text.trim().split_once(':')?;
     let (user, password) = (user.trim(), password.trim());

@@ -1,8 +1,7 @@
-//! Reading of the `.satoprc` configuration file, ported from the `ini` part of
-//! `lib/utils/conf-parser.js`.
+//! Reading of the `.satoprc` configuration file.
 //!
 //! The file is parsed with `rust-ini`, with quoting and escaping turned off, and
-//! each value is then cleaned up the way the npm `ini` package does it: matching
+//! each value is then cleaned up: matching
 //! quotes are stripped, otherwise the value ends at the first unescaped `;` or
 //! `#` (inline comment).
 
@@ -56,7 +55,7 @@ impl FileValues {
 }
 
 /// Loads the configuration file at `path`. A missing file is not an error and
-/// gives `None`, as in the original.
+/// gives `None`.
 pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
     match std::fs::read_to_string(path) {
         Ok(text) => parse(&text, path).map(Some),
@@ -80,7 +79,7 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     let ini = Ini::load_from_str_opt(text, options)
         .map_err(|e| ConfigError::new(format!("invalid {}: {e}", path.display())))?;
     let section = ini.general_section();
-    // Like npm `ini`, a repeated key keeps its last value.
+    // A repeated key keeps its last value.
     let get = |key: &str| section.get_all(key).next_back().map(clean_value);
     let source = || format!("in {}", path.display());
 
@@ -107,12 +106,12 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     })
 }
 
-/// Cleans a raw value like npm `ini` (`unsafe()` in its source).
+/// Cleans a raw value: quotes, inline comments and escapes.
 fn clean_value(raw: &str) -> String {
     let value = raw.trim();
     let quoted = |q: char| value.len() >= 2 && value.starts_with(q) && value.ends_with(q);
     if quoted('"') {
-        // npm `ini` runs JSON.parse on double-quoted values.
+        // Double-quoted values are read as JSON strings.
         return serde_json::from_str(value)
             .unwrap_or_else(|_| value[1..value.len() - 1].to_owned());
     }
@@ -194,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn values_are_cleaned_like_npm_ini() {
+    fn values_are_cleaned() {
         // Expected values from `ini.parse` in node.
         let values = parse_ok(
             "rpcuser = alice\n\
@@ -211,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn clean_value_matches_npm_ini() {
+    fn clean_value_cases() {
         assert_eq!(clean_value("'single'"), "single");
         assert_eq!(clean_value(r"a\b"), r"a\b");
         assert_eq!(clean_value(r"a\;b"), "a;b");

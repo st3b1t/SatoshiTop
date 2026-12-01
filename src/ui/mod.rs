@@ -149,6 +149,20 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     menu::render(frame, menu_area, state.tab);
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
+        // Not written yet.
+        Tab::Electrum => render_centered(
+            frame,
+            page,
+            &[
+                "TODO".to_owned(),
+                "monitoring electrum server via rpc".to_owned(),
+            ],
+        ),
+        Tab::Tor => render_centered(
+            frame,
+            page,
+            &["TODO".to_owned(), "monitoring tor via rpc".to_owned()],
+        ),
         Tab::Settings => settings::render(frame, page, state),
         Tab::About => about::render(frame, page),
     }
@@ -199,6 +213,25 @@ mod tests {
             assert!(text.contains(expected), "missing {expected:?}:\n{text}");
         }
         assert!(!text.contains("Cpu") && !text.contains("License"), "{text}");
+    }
+
+    #[test]
+    fn electrum_and_tor_are_placeholders() {
+        for tab in [Tab::Electrum, Tab::Tor] {
+            let rows = screen(80, 24, &state_on(tab));
+            let text = rows.join("\n");
+            assert!(text.contains("TODO"), "{text}");
+            assert!(!text.contains("Cpu") && !text.contains("Node:"), "{text}");
+            let what = if tab == Tab::Electrum {
+                "electrum server"
+            } else {
+                "tor"
+            };
+            assert!(
+                text.contains(&format!("monitoring {what} via rpc")),
+                "{text}"
+            );
+        }
     }
 
     #[test]

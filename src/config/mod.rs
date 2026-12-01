@@ -1,5 +1,4 @@
-//! Configuration of `satop`, ported from `lib/utils/conf-parser.js` and
-//! `lib/utils/conf-gen.js`.
+//! Configuration of `satop`: defaults, file, environment and command line.
 //!
 //! Precedence, lowest to highest: defaults < configuration file < environment
 //! variables < command line. Environment and command line are merged by clap
@@ -33,13 +32,12 @@ pub const DEFAULT_INTERVALSYS: u64 = 3000;
 /// Default refresh interval of the Bitcoin panels, in milliseconds.
 pub const DEFAULT_INTERVALRPC: u64 = 5000;
 
-/// Example configuration written by `--confgen`, copied from the original
-/// `dot.satoprc.example`.
+/// Example configuration written by `--confgen`.
 pub const EXAMPLE_CONF: &str = include_str!("dot.satoprc.example");
 
 /// Final configuration, after merging every source.
 ///
-/// Field names match the original options; it serializes to the JSON printed
+/// Field names match the options; it serializes to the JSON printed
 /// by `--verbose`, with the password masked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Config {
@@ -120,8 +118,7 @@ impl Config {
         Duration::from_millis(self.intervalrpc)
     }
 
-    /// JSON printed on stderr by `--verbose`, shaped like the original
-    /// (`{"initOpts": {...}}`).
+    /// JSON printed on stderr by `--verbose`: `{"initOpts": {...}}`.
     pub fn verbose_json(&self) -> String {
         // A struct, not `json!`, so fields keep their declaration order.
         #[derive(Serialize)]
@@ -155,8 +152,7 @@ pub fn home_dir() -> Result<PathBuf, ConfigError> {
 /// Reads a boolean flag from an environment variable value: unset, empty,
 /// `0`, `false`, `no` and `off` (any case) are false, anything else is true.
 ///
-/// Used for `FAKERPC` and `FAKESYS`; the original treats any non-empty value,
-/// even `0`, as true.
+/// Used for `FAKERPC` and `FAKESYS`.
 pub fn env_flag(value: Option<&str>) -> bool {
     value.is_some_and(|v| {
         !matches!(
@@ -189,7 +185,6 @@ pub fn confgen(
         |what: &str, e: std::io::Error| ConfigError::new(format!("{what} '{shown}': {e}"));
 
     if path.exists() {
-        // Messages as in the original.
         let _ = writeln!(err, "File '{shown}' just exists!");
         let _ = writeln!(out, "Do you want to overwrite it? [y/n]");
         let _ = out.flush();
@@ -291,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn defaults_match_the_original() {
+    fn default_values() {
         let config = defaults();
         assert_eq!(config.conf, PathBuf::from("/home/u/.satoprc"));
         assert_eq!(config.rpcconnect, "127.0.0.1");

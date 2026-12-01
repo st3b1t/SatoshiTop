@@ -1,9 +1,9 @@
-//! Last blocks, ported from `lib/bitcoin/blocks.js`.
+//! Last blocks.
 
 use super::types::BlockStats;
 use crate::util::human::{human_bytes, human_mins};
 
-/// Lowest top of the y axis: 2 MiB, as in the original (`maxHeight`).
+/// Lowest top of the y axis: 2 MiB.
 pub const MIN_Y_MAX: f64 = 2_097_152.0;
 
 /// One column of the Blocks panel.
@@ -19,7 +19,7 @@ pub struct BlockColumn {
 }
 
 impl BlockColumn {
-    /// The three text lines of the original: size, fee rate, time since the
+    /// The three text lines: size, fee rate, time since the
     /// previous block. `compact` drops the fee rate unit, for narrow columns.
     pub fn lines(&self, compact: bool) -> [String; 3] {
         [
@@ -46,7 +46,7 @@ impl BlockColumn {
 }
 
 /// Columns from blocks given newest first, oldest column first. The oldest
-/// block is only used for the time to the next one, as in the original.
+/// block is only used for the time to the next one.
 pub fn block_columns(newest_first: &[BlockStats]) -> Vec<BlockColumn> {
     let oldest_first: Vec<&BlockStats> = newest_first.iter().rev().collect();
     oldest_first

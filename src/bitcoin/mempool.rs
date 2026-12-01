@@ -1,13 +1,12 @@
-//! Mempool, from `lib/bitcoin/mempool.js`. The original only sets the title
-//! (`[work in progress]`); the usage bar and the details are new.
+//! Mempool: the title, the usage bar and the details.
 
 use super::types::MempoolInfo;
 use crate::util::human::{human_bytes, virtual_bytes};
 
-/// `Mempool ( 78.8MB / 300.0MB )`, as in the original.
+/// `Mempool ( 78.8MB / 300.0MB )`.
 pub fn title(mempool: &MempoolInfo) -> String {
     format!(
-        "Mempool ( {} / {} )",
+        "Mempool ({} / {})",
         human_bytes(mempool.bytes as f64),
         human_bytes(mempool.maxmempool as f64)
     )
@@ -51,7 +50,7 @@ mod tests {
 
     #[test]
     fn title_and_usage() {
-        assert_eq!(title(&fake()), "Mempool ( 78.8MB / 300.0MB )");
+        assert_eq!(title(&fake()), "Mempool (78.8MB / 300.0MB)");
         assert!((usage_percent(&fake()) - 26.27).abs() < 0.01);
     }
 

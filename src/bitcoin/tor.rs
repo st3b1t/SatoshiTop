@@ -1,10 +1,10 @@
-//! Tor address, ported from `lib/bitcoin/tor.js`.
+//! Tor address.
 
 use super::types::NetworkInfo;
 
 /// The node's reachable address as `address:port`: the onion address if the
-/// node announces one (the original takes the first local address, which may
-/// be IPv4), `unknown:unknown` when there is none.
+/// node announces one, otherwise the first local address, `unknown:unknown`
+/// when there is none.
 pub fn tor_address(network: &NetworkInfo) -> String {
     let addresses = &network.localaddresses;
     addresses
