@@ -2,9 +2,11 @@
 //! (the custom `block` widget of the original): one bar per column, text
 //! lines inside the bar from its foot, and a title under it.
 //!
-//! malevich draws it: bars on a bands axis without axes, `Text` marks
-//! centered in each band. Text over a bar takes the bar's color as its
-//! background. The y domain reserves one row below zero for the titles, and
+//! malevich draws it: bars at whole-column positions on an x axis one unit
+//! per column, without axes, and `Text` marks centered on each bar. Text over
+//! a bar takes the bar's color as its background. Every bar is as wide as the
+//! others and the gap between bars is fixed; the columns left over go to the
+//! left margin. The y domain reserves one row below zero for the titles, and
 //! one row of data per text line is computed from the height of the area, so
 //! lines land on exact rows.
 
@@ -25,33 +27,93 @@ pub struct Column {
     pub value: Option<f64>,
     pub lines: Vec<String>,
     pub title: String,
+    /// Color of this bar in place of the one of the [`ColumnStyle`].
+    pub bar_color: Option<Color>,
+    /// Color of this title in place of the one of the [`ColumnStyle`].
+    pub title_color: Option<Color>,
 }
 
-/// The chart for an area `rows` tall, with the y axis from 0 to `y_max`.
-pub fn column_plot(columns: &[Column], y_max: f64, rows: u16, style: ColumnStyle) -> Plot<'static> {
+/// Columns between two bars.
+pub const GAP: u16 = 1;
+/// Columns right of the last bar.
+pub const RIGHT_MARGIN: u16 = 1;
+/// Fewest columns left of the first bar; the columns left over add to them.
+pub const LEFT_MARGIN: u16 = 1;
+
+/// Where the bars go in an area some columns wide: the left margin, then
+/// bars `bar` wide with `gap` columns between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    pub left: u16,
+    pub bar: u16,
+    pub gap: u16,
+}
+
+impl Layout {
+    /// Equal bars, a fixed gap and one column on the right; what is left
+    /// goes to the left margin. On areas too narrow the gap shrinks first.
+    pub fn new(width: u16, count: usize) -> Self {
+        let count = u16::try_from(count.max(1)).unwrap_or(u16::MAX);
+        let room = width.saturating_sub(RIGHT_MARGIN + LEFT_MARGIN);
+        let fit = |gap: u16| {
+            let bars = room.saturating_sub(gap * (count - 1)) / count;
+            (bars > 0).then_some((bars, gap))
+        };
+        let (bar, gap) = fit(GAP)
+            .or_else(|| fit(1))
+            .or_else(|| fit(0))
+            .unwrap_or((0, 0));
+        let used = bar * count + gap * (count - 1);
+        Self {
+            left: width.saturating_sub(RIGHT_MARGIN + used),
+            bar,
+            gap,
+        }
+    }
+
+    /// Center of bar `i`, in columns from the left of the area.
+    pub fn center(&self, i: usize) -> f64 {
+        let i = i as f64;
+        f64::from(self.left) + i * f64::from(self.bar + self.gap) + f64::from(self.bar) / 2.0
+    }
+}
+
+/// The chart for an area `width` columns by `rows` tall, with the y axis from
+/// 0 to `y_max`.
+pub fn column_plot(
+    columns: &[Column],
+    y_max: f64,
+    (width, rows): (u16, u16),
+    style: ColumnStyle,
+) -> Plot<'static> {
     // One row for the titles below zero; the others span 0..y_max.
     let data_rows = f64::from(rows.max(2) - 1);
     let unit = y_max.max(f64::MIN_POSITIVE) / data_rows;
     let row = |index: f64| unit * (index + 0.5);
 
-    // Bands need distinct names; they are not shown (no axes).
-    let bands: Vec<String> = (0..columns.len()).map(|i| i.to_string()).collect();
-    let values: Vec<f64> = columns
-        .iter()
-        .map(|c| c.value.unwrap_or(f64::NAN))
-        .collect();
-    let mut plot = Plot::new().layer(Bars::new(bands, values).color(style.bar));
+    let layout = Layout::new(width, columns.len());
+    let mut plot = Plot::new();
     for (i, column) in columns.iter().enumerate() {
-        let x = i as f64;
+        let x = layout.center(i);
+        if let Some(value) = column.value
+            && layout.bar > 0
+        {
+            let color = column.bar_color.unwrap_or(style.bar);
+            plot = plot.layer(Bars::at([x], f64::from(layout.bar), [value]).color(color));
+        }
         let count = column.lines.len();
         for (j, line) in column.lines.iter().enumerate() {
             let text = Text::at(x, row((count - 1 - j) as f64), line.clone());
             plot = plot.layer(text.color(style.text).align(Align::Center));
         }
         let title = Text::at(x, row(-1.0), column.title.clone());
-        plot = plot.layer(title.color(style.title).align(Align::Center));
+        let color = column.title_color.unwrap_or(style.title);
+        plot = plot.layer(title.color(color).align(Align::Center));
     }
-    plot.y_domain(-unit, y_max).axes(false)
+    // One unit per column, so the bars sit on whole columns.
+    plot.x_domain(0.0, f64::from(width.max(1)))
+        .y_domain(-unit, y_max)
+        .axes(false)
 }
 
 #[cfg(test)]
@@ -69,6 +131,8 @@ mod tests {
             value: Some(value),
             lines: lines.iter().map(|l| l.to_string()).collect(),
             title: title.into(),
+            bar_color: None,
+            title_color: None,
         }
     }
 
@@ -78,7 +142,8 @@ mod tests {
             column(10.0, &["a1", "b1"], "t1"),
             column(5.0, &["a2", "b2"], "t2"),
         ];
-        let rendered = column_plot(&columns, 10.0, 6, STYLE).render(&malevich::Frame::plain(20, 6));
+        let rendered =
+            column_plot(&columns, 10.0, (20, 6), STYLE).render(&malevich::Frame::plain(20, 6));
         let rows: Vec<&str> = rendered.lines().collect();
         assert_eq!(rows.len(), 6, "{rendered}");
         assert!(
@@ -101,11 +166,61 @@ mod tests {
             value: None,
             lines: vec!["-- SvB".into()],
             title: "Slow".into(),
+            bar_color: None,
+            title_color: None,
         }];
         for rows in [1, 2, 3] {
-            column_plot(&columns, 1.0, rows, STYLE)
+            column_plot(&columns, 1.0, (10, rows), STYLE)
                 .render(&malevich::Frame::plain(10, rows.into()));
         }
-        column_plot(&[], 1.0, 5, STYLE).render(&malevich::Frame::plain(10, 5));
+        column_plot(&[], 1.0, (10, 5), STYLE).render(&malevich::Frame::plain(10, 5));
+        Layout::new(0, 4);
+        Layout::new(3, 4);
+    }
+
+    #[test]
+    fn equal_bars_a_fixed_gap_and_the_rest_on_the_left() {
+        // The Blocks panel of a 100x37 terminal: 39 columns, 4 bars.
+        assert_eq!(
+            Layout::new(39, 4),
+            Layout {
+                left: 3,
+                bar: 8,
+                gap: GAP
+            }
+        );
+        // A wider area: wider bars, the same gap, still one column on the
+        // right.
+        for width in 30..120 {
+            let layout = Layout::new(width, 4);
+            assert_eq!(layout.gap, GAP, "{width}");
+            let right = width - (layout.left + 4 * layout.bar + 3 * layout.gap);
+            assert_eq!(right, RIGHT_MARGIN, "{width}");
+            // At least the margin, plus fewer columns than the bars.
+            assert!(
+                (LEFT_MARGIN..LEFT_MARGIN + 4).contains(&layout.left),
+                "{width}: {layout:?}"
+            );
+        }
+        // Too narrow for the gap: it shrinks before the bars vanish.
+        assert_eq!(Layout::new(6, 4).gap, 0);
+    }
+
+    #[test]
+    fn drawn_bars_are_all_as_wide() {
+        let columns: Vec<Column> = (1..=4).map(|i| column(f64::from(i), &[], "")).collect();
+        for width in [39, 41, 47, 59] {
+            let rendered = column_plot(&columns, 4.0, (width, 8), STYLE)
+                .render(&malevich::Frame::plain(width.into(), 8));
+            // The row right above the titles: every bar reaches it.
+            let row = rendered.lines().nth(6).unwrap();
+            let widths: Vec<usize> = row
+                .split(' ')
+                .filter(|s| !s.is_empty())
+                .map(|s| s.chars().count())
+                .collect();
+            let layout = Layout::new(width, 4);
+            assert_eq!(widths, vec![usize::from(layout.bar); 4], "{width}: {row:?}");
+        }
     }
 }

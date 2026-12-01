@@ -63,7 +63,7 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
-/// The four lines of the original: Blocks, Status, UpTime, UserAgent. A field
+/// The four lines: Blocks, Status, UpTime, Name (the user agent of the node). A field
 /// that failed, or is zero, is unknown, as in the original.
 pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
     let blockchain = snapshot.blockchain.as_ref().ok();
@@ -197,7 +197,7 @@ mod tests {
         );
         assert_eq!(lines[1].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
-        assert_eq!(labels, ["Blocks", "Status", "UpTime", "UserAgent"]);
+        assert_eq!(labels, ["Blocks", "Status", "UpTime", "Name"]);
     }
 
     #[test]

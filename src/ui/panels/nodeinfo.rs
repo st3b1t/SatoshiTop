@@ -112,7 +112,7 @@ mod tests {
                 "Blocks: unknown",
                 "Status: unknown",
                 "UpTime: unknown",
-                "UserAgent: unknown"
+                "Name: unknown"
             ]
         );
     }

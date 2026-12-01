@@ -46,20 +46,43 @@ pub fn page_block() -> Block<'static> {
 pub const X_AXIS_ROWS: u16 = 2;
 
 /// Draws a malevich chart in `area` without its x axis, so the data fill the
-/// whole height. `draw` paints the chart into the area it is given, which is
-/// `area` grown by [`X_AXIS_ROWS`] at the bottom; it is drawn aside and only
-/// the rows of `area` are copied, so nothing spills below.
+/// whole height: the chart is drawn [`X_AXIS_ROWS`] taller and its axis cut
+/// away. See [`draw_cropped`].
 pub fn draw_without_x_axis(frame: &mut Frame, area: Rect, draw: impl FnOnce(Rect, &mut Buffer)) {
-    let chart = Rect {
-        height: area.height + X_AXIS_ROWS,
-        ..area
-    };
+    draw_cropped(
+        frame,
+        area,
+        0,
+        (area.width, area.height + X_AXIS_ROWS),
+        draw,
+    );
+}
+
+/// Draws a chart in a buffer of its own, `size` columns by rows, and copies
+/// the part of it that falls over `area`, `shift` columns in: a positive
+/// `shift` cuts that many columns off its left, a negative one leaves them
+/// blank. Whatever falls outside, such as margins or an axis, is cut away and
+/// nothing spills around; cells of `area` the chart does not reach stay as
+/// they are.
+pub fn draw_cropped(
+    frame: &mut Frame,
+    area: Rect,
+    shift: i32,
+    (width, height): (u16, u16),
+    draw: impl FnOnce(Rect, &mut Buffer),
+) {
+    let chart = Rect::new(0, 0, width, height);
     let mut aside = Buffer::empty(chart);
     draw(chart, &mut aside);
     let buf = frame.buffer_mut();
-    for y in area.top()..area.bottom() {
-        for x in area.left()..area.right() {
-            buf[(x, y)] = aside[(x, y)].clone();
+    for y in 0..area.height.min(height) {
+        for x in 0..area.width {
+            let Ok(from) = u16::try_from(i32::from(x) + shift) else {
+                continue;
+            };
+            if from < width {
+                buf[(area.x + x, area.y + y)] = aside[(from, y)].clone();
+            }
         }
     }
 }

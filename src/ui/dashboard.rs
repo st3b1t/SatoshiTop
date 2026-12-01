@@ -1,8 +1,9 @@
-//! The dashboard layout, ported from the 12x12 grid of `lib/satop.js`.
+//! The dashboard layout, ported from the 12x12 grid of `lib/satop.js` and
+//! refined to 20 columns.
 //!
 //! The Tor Network panel, the last grid row in the original, gets a fixed
 //! height at the bottom so that its line of text is always visible; the other
-//! panels share the rest on an 11-row by 12-column grid.
+//! panels share the rest on a 10-row by 20-column grid.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -12,9 +13,9 @@ use crate::ui::panel_block;
 use crate::ui::panels;
 
 /// Columns of the grid.
-pub const GRID_COLS: u16 = 12;
+pub const GRID_COLS: u16 = 20;
 /// Rows of the grid above the Tor Network panel.
-pub const GRID_ROWS: u16 = 11;
+pub const GRID_ROWS: u16 = 10;
 /// Height of the Tor Network panel: border and one line of text.
 pub const TOR_HEIGHT: u16 = 3;
 /// Smallest area the dashboard is drawn in.
@@ -45,20 +46,20 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
 }
 
 /// Every panel of the original, in its order. Tor Network keeps its grid row
-/// (11) for reference, but is placed by [`panel_rect`] at a fixed height.
+/// (10) for reference, but is placed by [`panel_rect`] at a fixed height.
 pub const PANELS: [Cell; 12] = [
-    cell(panels::cpu::TITLE, 0, 0, 3, 5),
-    cell(panels::net::TITLE, 3, 0, 3, 5),
-    cell(panels::ram::TITLE, 0, 5, 3, 2),
-    cell(panels::disks::TITLE, 0, 7, 3, 5),
-    cell(panels::procs::TITLE, 3, 8, 4, 4),
-    cell(panels::temp::TITLE, 3, 5, 3, 3),
-    cell(panels::nodeinfo::TITLE, 6, 0, 2, 3),
-    cell(panels::fees::TITLE, 6, 3, 2, 5),
-    cell(panels::mempool::TITLE, 8, 0, 3, 3),
-    cell(panels::blocks::TITLE, 8, 3, 3, 5),
-    cell(panels::peers::TITLE, 7, 8, 4, 4),
-    cell(panels::tor::TITLE, 11, 0, 1, 12),
+    cell(panels::cpu::TITLE, 0, 0, 3, 8),
+    cell(panels::net::TITLE, 3, 0, 2, 8),
+    cell(panels::ram::TITLE, 0, 8, 3, 4),
+    cell(panels::disks::TITLE, 0, 12, 3, 8),
+    cell(panels::procs::TITLE, 3, 13, 3, 7),
+    cell(panels::temp::TITLE, 3, 8, 2, 5),
+    cell(panels::nodeinfo::TITLE, 5, 0, 2, 5),
+    cell(panels::fees::TITLE, 5, 5, 2, 8),
+    cell(panels::mempool::TITLE, 7, 0, 3, 6),
+    cell(panels::blocks::TITLE, 7, 6, 3, 7),
+    cell(panels::peers::TITLE, 6, 13, 4, 7),
+    cell(panels::tor::TITLE, 10, 0, 1, 20),
 ];
 
 /// The screen area of a panel. Grid edges are computed from cumulative
@@ -132,17 +133,17 @@ mod tests {
         assert_eq!(
             rects(100, 37 - crate::ui::menu::HEIGHT),
             [
-                ("Cpu", r(0, 0, 41, 9)),
-                ("Network", r(0, 9, 41, 9)),
-                ("Ram", r(41, 0, 17, 9)),
-                ("Disks", r(58, 0, 42, 9)),
-                ("Processes", r(66, 9, 34, 12)),
-                ("Temperature", r(41, 9, 25, 9)),
-                ("Bitcoin Node", r(0, 18, 25, 6)),
-                ("Fees", r(25, 18, 41, 6)),
-                ("Mempool", r(0, 24, 33, 9)),
-                ("Blocks", r(33, 24, 33, 9)),
-                ("Peers", r(66, 21, 34, 12)),
+                ("Cpu", r(0, 0, 40, 9)),
+                ("Network", r(0, 9, 40, 7)),
+                ("Ram", r(40, 0, 20, 9)),
+                ("Disks", r(60, 0, 40, 9)),
+                ("Processes", r(65, 9, 35, 10)),
+                ("Temperature", r(40, 9, 25, 7)),
+                ("Bitcoin Node", r(0, 16, 25, 7)),
+                ("Fees", r(25, 16, 40, 7)),
+                ("Mempool", r(0, 23, 30, 10)),
+                ("Blocks", r(30, 23, 35, 10)),
+                ("Peers", r(65, 19, 35, 14)),
                 ("Tor Network", r(0, 33, 100, 3)),
             ]
         );
@@ -154,17 +155,17 @@ mod tests {
         assert_eq!(
             rects(80, 24),
             [
-                ("Cpu", r(0, 0, 33, 5)),
-                ("Network", r(0, 5, 33, 6)),
-                ("Ram", r(33, 0, 13, 5)),
-                ("Disks", r(46, 0, 34, 5)),
-                ("Processes", r(53, 5, 27, 8)),
-                ("Temperature", r(33, 5, 20, 6)),
-                ("Bitcoin Node", r(0, 11, 20, 4)),
-                ("Fees", r(20, 11, 33, 4)),
-                ("Mempool", r(0, 15, 26, 6)),
-                ("Blocks", r(26, 15, 27, 6)),
-                ("Peers", r(53, 13, 27, 8)),
+                ("Cpu", r(0, 0, 32, 6)),
+                ("Network", r(0, 6, 32, 4)),
+                ("Ram", r(32, 0, 16, 6)),
+                ("Disks", r(48, 0, 32, 6)),
+                ("Processes", r(52, 6, 28, 6)),
+                ("Temperature", r(32, 6, 20, 4)),
+                ("Bitcoin Node", r(0, 10, 20, 4)),
+                ("Fees", r(20, 10, 32, 4)),
+                ("Mempool", r(0, 14, 24, 7)),
+                ("Blocks", r(24, 14, 28, 7)),
+                ("Peers", r(52, 12, 28, 9)),
                 ("Tor Network", r(0, 21, 80, 3)),
             ]
         );
@@ -178,14 +179,14 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 16, 3)),
                 ("Network", r(0, 3, 16, 3)),
-                ("Ram", r(16, 0, 7, 3)),
-                ("Disks", r(23, 0, 17, 3)),
+                ("Ram", r(16, 0, 8, 3)),
+                ("Disks", r(24, 0, 16, 3)),
                 ("Processes", r(26, 3, 14, 4)),
                 ("Temperature", r(16, 3, 10, 3)),
                 ("Bitcoin Node", r(0, 6, 10, 2)),
                 ("Fees", r(10, 6, 16, 2)),
-                ("Mempool", r(0, 8, 13, 4)),
-                ("Blocks", r(13, 8, 13, 4)),
+                ("Mempool", r(0, 8, 12, 4)),
+                ("Blocks", r(12, 8, 14, 4)),
                 ("Peers", r(26, 7, 14, 5)),
                 ("Tor Network", r(0, 12, 40, 3)),
             ]
@@ -275,7 +276,7 @@ mod tests {
         for text in [
             "Blocks: 840004",
             "Status: Syncing 7%",
-            "UserAgent: Satoshi:22.0.0",
+            "Name: Satoshi:22.0.0",
             " connected (",
             " in / ",
             " out)",

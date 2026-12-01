@@ -108,7 +108,7 @@ mark or preset in malevich that already does it.
 1. Create `src/ui/panels/<name>.rs` with a `TITLE` constant and a
    `render(frame, area, …)` function; declare it in `src/ui/panels/mod.rs`.
 2. Give it a cell in `PANELS` in `src/ui/dashboard.rs` (row, column, row span,
-   column span on the 11x12 grid) and a branch in the `match` of `draw`.
+   column span on the 10x20 grid) and a branch in the `match` of `draw`.
    Other cells may need to shrink: the dashboard tests check that the panels
    cover the screen without gaps or overlaps.
 3. Show an empty `panel_block(TITLE)` until the data arrives, and the error in
