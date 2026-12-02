@@ -71,19 +71,20 @@ fn main() -> ExitCode {
 fn dev_colors(device: Option<&std::path::Path>) -> std::io::Result<()> {
     use std::io::Write;
 
-    use satoshitop::ui::{colors, console};
+    use satoshitop::ui::{colors, console, device};
 
     let env = colors::Env::from_process();
     let linux_console = console::is_linux_console(env.term.as_deref());
     let (mut out, (cols, rows)): (Box<dyn Write>, _) = match device {
         Some(path) => {
-            let (file, size) = colors::open_device(path)?;
-            (Box::new(file), size)
+            let tty = device::open_tty(path)?;
+            let size = device::tty_size(&tty.file);
+            (Box::new(tty.file), size)
         }
         None => {
             let size = match crossterm::terminal::size() {
                 Ok((cols, rows)) if cols > 0 && rows > 0 => (cols, rows),
-                _ => colors::FALLBACK_SIZE,
+                _ => device::FALLBACK_SIZE,
             };
             (Box::new(std::io::stdout().lock()), size)
         }

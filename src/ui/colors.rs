@@ -8,10 +8,6 @@
 //! in raw mode.
 
 use std::fmt::Write;
-use std::fs::{File, OpenOptions};
-use std::io;
-use std::os::unix::fs::FileTypeExt;
-use std::path::Path;
 
 use crossterm::Command;
 use crossterm::cursor::MoveTo;
@@ -42,42 +38,6 @@ impl Env {
             lang: var("LANG"),
         }
     }
-}
-
-/// Size used when the terminal does not report one (a serial line, a pipe).
-pub const FALLBACK_SIZE: (u16, u16) = (80, 24);
-
-/// Opens the terminal `path` for writing, with its columns and rows. Anything
-/// but a terminal device is refused before it is opened, so a file is never
-/// written. Writing is enough: the `tty` group may write to a console.
-pub fn open_device(path: &Path) -> io::Result<(File, (u16, u16))> {
-    let not_a_terminal = || {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{} is not a terminal device", path.display()),
-        )
-    };
-    let with_path =
-        |e: io::Error| io::Error::new(e.kind(), format!("cannot open {}: {e}", path.display()));
-    if !std::fs::metadata(path)
-        .map_err(with_path)?
-        .file_type()
-        .is_char_device()
-    {
-        return Err(not_a_terminal());
-    }
-    let file = OpenOptions::new()
-        .write(true)
-        .open(path)
-        .map_err(with_path)?;
-    if !rustix::termios::isatty(&file) {
-        return Err(not_a_terminal());
-    }
-    let size = match rustix::termios::tcgetwinsize(&file) {
-        Ok(size) if size.ws_col > 0 && size.ws_row > 0 => (size.ws_col, size.ws_row),
-        _ => FALLBACK_SIZE,
-    };
-    Ok((file, size))
 }
 
 /// Label column on the left of the tables.
@@ -500,26 +460,6 @@ mod tests {
             assert!(screen.contains(sample), "missing {sample}:\n{screen}");
         }
         assert!(screen.contains(" 255"), "{screen}");
-    }
-
-    #[test]
-    fn only_terminal_devices_are_opened() {
-        let dir = crate::test_util::TempDir::new("dev-colors");
-        let file = dir.file("notes", "keep me");
-        let error = open_device(&file).unwrap_err();
-        assert!(
-            error.to_string().ends_with("is not a terminal device"),
-            "{error}"
-        );
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "keep me");
-        // A device that is not a terminal.
-        let error = open_device(Path::new("/dev/null")).unwrap_err();
-        assert!(
-            error.to_string().ends_with("is not a terminal device"),
-            "{error}"
-        );
-        let error = open_device(&dir.path().join("missing")).unwrap_err();
-        assert!(error.to_string().starts_with("cannot open "), "{error}");
     }
 
     #[test]

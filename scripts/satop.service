@@ -1,4 +1,5 @@
-# systemd unit that starts satop on console 8 at boot.
+# systemd unit that starts satop at boot on console 1, the one the screen
+# shows, in place of its login prompt.
 # Install: copy to /etc/systemd/system/satop.service, set User= to the user
 # whose ~/.satoprc should be used, then:
 #   sudo systemctl daemon-reload && sudo systemctl enable --now satop
@@ -6,6 +7,9 @@
 Description=SatoshiTop dashboard on the console
 After=network-online.target bitcoind.service
 Wants=network-online.target
+# The login prompt of console 1 would read the same keyboard: stop it.
+Conflicts=getty@tty1.service
+After=getty@tty1.service
 
 [Service]
 User=bitcoin
@@ -13,7 +17,7 @@ Environment=TERM=linux
 ExecStart=/usr/local/bin/satop
 StandardInput=tty
 StandardOutput=tty
-TTYPath=/dev/tty8
+TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
 Restart=always

@@ -48,10 +48,12 @@ jobs:
           # The version is the tag without its "v": satop-3.0.0-...
           ARTIFACT="satop-${GITHUB_REF_NAME#v}-x86_64-linux-gnu"
           echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
-          # The binary and its license, at the top level of the archive. A tar
-          # archive keeps the executable bit, which artifacts drop.
+          # The binary, its license and the systemd unit, at the top level of
+          # the archive. A tar archive keeps the executable bit, which
+          # artifacts drop.
           tar czf "$ARTIFACT.tar.gz" -C target/release satop \
-            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE \
+            -C "$PWD/scripts" satop.service
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}
@@ -88,7 +90,8 @@ jobs:
           ARTIFACT="satop-${GITHUB_REF_NAME#v}-aarch64-linux-gnu"
           echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
           tar czf "$ARTIFACT.tar.gz" -C "target/$TARGET/release" satop \
-            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE \
+            -C "$PWD/scripts" satop.service
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}
@@ -117,7 +120,8 @@ jobs:
           ARTIFACT="satop-${GITHUB_REF_NAME#v}-x86_64-linux-portable"
           echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
           tar czf "$ARTIFACT.tar.gz" -C "target/$TARGET/release" satop \
-            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE
+            --transform 's/^LICENSE$/satop.LICENSE/' -C "$PWD" LICENSE \
+            -C "$PWD/scripts" satop.service
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT }}

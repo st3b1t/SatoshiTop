@@ -15,7 +15,9 @@ use clap::{ArgAction, Parser};
 pub const HEADER: &str = concat!(
     "SatoshiTop v",
     env!("CARGO_PKG_VERSION"),
-    " - by st3b1t\n",
+    " (",
+    env!("SATOP_COMMIT"),
+    ") - by st3b1t\n",
     "Bitcoin full node monitoring dashboard for terminal\n",
     "https://github.com/st3b1t/SatoshiTop",
 );
@@ -83,6 +85,10 @@ pub struct Cli {
     /// Delay interval for rpc pick data, value in ms (default: 5000)
     #[arg(long, env = "INTERVALRPC", value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
     pub intervalrpc: Option<u64>,
+
+    /// Draw on the terminal DEVICE, such as the console /dev/tty1, at its size
+    #[arg(long, env = "TTY", value_name = "DEVICE")]
+    pub tty: Option<PathBuf>,
 
     /// Generate new configuration file (.satoprc) in your own $HOME directory,
     /// or at the path given by --conf
@@ -209,6 +215,8 @@ mod tests {
             "1000",
             "--intervalrpc",
             "2000",
+            "--tty",
+            "/dev/tty1",
         ])
         .unwrap();
         assert_eq!(cli.conf, Some(PathBuf::from("my.conf")));
@@ -220,6 +228,7 @@ mod tests {
         assert_eq!(cli.rpcpassword.as_deref(), Some("p"));
         assert_eq!(cli.intervalsys, Some(1000));
         assert_eq!(cli.intervalrpc, Some(2000));
+        assert_eq!(cli.tty, Some(PathBuf::from("/dev/tty1")));
     }
 
     #[test]
@@ -272,6 +281,7 @@ mod tests {
             "--rpcport",
             "--intervalsys",
             "--intervalrpc",
+            "--tty",
             "--confgen",
             "--dev-colors [<DEVICE>]",
             "-v, --verbose",
@@ -290,6 +300,7 @@ mod tests {
             "RPCPORT",
             "INTERVALSYS",
             "INTERVALRPC",
+            "TTY",
             "VERBOSE",
         ] {
             assert!(help.contains(&format!("[env: {env}")), "missing env {env}");

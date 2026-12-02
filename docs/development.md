@@ -3,8 +3,7 @@
 How to set up a development environment, find your way in the code, add a
 feature and test it, with or without a Bitcoin node.
 
-The reference for the behaviour is the original Node.js version, in the
-[v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.
+The reference for the behaviour is the original Node.js version, in the [v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.
 
 ## Requirements
 
@@ -41,7 +40,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 | `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `COLORS`, `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`, with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -122,18 +121,11 @@ stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
 full glyphs of your terminal, run the same command without it.
 
-With [cargo-watch](#running-checks-at-every-save), `cargo watch -x dev` rebuilds
-and restarts the simulated dashboard at every save, so a change shows up
-without quitting and starting again by hand. Quit the dashboard with `q`
-before stopping `cargo watch` with `Ctrl-C`.
-
 The fake node sits at height 840004 and is syncing; its peers, blocks and
 mempool come from the fixtures. The fake system has 4 cores, 16 GiB of memory,
 `eth0`, three disks and seventeen processes.
 
 ## Test environment
-
-There are five levels, from the fastest to the most realistic.
 
 ### Unit tests
 

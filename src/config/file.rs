@@ -23,6 +23,7 @@ pub struct FileValues {
     pub rpcpassword: Option<String>,
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
+    pub tty: Option<PathBuf>,
     pub verbose: Option<bool>,
 }
 
@@ -46,6 +47,7 @@ impl FileValues {
             ),
             ("intervalsys", self.intervalsys.map(|v| v.to_string())),
             ("intervalrpc", self.intervalrpc.map(|v| v.to_string())),
+            ("tty", self.tty.as_ref().map(path)),
             ("verbose", self.verbose.map(|v| v.to_string())),
         ]
         .into_iter()
@@ -100,6 +102,7 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         intervalrpc: get("intervalrpc")
             .map(|v| parse_interval("intervalrpc", &v, &source()))
             .transpose()?,
+        tty: get("tty").map(PathBuf::from),
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
             .transpose()?,
@@ -190,6 +193,7 @@ mod tests {
         );
         assert_eq!(values.rpcuser.as_deref(), Some("<username>"));
         assert_eq!(values.rpcpassword.as_deref(), Some("<password>"));
+        assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
     }
 
     #[test]

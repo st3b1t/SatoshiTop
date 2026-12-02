@@ -5,11 +5,11 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 ## [Installing](install.md)
 
 - [Precompiled binaries](install.md#precompiled-binaries)
+- [Starting at boot](install.md#starting-at-boot): the systemd unit `satop.service`
 - [Compile from source](install.md#compile-from-source)
-- [Bash completion](install.md#bash-completion): `satop --completion`
-- [Starting at boot](install.md#starting-at-boot): the systemd unit in `scripts/satop.service`
 - [Building on one machine, running on another](install.md#building-on-one-machine-running-on-another):
   the static musl build
+- [Bash completion](install.md#bash-completion): `satop --completion`
 
 ## [Configuration](config.md)
 
@@ -22,9 +22,9 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 
 ## [Showing satop on the machine's console](console.md)
 
+- [With --tty](console.md#with---tty): `satop --tty /dev/tty1`
 - [Permissions on the tty device](console.md#permissions-on-the-tty-device)
-- [With systemd-run (recommended)](console.md#with-systemd-run-recommended)
-- [Without root](console.md#without-root)
+- [With systemd-run](console.md#with-systemd-run)
 - [Screen size: rows and columns](console.md#screen-size-rows-and-columns)
 - [Limits of the Linux console](console.md#limits-of-the-linux-console)
 - [Colors on other terminals](console.md#colors-on-other-terminals): `satop --dev-colors`

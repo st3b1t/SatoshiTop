@@ -4,6 +4,7 @@ pub mod about;
 pub mod colors;
 pub mod console;
 pub mod dashboard;
+pub mod device;
 pub mod menu;
 pub mod panels;
 pub mod settings;

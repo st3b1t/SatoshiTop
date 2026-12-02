@@ -8,8 +8,7 @@ The original Node.js version is archived in the [v2.5.x-nodejs](https://github.c
 ## What is SatoshiTop?
 
 SatoshiTop is an *htop for Bitcoin*: a dashboard that shows much of what a
-modern Bitcoin explorer shows, with very low requirements and zero
-dependencies. It needs no graphical environment and exchanges very little data
+modern Bitcoin explorer shows, with very low requirements. It needs no graphical environment and exchanges very little data
 with the node, so it suits slow connections such as Tor and small,
 low-resolution, low-refresh displays.
 
@@ -69,7 +68,7 @@ Run `satop` on the machine you want to monitor, with the cookie file of
 Bitcoin Core (its path depends on the node's [datadir](https://github.com/bitcoin/bitcoin/blob/master/doc/init.md#configuration)):
 
 ```sh
-satop --rpccookiefile=/home/<user>/.bitcoin/.cookie
+satop --rpccookiefile=/home/bitcoin/.bitcoin/.cookie
 ```
 
 For user name and password instead of the cookie, see [Authentication](docs/config.md#authentication).
@@ -78,6 +77,14 @@ To keep the settings in a configuration file:
 ```sh
 satop --confgen      # create a commented ~/.satoprc, readable only by you
 ```
+
+To show the dashboard on the screen attached to the machine, from an SSH session, give the console device; `satop` takes its size and draws there:
+
+```sh
+satop --tty /dev/tty1
+```
+
+See [Showing satop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
 
 ## Documentation
 

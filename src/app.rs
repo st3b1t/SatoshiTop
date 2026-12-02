@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use futures::StreamExt;
-use ratatui::DefaultTerminal;
+use ratatui::Terminal;
+use ratatui::backend::Backend;
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tokio::time::{Interval, MissedTickBehavior};
 
@@ -123,15 +125,45 @@ pub fn run(config: Config) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
+    let term_is_linux = ui::console::is_linux_console(std::env::var("TERM").ok().as_deref());
     runtime.block_on(async {
-        // Without a terminal (e.g. output redirected) report an error
-        // instead of panicking.
-        let mut terminal = ratatui::try_init()
-            .map_err(|e| io::Error::new(e.kind(), format!("cannot open the terminal: {e}")))?;
-        let result = event_loop(&mut terminal, &config).await;
-        ratatui::restore();
-        result
+        match &config.tty {
+            None => {
+                // Without a terminal (e.g. output redirected) report an error
+                // instead of panicking.
+                let mut terminal = ratatui::try_init().map_err(|e| {
+                    io::Error::new(e.kind(), format!("cannot open the terminal: {e}"))
+                })?;
+                let result = event_loop(&mut terminal, &config, term_is_linux).await;
+                ratatui::restore();
+                result
+            }
+            Some(path) => {
+                let tty = ui::device::open_tty(path)?;
+                ui::device::redirect_stdio(&tty)?;
+                let mut terminal = init_on_device(tty.file)?;
+                let linux_console = term_is_linux || ui::device::is_virtual_console(path);
+                let result = event_loop(&mut terminal, &config, linux_console).await;
+                ratatui::restore();
+                result
+            }
+        }
     })
+}
+
+/// What `ratatui::try_init` does, on a terminal device the standard output
+/// (and input, when readable) was redirected to: raw mode, the alternate
+/// screen, the terminal restored on a panic.
+fn init_on_device(device: std::fs::File) -> io::Result<Terminal<ui::device::DeviceBackend>> {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        ratatui::restore();
+        hook(info);
+    }));
+    crossterm::terminal::enable_raw_mode()
+        .map_err(|e| io::Error::new(e.kind(), format!("cannot open the terminal: {e}")))?;
+    crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
+    Terminal::new(ui::device::DeviceBackend::new(device))
 }
 
 fn timer(period: Duration) -> Interval {
@@ -159,13 +191,26 @@ fn spawn_rpc(
     Ok((request_tx, snapshot_rx))
 }
 
-async fn event_loop(terminal: &mut DefaultTerminal, config: &Config) -> io::Result<()> {
+/// Runs the dashboard on `terminal` until a quit key or a signal.
+/// `linux_console` replaces the glyphs the Linux console lacks.
+async fn event_loop<B: Backend<Error = io::Error>>(
+    terminal: &mut Terminal<B>,
+    config: &Config,
+    linux_console: bool,
+) -> io::Result<()> {
     let cadence = Cadence::from_config(config);
     let mut state = AppState::new(config);
-    state.linux_console =
-        crate::ui::console::is_linux_console(std::env::var("TERM").ok().as_deref());
+    state.linux_console = linux_console;
     let mut sys = AnySys::from_env();
     let mut events = EventStream::new();
+    // Ctrl-C from a shell that is not in raw mode, `kill`, `systemctl stop`,
+    // a closed SSH session: quit through the caller, which restores the
+    // terminal.
+    let (mut interrupt, mut terminate, mut hangup) = (
+        signal(SignalKind::interrupt())?,
+        signal(SignalKind::terminate())?,
+        signal(SignalKind::hangup())?,
+    );
 
     let (mut fast, mut slow, mut disks, mut rpc) = (
         timer(cadence.fast),
@@ -188,6 +233,9 @@ async fn event_loop(terminal: &mut DefaultTerminal, config: &Config) -> io::Resu
         terminal.draw(|frame| ui::draw(frame, &state))?;
 
         tokio::select! {
+            _ = interrupt.recv() => return Ok(()),
+            _ = terminate.recv() => return Ok(()),
+            _ = hangup.recv() => return Ok(()),
             event = events.next() => match event {
                 Some(Ok(Event::Key(key))) => match action_for(&key) {
                     Action::Quit => return Ok(()),

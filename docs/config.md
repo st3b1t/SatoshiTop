@@ -24,6 +24,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--rpcpassword <PASSWORD>` | `RPCPASSWORD` | `rpcpassword` | — | JSON-RPC password |
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
+| `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -41,8 +42,7 @@ code 2. Unknown options are rejected the same way.
 ## Authentication
 
 The cookie file is the preferred method: the node writes a fresh one at every
-start, usually in `~/.bitcoin/.cookie` (or `~/.bitcoin/<network>/.cookie`). See
-[cookie files](https://github.com/Kixunil/security_writings/blob/master/cookie_files.md).
+start, usually in `~/.bitcoin/.cookie` (or `~/.bitcoin/<network>/.cookie`). See [cookie files](https://github.com/Kixunil/security_writings/blob/master/cookie_files.md).
 
 When `rpccookiefile` is set, it takes precedence over `rpcuser` and
 `rpcpassword`:

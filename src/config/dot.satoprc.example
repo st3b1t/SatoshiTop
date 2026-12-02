@@ -16,3 +16,6 @@
 #rpcuser = <username>
 #rpcpassword = <password>
 #
+## Draw on another terminal, such as the console of this machine
+#tty=/dev/tty1
+#

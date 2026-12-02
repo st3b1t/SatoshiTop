@@ -58,6 +58,9 @@ pub struct Config {
     pub intervalsys: u64,
     /// Refresh interval of the Bitcoin panels, in milliseconds (never 0).
     pub intervalrpc: u64,
+    /// Terminal device to draw on, such as `/dev/tty1`; `None` for the
+    /// terminal `satop` runs in.
+    pub tty: Option<PathBuf>,
     pub verbose: bool,
 }
 
@@ -91,6 +94,7 @@ impl Config {
                 .intervalrpc
                 .or(file.intervalrpc)
                 .unwrap_or(DEFAULT_INTERVALRPC),
+            tty: cli.tty.clone().or(file.tty),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
         }
     }
@@ -297,6 +301,7 @@ mod tests {
         assert_eq!(config.rpccookiefile, None);
         assert_eq!(config.rpcuser, None);
         assert_eq!(config.rpcpassword, None);
+        assert_eq!(config.tty, None);
         assert!(!config.verbose);
     }
 
@@ -323,19 +328,25 @@ mod tests {
         let file = FileValues {
             rpcport: Some(18443),
             rpcuser: Some("file-user".into()),
+            tty: Some("/dev/tty8".into()),
             verbose: Some(true),
             ..FileValues::default()
         };
         let cli = Cli {
             rpcport: Some(8333),
             rpcuser: Some("cli-user".into()),
+            tty: Some("/dev/tty1".into()),
             verbose: Some(false),
             ..Cli::default()
         };
         let config = Config::merge(&cli, Some(&file), home());
         assert_eq!(config.rpcport, 8333);
         assert_eq!(config.rpcuser.as_deref(), Some("cli-user"));
+        assert_eq!(config.tty, Some(PathBuf::from("/dev/tty1")));
         assert!(!config.verbose);
+        // Only the file sets it.
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(config.tty, Some(PathBuf::from("/dev/tty8")));
     }
 
     #[test]
