@@ -27,6 +27,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
+| `--dev-colors [DEVICE]` | — | — | — | show the colors a terminal can draw, and those of `satop`, on the current terminal or on `DEVICE` (such as `/dev/tty1`), and exit (see [Colors on other terminals](console.md#colors-on-other-terminals)) |
 | `-?`, `--help` | — | — | — | print help and exit |
 | `-V`, `--version` | — | — | — | print version and exit |
 

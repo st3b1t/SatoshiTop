@@ -1800,6 +1800,7 @@ dependencies = [
  "ratatui",
  "reqwest",
  "rust-ini",
+ "rustix",
  "serde",
  "serde_json",
  "sysinfo",

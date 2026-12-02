@@ -24,6 +24,7 @@ mod tests {
 
     fn network(addresses: &[(&str, u16)]) -> NetworkInfo {
         NetworkInfo {
+            version: 0,
             subversion: String::new(),
             localaddresses: addresses
                 .iter()

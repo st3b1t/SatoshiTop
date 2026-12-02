@@ -1,8 +1,8 @@
-//! The dashboard layout: a grid of 10 rows by 20 columns.
+//! The dashboard layout: a grid of 20 rows by 20 columns.
 //!
 //! The Tor Network panel, the last grid row, gets a fixed
 //! height at the bottom so that its line of text is always visible; the other
-//! panels share the rest on a 10-row by 20-column grid.
+//! panels share the rest on a 20-row by 20-column grid.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -14,7 +14,7 @@ use crate::ui::panels;
 /// Columns of the grid.
 pub const GRID_COLS: u16 = 20;
 /// Rows of the grid above the Tor Network panel.
-pub const GRID_ROWS: u16 = 10;
+pub const GRID_ROWS: u16 = 20;
 /// Height of the Tor Network panel: border and one line of text.
 pub const TOR_HEIGHT: u16 = 3;
 /// Smallest area the dashboard is drawn in.
@@ -42,20 +42,20 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
 }
 
 /// Every panel, in drawing order. Tor Network keeps its grid row
-/// (10) for reference, but is placed by [`panel_rect`] at a fixed height.
+/// (20) for reference, but is placed by [`panel_rect`] at a fixed height.
 pub const PANELS: [Cell; 12] = [
-    cell(panels::cpu::TITLE, 0, 0, 3, 8),
-    cell(panels::net::TITLE, 3, 0, 2, 8),
-    cell(panels::ram::TITLE, 0, 8, 3, 4),
-    cell(panels::disks::TITLE, 0, 12, 3, 8),
-    cell(panels::procs::TITLE, 3, 13, 4, 7),
-    cell(panels::temp::TITLE, 3, 8, 2, 5),
-    cell(panels::nodeinfo::TITLE, 5, 0, 2, 5),
-    cell(panels::fees::TITLE, 5, 5, 2, 8),
-    cell(panels::mempool::TITLE, 7, 0, 3, 6),
-    cell(panels::blocks::TITLE, 7, 6, 3, 7),
-    cell(panels::peers::TITLE, 7, 13, 4, 7),
-    cell(panels::tor::TITLE, 10, 0, 1, 20),
+    cell(panels::cpu::TITLE, 0, 0, 6, 8),
+    cell(panels::net::TITLE, 6, 0, 4, 8),
+    cell(panels::ram::TITLE, 0, 8, 6, 4),
+    cell(panels::disks::TITLE, 0, 12, 6, 8),
+    cell(panels::procs::TITLE, 6, 13, 8, 7),
+    cell(panels::temp::TITLE, 6, 8, 4, 5),
+    cell(panels::nodeinfo::TITLE, 10, 0, 4, 5),
+    cell(panels::fees::TITLE, 10, 5, 4, 8),
+    cell(panels::mempool::TITLE, 14, 0, 6, 6),
+    cell(panels::blocks::TITLE, 14, 6, 6, 7),
+    cell(panels::peers::TITLE, 14, 13, 6, 7),
+    cell(panels::tor::TITLE, 20, 0, 1, 20),
 ];
 
 /// The screen area of a panel. Grid edges are computed from cumulative
@@ -272,7 +272,7 @@ mod tests {
         for text in [
             "Blocks: 840004",
             "Status: Syncing 7%",
-            "Name: Satoshi:22.0.0",
+            "UAgent: Satoshi:22.0.0",
             " connected (",
             " in / ",
             " out)",

@@ -68,6 +68,9 @@ sudo systemd-run --unit=satop --uid="$USER" \
 sudo chvt 8                  # bring console 8 to the screen
 ```
 
+- `-E TERM=linux` tells `satop` it draws on the Linux console, so it replaces
+  the glyphs the console font lacks (see [Limits of the Linux console](#limits-of-the-linux-console)).
+  The unit in [Starting at boot](install.md#starting-at-boot) sets it too.
 - `--uid` runs `satop` as your user, so it reads your `~/.satoprc` and can
   read the cookie file you configured. Use the user that owns the node's
   cookie if that is a different one.
@@ -95,8 +98,12 @@ Log in on `tty1` at the machine (the console then belongs to you, see
 the same user:
 
 ```sh
-setsid -f satop </dev/tty1 >/dev/tty1 2>&1
+TERM=linux setsid -f satop </dev/tty1 >/dev/tty1 2>&1
 ```
+
+`TERM=linux` is needed: without it `satop` inherits the `TERM` of the SSH
+session (such as `xterm-256color`), draws glyphs the console font lacks, and
+the charts show diamonds (see [Limits of the Linux console](#limits-of-the-linux-console)).
 
 `setsid` starts `satop` without a controlling terminal, so it takes the size
 from the console it draws on. The shell already running on `tty1` still reads
@@ -169,13 +176,33 @@ within a few seconds, without a restart.
 
 The text console is poorer than a terminal emulator:
 
-- **Characters.** A console font holds at most 512 glyphs. Braille dots, used
-  for the lines of the Cpu chart, are not among them, and neither may be the
-  partial blocks at the top of the bars (`▂`, `▆`): they show up as diamonds,
-  question marks or blanks. A framebuffer terminal with a Unicode font fixes
-  this, for example `fbterm` (`sudo apt install fbterm`) or `kmscon`.
+- **Characters.** A console font holds at most 512 glyphs. The eighth blocks
+  that end the bars of the charts (`▂`, `▆`, `▍`) and the heavy lines of the
+  temperature display (`━`, `┃`) are not among them, and would show up as
+  diamonds. With `TERM=linux`, which the console sets and the commands above
+  pass on, `satop` draws them with the nearest glyphs the console has: half
+  and full blocks (`▄`, `█`, `▌`) and light lines (`─`, `│`). The bars lose
+  some resolution, half a cell instead of an eighth. A framebuffer terminal
+  with a Unicode font, such as `fbterm` (`sudo apt install fbterm`) or
+  `kmscon`, shows them all; it sets its own `TERM`, so nothing is replaced.
 - **Colors.** The console has 16 colors: the panel borders are drawn in the
-  nearest one, cyan.
+  nearest one, cyan (see [Colors on other terminals](#colors-on-other-terminals)).
 - **Screen blanking.** The console may blank after some minutes without key
   presses. `setterm --blank 0 --powerdown 0 >/dev/tty8` (as root) disables
   it, as does the kernel parameter `consoleblank=0`.
+
+## Colors on other terminals
+
+`satop` draws the panel borders in a 24-bit color (`#06989a`) and the charts in
+the 16 basic colors. A terminal with fewer colors shows the nearest one it has,
+as the Linux console does, and `TERM` does not tell what it really draws.
+
+`satop --dev-colors` shows every color the terminal can draw, each with its
+code, and the colors of `satop`, then exits; it needs no configuration and no
+node. To draw on a console from a remote shell, give its device and its `TERM`
+(see [Permissions on the tty device](#permissions-on-the-tty-device)):
+
+```sh
+satop --dev-colors                         # this terminal
+TERM=linux satop --dev-colors /dev/tty1    # the console
+```

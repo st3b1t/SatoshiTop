@@ -2,6 +2,10 @@
 dev = [
   "--config", "env.FAKESYS=\"1\"",
   "--config", "env.FAKERPC=\"1\"",
+  # The Linux text console, as on a node's own screen: force, since TERM is
+  # always set and [env] does not override a variable that is.
+  "--config", "env.TERM.value=\"linux\"",
+  "--config", "env.TERM.force=true",
   "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
 ]
 dev-watch = "watch -x dev"

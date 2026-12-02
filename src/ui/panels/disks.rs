@@ -8,7 +8,6 @@ use ratatui::layout::Rect;
 use crate::system::DiskSample;
 use crate::system::history::SysHistory;
 use crate::ui::panel_block;
-use crate::util::COLORS;
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Disks";
@@ -47,35 +46,32 @@ pub fn percent(disk: &DiskSample) -> String {
     format!("{:.0}%", disk.use_percent())
 }
 
-/// Color of the percent: black, readable on every palette color. Text over a
-/// bar takes the bar's color as its background.
+/// Color of the bars.
+pub const BAR_COLOR: Color = Color::Cyan;
+
+/// Color of the percent: black, readable on the bars. Text over a bar takes
+/// the bar's color as its background.
 const PERCENT_COLOR: Color = Color::Black;
 
 /// Bytes in a gigabyte, the unit of the x axis.
 const GB: f64 = 1e9;
 
-/// One bar per disk, as long as the space in use, each in its palette color
-/// (one layer per bar: `color_by` would use another palette and add a
-/// legend), with its percent inside, at the left. The x axis is in
-/// gigabytes, up to the size of the largest disk. `None` without disks.
+/// One cyan bar per disk, as long as the space in use, with its percent
+/// inside, at the left. The x axis is in gigabytes, up to the size of the
+/// largest disk. `None` without disks.
 pub fn disks_plot(disks: &[DiskSample]) -> Option<Plot<'static>> {
     let disks = visible(disks);
     if disks.is_empty() {
         return None;
     }
     let labels: Vec<String> = disks.iter().map(|d| label(d)).collect();
+    let used: Vec<f64> = disks.iter().map(|d| d.used as f64 / GB).collect();
+    let bars = Bars::new(labels, used).horizontal().color(BAR_COLOR);
     let plot = disks
         .iter()
         .enumerate()
-        .fold(Plot::new(), |plot, (i, disk)| {
-            let mut values = vec![f64::NAN; disks.len()];
-            values[i] = disk.used as f64 / GB;
+        .fold(Plot::new().layer(bars), |plot, (i, disk)| {
             plot.layer(
-                Bars::new(labels.clone(), values)
-                    .horizontal()
-                    .color(COLORS[i % COLORS.len()]),
-            )
-            .layer(
                 Text::at(0.0, i as f64, percent(disk))
                     .align(Align::Left)
                     .color(PERCENT_COLOR),
@@ -199,6 +195,25 @@ mod tests {
         };
         // 500 GB in use is twice as long as 250 GB.
         assert!(bar("/data") > bar("/"), "{rendered}");
+    }
+
+    #[test]
+    fn every_bar_is_cyan() {
+        use ratatui::buffer::Buffer;
+        use ratatui::style::Color as Fg;
+        use ratatui::widgets::Widget;
+        let disks = [disk("/", 80), disk("/data", 60), disk("/srv", 40)];
+        let area = Rect::new(0, 0, 50, 8);
+        let mut buf = Buffer::empty(area);
+        disks_plot(&disks).unwrap().widget().render(area, &mut buf);
+        let bars: Vec<Fg> = buf
+            .content
+            .iter()
+            .filter(|c| c.symbol() == "█")
+            .map(|c| c.fg)
+            .collect();
+        assert!(bars.len() > 20, "{bars:?}");
+        assert!(bars.iter().all(|&c| c == Fg::Cyan), "{bars:?}");
     }
 
     #[test]

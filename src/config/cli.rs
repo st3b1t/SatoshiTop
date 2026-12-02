@@ -93,6 +93,11 @@ pub struct Cli {
     #[arg(long)]
     pub completion: bool,
 
+    /// Show the colors a terminal can draw, and those of satop, on the
+    /// current terminal or on DEVICE (such as /dev/tty1), and exit
+    #[arg(long = "dev-colors", value_name = "DEVICE", num_args = 0..=1)]
+    pub dev_colors: Option<Option<PathBuf>>,
+
     /// Verbose mode on; also accepts --verbose=true|false
     #[arg(
         short = 'v',
@@ -159,11 +164,24 @@ mod tests {
             "--rpccookiefile",
             "--confgen",
             "--completion",
+            "--dev-colors",
             "-?",
             "-V",
         ] {
             assert!(script.contains(option), "missing {option}");
         }
+    }
+
+    #[test]
+    fn dev_colors_takes_an_optional_device() {
+        assert_eq!(parse(&[]).unwrap().dev_colors, None);
+        assert_eq!(parse(&["--dev-colors"]).unwrap().dev_colors, Some(None));
+        let tty1 = Some(Some(PathBuf::from("/dev/tty1")));
+        assert_eq!(
+            parse(&["--dev-colors", "/dev/tty1"]).unwrap().dev_colors,
+            tty1
+        );
+        assert_eq!(parse(&["--dev-colors=/dev/tty1"]).unwrap().dev_colors, tty1);
     }
 
     #[test]
@@ -255,6 +273,7 @@ mod tests {
             "--intervalsys",
             "--intervalrpc",
             "--confgen",
+            "--dev-colors [<DEVICE>]",
             "-v, --verbose",
             "-?, --help",
             "-V, --version",

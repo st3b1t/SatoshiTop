@@ -1,6 +1,8 @@
 //! Terminal UI: layout and panels. Views are pure functions of the app state.
 
 pub mod about;
+pub mod colors;
+pub mod console;
 pub mod dashboard;
 pub mod menu;
 pub mod panels;
@@ -126,7 +128,15 @@ pub fn too_small_message(area: Rect) -> [String; 2] {
 }
 
 /// Draws the whole screen: the menu on the first row, the selected page below.
+/// On the Linux console, glyphs its font lacks are then replaced.
 pub fn draw(frame: &mut Frame, state: &AppState) {
+    draw_screen(frame, state);
+    if state.linux_console {
+        console::fit_to_console(frame.buffer_mut());
+    }
+}
+
+fn draw_screen(frame: &mut Frame, state: &AppState) {
     let area = frame.area();
     if !fits(area) {
         let height = area.height.min(2);
@@ -190,6 +200,43 @@ mod tests {
         let mut state = AppState::for_tests();
         state.tab = tab;
         state
+    }
+
+    /// The dashboard full of fake data, as on the Linux console or not.
+    async fn dashboard_with_data(linux_console: bool) -> String {
+        use crate::system::SysSource;
+        let mut state = state_on(Tab::Dashboard);
+        state.linux_console = linux_console;
+        let mut sys = crate::tests::sys_fake::FakeSys::new(1);
+        for _ in 0..30 {
+            state.sys.push_cpu(&sys.cpu());
+            state.sys.push_net(sys.net(), 1.0);
+        }
+        state.sys.push_ram(sys.ram());
+        state.sys.push_disks(sys.disks());
+        state.sys.push_processes(sys.processes());
+        state.sys.push_temperature(sys.temperature());
+        let mut fetcher =
+            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        state.node = Some(fetcher.fetch().await);
+        screen(100, 37, &state).join("\n")
+    }
+
+    #[tokio::test]
+    async fn the_linux_console_gets_only_glyphs_its_font_has() {
+        let missing = |text: &str| {
+            text.chars()
+                .filter(|&c| console::console_glyph(c.encode_utf8(&mut [0; 4])).is_some())
+                .count()
+        };
+        let elsewhere = dashboard_with_data(false).await;
+        assert!(
+            missing(&elsewhere) > 0,
+            "the charts use eighth blocks:\n{elsewhere}"
+        );
+        let console = dashboard_with_data(true).await;
+        assert_eq!(missing(&console), 0, "{console}");
+        assert!(console.contains("Blocks: 840004"), "{console}");
     }
 
     #[test]

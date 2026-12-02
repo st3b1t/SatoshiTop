@@ -38,9 +38,9 @@ pub fn swap_percent(ram: &RamSample) -> Option<f64> {
 }
 
 /// Color of the memory bar.
-pub const RAM_COLOR: Color = COLORS[3];
+pub const RAM_COLOR: Color = COLORS[0];
 /// Color of the swap bar: a lighter shade of the memory one.
-pub const SWAP_COLOR: Color = Color::BrightYellow;
+pub const SWAP_COLOR: Color = Color::BrightMagenta;
 
 /// Color of the percents: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
@@ -293,11 +293,11 @@ mod tests {
             .map(|c| c.fg)
             .collect();
         assert!(
-            colors.contains(&ratatui::style::Color::Yellow),
+            colors.contains(&ratatui::style::Color::Magenta),
             "{colors:?}"
         );
         assert!(
-            colors.contains(&ratatui::style::Color::LightYellow),
+            colors.contains(&ratatui::style::Color::LightMagenta),
             "{colors:?}"
         );
     }
@@ -324,11 +324,11 @@ mod tests {
                 })
                 .collect();
             let count = |color| row.iter().filter(|&&c| c == color).count();
-            let (memory, swap) = (count(Fg::Yellow), count(Fg::LightYellow));
+            let (memory, swap) = (count(Fg::Magenta), count(Fg::LightMagenta));
             assert!(swap > 0 && swap < memory, "{}", rows[usize::from(y)]);
             // A blank column between the two bars.
-            let last_memory = row.iter().rposition(|&c| c == Fg::Yellow).unwrap();
-            let first_swap = row.iter().position(|&c| c == Fg::LightYellow).unwrap();
+            let last_memory = row.iter().rposition(|&c| c == Fg::Magenta).unwrap();
+            let first_swap = row.iter().position(|&c| c == Fg::LightMagenta).unwrap();
             assert!(first_swap > last_memory + 1, "{}", rows[usize::from(y)]);
         }
     }
@@ -362,7 +362,10 @@ mod tests {
             .rfind("0%")
             .map(|i| rows[7][..i].chars().count())
             .unwrap();
-        assert_eq!(buffer[(x as u16, 7)].bg, ratatui::style::Color::LightYellow);
+        assert_eq!(
+            buffer[(x as u16, 7)].bg,
+            ratatui::style::Color::LightMagenta
+        );
         // The row above stays empty: the bar is only one row tall.
         let above: String = rows[6].chars().skip(x - 1).collect();
         assert!(!above.contains('█'), "{}", rows[6]);

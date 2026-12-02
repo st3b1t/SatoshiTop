@@ -21,6 +21,17 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    // Before reading the configuration, which the colors do not need.
+    if let Some(device) = &cli.dev_colors {
+        return match dev_colors(device.as_deref()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("satop: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
     let config = match config::home_dir().and_then(|home| Config::load(&cli, &home)) {
         Ok(config) => config,
         Err(e) => {
@@ -54,4 +65,29 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+/// `--dev-colors`: the colors table on `device`, or on the current terminal.
+fn dev_colors(device: Option<&std::path::Path>) -> std::io::Result<()> {
+    use std::io::Write;
+
+    use satoshitop::ui::{colors, console};
+
+    let env = colors::Env::from_process();
+    let linux_console = console::is_linux_console(env.term.as_deref());
+    let (mut out, (cols, rows)): (Box<dyn Write>, _) = match device {
+        Some(path) => {
+            let (file, size) = colors::open_device(path)?;
+            (Box::new(file), size)
+        }
+        None => {
+            let size = match crossterm::terminal::size() {
+                Ok((cols, rows)) if cols > 0 && rows > 0 => (cols, rows),
+                _ => colors::FALLBACK_SIZE,
+            };
+            (Box::new(std::io::stdout().lock()), size)
+        }
+    };
+    out.write_all(colors::screen(cols, rows, &env, linux_console).as_bytes())?;
+    out.flush()
 }

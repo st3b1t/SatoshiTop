@@ -27,6 +27,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Without root](console.md#without-root)
 - [Screen size: rows and columns](console.md#screen-size-rows-and-columns)
 - [Limits of the Linux console](console.md#limits-of-the-linux-console)
+- [Colors on other terminals](console.md#colors-on-other-terminals): `satop --dev-colors`
 
 ## [Development](development.md)
 

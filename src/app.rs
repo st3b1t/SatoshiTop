@@ -64,6 +64,9 @@ pub struct AppState {
     pub file: Option<FileValues>,
     /// The page selected in the menu.
     pub tab: Tab,
+    /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
+    /// some glyphs of the charts.
+    pub linux_console: bool,
 }
 
 impl AppState {
@@ -76,6 +79,7 @@ impl AppState {
             conf: config.conf.clone(),
             file: config.file.clone(),
             tab: Tab::default(),
+            linux_console: false,
         }
     }
 
@@ -158,6 +162,8 @@ fn spawn_rpc(
 async fn event_loop(terminal: &mut DefaultTerminal, config: &Config) -> io::Result<()> {
     let cadence = Cadence::from_config(config);
     let mut state = AppState::new(config);
+    state.linux_console =
+        crate::ui::console::is_linux_console(std::env::var("TERM").ok().as_deref());
     let mut sys = AnySys::from_env();
     let mut events = EventStream::new();
 
