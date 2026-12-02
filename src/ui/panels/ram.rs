@@ -10,7 +10,6 @@ use ratatui::widgets::Widget;
 use crate::system::RamSample;
 use crate::system::history::SysHistory;
 use crate::ui::{X_AXIS_ROWS, draw_without_x_axis, panel_block};
-use crate::util::COLORS;
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Ram";
@@ -37,10 +36,10 @@ pub fn swap_percent(ram: &RamSample) -> Option<f64> {
     ram.swap_percent().map(f64::round)
 }
 
-/// Color of the memory bar.
-pub const RAM_COLOR: Color = COLORS[0];
-/// Color of the swap bar: a lighter shade of the memory one.
-pub const SWAP_COLOR: Color = Color::BrightMagenta;
+/// Color of the memory bar: orange, from the 256-color palette (`#ff8700`).
+pub const RAM_COLOR: Color = Color::Ansi256(208);
+/// Color of the swap bar: a lighter shade of the memory one (`#ffaf00`).
+pub const SWAP_COLOR: Color = Color::Ansi256(214);
 
 /// Color of the percents: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
@@ -293,11 +292,11 @@ mod tests {
             .map(|c| c.fg)
             .collect();
         assert!(
-            colors.contains(&ratatui::style::Color::Magenta),
+            colors.contains(&ratatui::style::Color::Indexed(208)),
             "{colors:?}"
         );
         assert!(
-            colors.contains(&ratatui::style::Color::LightMagenta),
+            colors.contains(&ratatui::style::Color::Indexed(214)),
             "{colors:?}"
         );
     }
@@ -324,11 +323,11 @@ mod tests {
                 })
                 .collect();
             let count = |color| row.iter().filter(|&&c| c == color).count();
-            let (memory, swap) = (count(Fg::Magenta), count(Fg::LightMagenta));
+            let (memory, swap) = (count(Fg::Indexed(208)), count(Fg::Indexed(214)));
             assert!(swap > 0 && swap < memory, "{}", rows[usize::from(y)]);
             // A blank column between the two bars.
-            let last_memory = row.iter().rposition(|&c| c == Fg::Magenta).unwrap();
-            let first_swap = row.iter().position(|&c| c == Fg::LightMagenta).unwrap();
+            let last_memory = row.iter().rposition(|&c| c == Fg::Indexed(208)).unwrap();
+            let first_swap = row.iter().position(|&c| c == Fg::Indexed(214)).unwrap();
             assert!(first_swap > last_memory + 1, "{}", rows[usize::from(y)]);
         }
     }
@@ -364,7 +363,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             buffer[(x as u16, 7)].bg,
-            ratatui::style::Color::LightMagenta
+            ratatui::style::Color::Indexed(214)
         );
         // The row above stays empty: the bar is only one row tall.
         let above: String = rows[6].chars().skip(x - 1).collect();

@@ -46,8 +46,9 @@ pub fn percent(disk: &DiskSample) -> String {
     format!("{:.0}%", disk.use_percent())
 }
 
-/// Color of the bars.
-pub const BAR_COLOR: Color = Color::Cyan;
+/// Colors of the bars, alternating from disk to disk: white, then a mid gray
+/// from the 256-color palette (`#8a8a8a`), light enough for the black percent.
+pub const BAR_COLORS: [Color; 2] = [Color::BrightWhite, Color::Ansi256(245)];
 
 /// Color of the percent: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
@@ -56,22 +57,28 @@ const PERCENT_COLOR: Color = Color::Black;
 /// Bytes in a gigabyte, the unit of the x axis.
 const GB: f64 = 1e9;
 
-/// One cyan bar per disk, as long as the space in use, with its percent
-/// inside, at the left. The x axis is in gigabytes, up to the size of the
-/// largest disk. `None` without disks.
+/// One bar per disk, as long as the space in use, white and gray in turn (one
+/// layer per bar: `color_by` would use another palette and add a legend),
+/// with its percent inside, at the left. The x axis is in gigabytes, up to
+/// the size of the largest disk. `None` without disks.
 pub fn disks_plot(disks: &[DiskSample]) -> Option<Plot<'static>> {
     let disks = visible(disks);
     if disks.is_empty() {
         return None;
     }
     let labels: Vec<String> = disks.iter().map(|d| label(d)).collect();
-    let used: Vec<f64> = disks.iter().map(|d| d.used as f64 / GB).collect();
-    let bars = Bars::new(labels, used).horizontal().color(BAR_COLOR);
     let plot = disks
         .iter()
         .enumerate()
-        .fold(Plot::new().layer(bars), |plot, (i, disk)| {
+        .fold(Plot::new(), |plot, (i, disk)| {
+            let mut values = vec![f64::NAN; disks.len()];
+            values[i] = disk.used as f64 / GB;
             plot.layer(
+                Bars::new(labels.clone(), values)
+                    .horizontal()
+                    .color(BAR_COLORS[i % BAR_COLORS.len()]),
+            )
+            .layer(
                 Text::at(0.0, i as f64, percent(disk))
                     .align(Align::Left)
                     .color(PERCENT_COLOR),
@@ -198,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn every_bar_is_cyan() {
+    fn bars_alternate_white_and_gray() {
         use ratatui::buffer::Buffer;
         use ratatui::style::Color as Fg;
         use ratatui::widgets::Widget;
@@ -206,14 +213,21 @@ mod tests {
         let area = Rect::new(0, 0, 50, 8);
         let mut buf = Buffer::empty(area);
         disks_plot(&disks).unwrap().widget().render(area, &mut buf);
-        let bars: Vec<Fg> = buf
-            .content
-            .iter()
-            .filter(|c| c.symbol() == "█")
-            .map(|c| c.fg)
+        // The colors of the bar cells, row by row, top to bottom; a bar may
+        // take more than one row.
+        let mut rows: Vec<Fg> = (0..area.height)
+            .filter_map(|y| {
+                let mut colors = (0..area.width)
+                    .map(|x| &buf[(x, y)])
+                    .filter(|c| c.symbol() == "█")
+                    .map(|c| c.fg);
+                let first = colors.next()?;
+                assert!(colors.all(|c| c == first), "one color a row");
+                Some(first)
+            })
             .collect();
-        assert!(bars.len() > 20, "{bars:?}");
-        assert!(bars.iter().all(|&c| c == Fg::Cyan), "{bars:?}");
+        rows.dedup();
+        assert_eq!(rows, [Fg::White, Fg::Indexed(245), Fg::White]);
     }
 
     #[test]

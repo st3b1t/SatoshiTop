@@ -61,21 +61,9 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
-/// Bitcoin Core version from its number in `getnetworkinfo`: `280100` →
-/// `28.1.0`. Before 22.0 the major version was 0: `210100` → `0.21.1`.
-/// `None` for 0, the value of a missing field.
-pub fn core_version(version: u64) -> Option<String> {
-    let (major, minor, build) = (version / 10_000, version / 100 % 100, version % 100);
-    match version {
-        0 => None,
-        220_000.. => Some(format!("{major}.{minor}.{build}")),
-        _ if build == 0 => Some(format!("0.{major}.{minor}")),
-        _ => Some(format!("0.{major}.{minor}.{build}")),
-    }
-}
-
 /// The five lines: Blocks, Status, UpTime, UAgent (the user agent of the node),
-/// Version (of Bitcoin Core). A field that failed, or is zero, is unknown.
+/// Version (of Bitcoin Core, the number `getnetworkinfo` returns, such as
+/// `280100`). A field that failed, or is zero, is unknown.
 pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
     let blockchain = snapshot.blockchain.as_ref().ok();
     let network = snapshot.network.as_ref().ok();
@@ -112,7 +100,12 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
                 .map(|n| human_subver(&n.subversion))
                 .filter(|s| !s.is_empty()),
         ),
-        line("Version", network.and_then(|n| core_version(n.version))),
+        line(
+            "Version",
+            network
+                .filter(|n| n.version > 0)
+                .map(|n| n.version.to_string()),
+        ),
     ]
 }
 
@@ -204,23 +197,12 @@ mod tests {
                 Some("Synched"),
                 Some("1D 1h 1m 1s"),
                 Some("Satoshi:27.0.0"),
-                Some("27.0.0")
+                Some("270000")
             ]
         );
         assert_eq!(lines[1].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
         assert_eq!(labels, ["Blocks", "Status", "UpTime", "UAgent", "Version"]);
-    }
-
-    #[test]
-    fn core_version_from_its_number() {
-        assert_eq!(core_version(220_000).as_deref(), Some("22.0.0"));
-        assert_eq!(core_version(280_100).as_deref(), Some("28.1.0"));
-        assert_eq!(core_version(300_501).as_deref(), Some("30.5.1"));
-        // Before 22.0 the major version was 0.
-        assert_eq!(core_version(210_100).as_deref(), Some("0.21.1"));
-        assert_eq!(core_version(200_002).as_deref(), Some("0.20.0.2"));
-        assert_eq!(core_version(0), None);
     }
 
     #[test]

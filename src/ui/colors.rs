@@ -84,7 +84,7 @@ pub fn open_device(path: &Path) -> io::Result<(File, (u16, u16))> {
 const LABEL: usize = 8;
 /// A satop color: a three-column sample, its label, a space.
 const SAMPLE: usize = 3;
-const SAMPLE_LABEL: usize = 7;
+const SAMPLE_LABEL: usize = 8;
 const ITEM: usize = SAMPLE + 1 + SAMPLE_LABEL + 1;
 
 /// The border in 24-bit, as satop draws it, and the nearest 256 and 16
@@ -97,7 +97,7 @@ const BORDERS: [(&str, Option<Ansi>, &str); 3] = [
 /// The panel colors of [`satop_colors`] before the palette of the Cpu lines,
 /// which repeats the 16 basic colors and is the first to go when the height is
 /// not enough.
-const PANEL_COLORS: usize = 5;
+const PANEL_COLORS: usize = 6;
 
 /// How the screen is laid out for a terminal `cols` by `rows`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,7 +181,8 @@ pub fn satop_colors() -> Vec<(String, TextColor)> {
     let mut colors = vec![
         ("ram".to_owned(), chart_color(ram::RAM_COLOR)),
         ("swap".to_owned(), chart_color(ram::SWAP_COLOR)),
-        ("disks".to_owned(), chart_color(disks::BAR_COLOR)),
+        ("disk".to_owned(), chart_color(disks::BAR_COLORS[0])),
+        ("disk".to_owned(), chart_color(disks::BAR_COLORS[1])),
         ("rx".to_owned(), chart_color(net::RX_COLOR)),
         ("tx".to_owned(), chart_color(net::TX_COLOR)),
     ];
@@ -494,7 +495,7 @@ mod tests {
         assert!(text.contains("\x1b[38;2;6;152;154m┌─┐"));
         let screen = visible(&text).join("\n");
         for sample in [
-            "ram 5", "swap 13", "disks 6", "rx 4", "tx 12", "cpu1 5", "cpu6 1",
+            "ram 208", "swap 214", "disk 15", "disk 245", "rx 4", "tx 12", "cpu1 5", "cpu6 1",
         ] {
             assert!(screen.contains(sample), "missing {sample}:\n{screen}");
         }
@@ -524,10 +525,11 @@ mod tests {
     #[test]
     fn chart_colors_match_the_panels() {
         let colors = satop_colors();
-        assert_eq!(colors[0], ("ram".to_owned(), TextColor::Magenta));
-        assert_eq!(colors[1], ("swap".to_owned(), TextColor::LightMagenta));
-        assert_eq!(colors[2], ("disks".to_owned(), TextColor::Cyan));
-        assert_eq!(colors.len(), 5 + COLORS.len());
+        assert_eq!(colors[0], ("ram".to_owned(), TextColor::Indexed(208)));
+        assert_eq!(colors[1], ("swap".to_owned(), TextColor::Indexed(214)));
+        assert_eq!(colors[2], ("disk".to_owned(), TextColor::White));
+        assert_eq!(colors[3], ("disk".to_owned(), TextColor::Indexed(245)));
+        assert_eq!(colors.len(), PANEL_COLORS + COLORS.len());
         assert_eq!(
             chart_color(malevich::Color::Rgb(1, 2, 3)),
             TextColor::Rgb(1, 2, 3)
