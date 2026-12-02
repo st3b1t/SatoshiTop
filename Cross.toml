@@ -1,0 +1,4 @@
+# The build container of cross has no git: pass the commit of the workflow,
+# which build.rs records as the commit satop is built from.
+[build.env]
+passthrough = ["GITHUB_SHA"]
