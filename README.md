@@ -92,7 +92,7 @@ The full documentation is in [docs/README.md](docs/README.md).
 
 ## Credits and License
 
-SatoshiTop is written by [st3b1t](https://github.com/st3b1t).
+SatoshiTop is written by [st3b1t](https://github.com/st3b1t), PGP key [0xAF2E5D05D21BA845](https://keys.openpgp.org/search?q=0xAF2E5D05D21BA845).
 Proposals and bug reports are welcome in the [issue tracker](https://github.com/st3b1t/SatoshiTop/issues).
 Released under the [MIT License](LICENSE).
 

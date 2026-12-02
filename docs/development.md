@@ -211,3 +211,7 @@ Then run `cargo run -- --rpcuser=<username> --rpcpassword=<password>`.
   cookie and pass it with `--rpccookiefile`.
 - The system panels show your machine, not the node.
 - Close the tunnel with `pkill -f 'ssh -fN .*-L 127.0.0.1:8332:localhost:8332'`.
+
+## Reporting a vulnerability
+
+Do not open a public issue for a security problem: write to the author, [st3b1t](https://github.com/st3b1t)

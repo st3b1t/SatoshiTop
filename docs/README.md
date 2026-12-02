@@ -37,3 +37,4 @@ For an overview of SatoshiTop, see the [main README](../README.md).
   values, system metrics and panels, [fake mode](development.md#fake-mode)
 - [Test environment](development.md#test-environment): unit tests, regtest, a
   remote node through an SSH tunnel
+- [Reporting a vulnerability](development.md#reporting-a-vulnerability): to the author, with PGP

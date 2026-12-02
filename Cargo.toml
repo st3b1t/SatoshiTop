@@ -7,6 +7,9 @@ description = "Bitcoin full node monitoring dashboard for terminal (Rust port of
 authors = ["st3b1t"]
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/st3b1t/SatoshiTop"
+homepage = "https://github.com/st3b1t/SatoshiTop"
+publish = false
 keywords = ["bitcoin", "dashboard", "fullnode", "monitoring", "top"]
 
 [[bin]]
