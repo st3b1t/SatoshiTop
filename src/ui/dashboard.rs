@@ -257,8 +257,9 @@ mod tests {
     }
 
     async fn fake_snapshot() -> crate::bitcoin::snapshot::NodeSnapshot {
-        let mut fetcher =
-            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
         // Twice, so that the fake sync animation has started.
         fetcher.fetch().await;
         fetcher.fetch().await
@@ -270,7 +271,7 @@ mod tests {
         state.node = Some(fake_snapshot().await);
         let screen = render(160, 48, &state);
         for text in [
-            "Blocks: 840004",
+            "Blocks: 978655",
             "Status: Syncing 7%",
             "UAgent: Satoshi:22.0.0",
             " connected (",
@@ -283,7 +284,7 @@ mod tests {
             "Mempool (78.8MB / 300.0MB)",
             "Transactions: 70853",
             "Blocks (tot 556.7GB)",
-            "840004",
+            "978655",
             "9m29s",
         ] {
             assert!(screen.contains(text), "missing {text:?}:\n{screen}");

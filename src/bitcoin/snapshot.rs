@@ -197,22 +197,25 @@ mod tests {
 
     #[tokio::test]
     async fn a_snapshot_from_the_fake_node_is_complete() {
-        let mut fetcher = SnapshotFetcher::new(FakeRpc::new(1));
+        let mut fetcher = SnapshotFetcher::new(FakeRpc::frozen(1, std::time::Duration::ZERO));
         let snapshot = fetcher.fetch().await;
         assert_eq!(snapshot.connection_error(), None);
-        assert_eq!(snapshot.blockchain.unwrap().blocks, 840_004);
+        assert_eq!(snapshot.blockchain.unwrap().blocks, 978_655);
         assert!(snapshot.network.is_ok());
         assert!(snapshot.uptime.is_ok());
         assert!(snapshot.peers.is_ok());
         assert!(snapshot.mempool.is_ok());
         assert!(snapshot.fees.is_ok());
         let heights: Vec<u64> = snapshot.blocks.unwrap().iter().map(|b| b.height).collect();
-        assert_eq!(heights, [840_004, 840_003, 840_002, 840_001, 840_000]);
+        assert_eq!(heights, [978_655, 978_654, 978_653, 978_652, 978_651]);
     }
 
     #[tokio::test]
     async fn every_call_runs_once_and_blocks_are_cached() {
-        let mut fetcher = SnapshotFetcher::new(Recording::new(FakeRpc::new(1)));
+        let mut fetcher = SnapshotFetcher::new(Recording::new(FakeRpc::frozen(
+            1,
+            std::time::Duration::ZERO,
+        )));
         fetcher.fetch().await;
         assert_eq!(
             fetcher.backend().take_calls(),
@@ -221,11 +224,11 @@ mod tests {
                 "estimatesmartfee 3",
                 "estimatesmartfee 6",
                 "getblockchaininfo",
-                "getblockstats 840000",
-                "getblockstats 840001",
-                "getblockstats 840002",
-                "getblockstats 840003",
-                "getblockstats 840004",
+                "getblockstats 978651",
+                "getblockstats 978652",
+                "getblockstats 978653",
+                "getblockstats 978654",
+                "getblockstats 978655",
                 "getmempoolinfo",
                 "getnetworkinfo",
                 "getpeerinfo",
@@ -244,7 +247,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_connection_error_stops_the_snapshot() {
-        let mut backend = Recording::new(FakeRpc::new(1));
+        let mut backend = Recording::new(FakeRpc::frozen(1, std::time::Duration::ZERO));
         backend.fail = Some(RpcError::Connection("Connection refused".into()));
         let mut fetcher = SnapshotFetcher::new(backend);
         let snapshot = fetcher.fetch().await;
@@ -271,7 +274,9 @@ mod tests {
                 self.0.call(method, params).await
             }
         }
-        let snapshot = SnapshotFetcher::new(NoFees(FakeRpc::new(1))).fetch().await;
+        let snapshot = SnapshotFetcher::new(NoFees(FakeRpc::frozen(1, std::time::Duration::ZERO)))
+            .fetch()
+            .await;
         assert_eq!(snapshot.connection_error(), None);
         assert!(snapshot.fees.is_err());
         assert!(snapshot.blocks.is_ok());

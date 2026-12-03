@@ -121,9 +121,10 @@ stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
 full glyphs of your terminal, run the same command without it.
 
-The fake node sits at height 840004 and is syncing; its peers, blocks and
-mempool come from the fixtures. The fake system has 4 cores, 16 GiB of memory,
-`eth0`, three disks and seventeen processes.
+The fake node starts at height 978655, mines a block every 10 seconds and is
+syncing; its peers, mempool and first blocks come from the fixtures. The fake
+system has 4 cores, 16 GiB of memory, `eth0`, three disks and seventeen
+processes.
 
 ## Test environment
 

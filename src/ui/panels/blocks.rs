@@ -131,7 +131,7 @@ mod tests {
     async fn whole_heights_in_the_panel_of_a_100x37_terminal() {
         // The Blocks panel of a 100x37 terminal, 35x10: bars 7 wide, gap 1.
         let text = panel(35, 10).await.join("\n");
-        assert!(text.contains(" 840004 "), "{text}");
+        assert!(text.contains(" 978655 "), "{text}");
     }
 
     #[test]
@@ -147,8 +147,9 @@ mod tests {
 
     /// The panel with the fake node at `width`x`height`, row by row.
     async fn panel(width: u16, height: u16) -> Vec<String> {
-        let mut fetcher =
-            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
@@ -166,7 +167,7 @@ mod tests {
         // "2405SvB", and whole heights under them.
         let text = panel(41, 9).await.join("\n");
         assert!(
-            text.contains("2405SvB") && text.contains("840004"),
+            text.contains("2405SvB") && text.contains("978655"),
             "{text}"
         );
         // Narrower bars drop the unit.
@@ -176,8 +177,9 @@ mod tests {
 
     #[tokio::test]
     async fn the_newest_block_is_first_in_the_network_out_color() {
-        let mut fetcher =
-            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(41, 9)).unwrap();
         terminal
@@ -203,8 +205,8 @@ mod tests {
         // The height under it in the same color, the others not.
         let heights = row(7);
         let text: String = heights.iter().map(|c| c.symbol()).collect();
-        let newest = text.find("840004").unwrap();
-        let oldest = text.find("840001").unwrap();
+        let newest = text.find("978655").unwrap();
+        let oldest = text.find("978652").unwrap();
         assert!(newest < oldest, "{text}");
         let at = |i: usize| heights[text[..i].chars().count()].fg;
         assert_eq!(at(newest), out, "{text}");

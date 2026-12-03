@@ -72,8 +72,9 @@ mod tests {
 
     #[tokio::test]
     async fn the_first_bar_and_its_title_are_lighter() {
-        let mut fetcher =
-            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
         let snapshot = fetcher.fetch().await;
         let (width, height) = (40, 7);
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();

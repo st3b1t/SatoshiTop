@@ -217,8 +217,9 @@ mod tests {
         state.sys.push_disks(sys.disks());
         state.sys.push_processes(sys.processes());
         state.sys.push_temperature(sys.temperature());
-        let mut fetcher =
-            crate::bitcoin::snapshot::SnapshotFetcher::new(crate::tests::rpc_fake::FakeRpc::new(1));
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
         state.node = Some(fetcher.fetch().await);
         screen(100, 37, &state).join("\n")
     }
@@ -237,7 +238,7 @@ mod tests {
         );
         let console = dashboard_with_data(true).await;
         assert_eq!(missing(&console), 0, "{console}");
-        assert!(console.contains("Blocks: 840004"), "{console}");
+        assert!(console.contains("Blocks: 978655"), "{console}");
     }
 
     #[test]
