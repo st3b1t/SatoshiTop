@@ -1,5 +1,7 @@
 //! Last blocks.
 
+use std::time::Duration;
+
 use super::types::BlockStats;
 use crate::util::human::{human_bytes, human_mins};
 
@@ -76,6 +78,97 @@ pub fn title(size_on_disk: Option<u64>) -> String {
     }
 }
 
+/// How long the shown blocks take to slide right by one place when a new
+/// block arrives.
+pub const SLIDE_TIME: Duration = Duration::from_millis(300);
+/// How long the place on the left stays empty before the new block appears.
+pub const GAP_TIME: Duration = Duration::from_millis(200);
+
+/// The arrival of a new block: the blocks shown before it slide right, then
+/// the new one appears on the left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockSlide {
+    /// The blocks shown before the new one, newest first.
+    pub previous: Vec<BlockStats>,
+    /// Time since the slide started.
+    pub elapsed: Duration,
+}
+
+/// Where a [`BlockSlide`] is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SlidePhase {
+    /// The old blocks are moving right: the fraction of one place, 0 to 1.
+    Sliding(f64),
+    /// The old blocks are one place to the right, the left place is empty.
+    Gap,
+    /// The new block is shown.
+    Done,
+}
+
+impl BlockSlide {
+    /// A slide from `previous` to `next` (both newest first), only when the
+    /// tip grew by exactly one block: on a jump of more blocks, or with
+    /// nothing shown before, the panel just changes.
+    pub fn start(previous: &[BlockStats], next: &[BlockStats]) -> Option<Self> {
+        let (old_tip, new_tip) = (previous.first()?.height, next.first()?.height);
+        (new_tip == old_tip + 1 && previous.len() == next.len()).then(|| Self {
+            previous: previous.to_vec(),
+            elapsed: Duration::ZERO,
+        })
+    }
+
+    pub fn phase(&self) -> SlidePhase {
+        if self.elapsed < SLIDE_TIME {
+            SlidePhase::Sliding(self.elapsed.as_secs_f64() / SLIDE_TIME.as_secs_f64())
+        } else if self.elapsed < SLIDE_TIME + GAP_TIME {
+            SlidePhase::Gap
+        } else {
+            SlidePhase::Done
+        }
+    }
+}
+
+/// What the Blocks panel shows at one moment, newest on the left.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlocksFrame {
+    /// One entry per place; `None` is an empty place.
+    pub columns: Vec<Option<BlockColumn>>,
+    /// How far right every column is, as a fraction of one place.
+    pub shift: f64,
+}
+
+/// The frame for `blocks` (newest first), or for the moment `slide` is at.
+pub fn blocks_frame(blocks: &[BlockStats], slide: Option<&BlockSlide>) -> BlocksFrame {
+    let newest_first = |blocks: &[BlockStats]| {
+        let mut columns = block_columns(blocks);
+        columns.reverse();
+        columns
+    };
+    let Some(slide) = slide else {
+        return BlocksFrame {
+            columns: newest_first(blocks).into_iter().map(Some).collect(),
+            shift: 0.0,
+        };
+    };
+    let previous = newest_first(&slide.previous);
+    match slide.phase() {
+        SlidePhase::Sliding(shift) => BlocksFrame {
+            columns: previous.into_iter().map(Some).collect(),
+            shift,
+        },
+        SlidePhase::Gap => {
+            let kept = previous.len().saturating_sub(1);
+            BlocksFrame {
+                columns: std::iter::once(None)
+                    .chain(previous.into_iter().take(kept).map(Some))
+                    .collect(),
+                shift: 0.0,
+            }
+        }
+        SlidePhase::Done => blocks_frame(blocks, None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +214,76 @@ mod tests {
             ..column.clone()
         };
         assert_eq!(low.label(true), "42");
+    }
+
+    /// The fake node's blocks after one more, newest first.
+    fn next() -> Vec<BlockStats> {
+        let mut blocks = vec![stats(840_005, 1_713_573_800, 1_000_000)];
+        blocks.extend(fake().into_iter().take(4));
+        blocks
+    }
+
+    fn heights(frame: &BlocksFrame) -> Vec<Option<u64>> {
+        frame
+            .columns
+            .iter()
+            .map(|c| c.as_ref().map(|c| c.height))
+            .collect()
+    }
+
+    #[test]
+    fn a_slide_starts_only_for_one_more_block() {
+        assert!(BlockSlide::start(&fake(), &next()).is_some());
+        assert!(BlockSlide::start(&fake(), &fake()).is_none());
+        assert!(BlockSlide::start(&next(), &fake()).is_none());
+        let mut two_more = next();
+        two_more[0].height += 1;
+        assert!(BlockSlide::start(&fake(), &two_more).is_none());
+        assert!(BlockSlide::start(&[], &next()).is_none());
+        assert!(BlockSlide::start(&fake(), &next()[..3]).is_none());
+    }
+
+    #[test]
+    fn slide_then_gap_then_done() {
+        let mut slide = BlockSlide::start(&fake(), &next()).unwrap();
+        let at = |slide: &mut BlockSlide, ms: u64| {
+            slide.elapsed = Duration::from_millis(ms);
+            slide.phase()
+        };
+        assert_eq!(at(&mut slide, 0), SlidePhase::Sliding(0.0));
+        assert_eq!(at(&mut slide, 150), SlidePhase::Sliding(0.5));
+        assert_eq!(at(&mut slide, 300), SlidePhase::Gap);
+        assert_eq!(at(&mut slide, 499), SlidePhase::Gap);
+        assert_eq!(at(&mut slide, 500), SlidePhase::Done);
+    }
+
+    #[test]
+    fn frames_of_a_slide() {
+        let mut slide = BlockSlide::start(&fake(), &next()).unwrap();
+        let old = [840_004, 840_003, 840_002, 840_001].map(Some);
+        // Without a slide, or at its start: the blocks as they are.
+        assert_eq!(heights(&blocks_frame(&fake(), None)), old);
+        let frame = blocks_frame(&next(), Some(&slide));
+        assert_eq!((heights(&frame), frame.shift), (old.to_vec(), 0.0));
+        // Sliding: the old blocks, moved right.
+        slide.elapsed = Duration::from_millis(150);
+        let frame = blocks_frame(&next(), Some(&slide));
+        assert_eq!((heights(&frame), frame.shift), (old.to_vec(), 0.5));
+        // The gap: an empty place on the left, the oldest block gone.
+        slide.elapsed = Duration::from_millis(300);
+        let frame = blocks_frame(&next(), Some(&slide));
+        assert_eq!(
+            heights(&frame),
+            [None, Some(840_004), Some(840_003), Some(840_002)]
+        );
+        assert_eq!(frame.shift, 0.0);
+        // Done: the new block on the left.
+        slide.elapsed = Duration::from_millis(500);
+        let frame = blocks_frame(&next(), Some(&slide));
+        assert_eq!(
+            heights(&frame),
+            [840_005, 840_004, 840_003, 840_002].map(Some)
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Blocks panel: the last four blocks as blue columns as tall as their size, the
-//! newest on the left.
+//! newest on the left. When a new block arrives the columns slide right to make
+//! room for it.
 
 use malevich::Color;
 use ratatui::Frame;
@@ -7,8 +8,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color as TextColor, Style};
 use ratatui::widgets::Paragraph;
 
-use super::columns::{Column, ColumnStyle, Layout, column_plot};
-use crate::bitcoin::blocks::{BlockColumn, block_columns, title, y_max};
+use super::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
+use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, title, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -51,7 +52,14 @@ const STYLE: ColumnStyle = ColumnStyle {
     title: Color::Blue,
 };
 
-pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
+/// The panel for `snapshot`, at the moment `slide` is at if a new block is
+/// arriving.
+pub fn render(
+    frame: &mut Frame,
+    area: Rect,
+    snapshot: Option<&NodeSnapshot>,
+    slide: Option<&BlockSlide>,
+) {
     let Some(snapshot) = snapshot.filter(|s| s.connection_error().is_none()) else {
         frame.render_widget(panel_block(TITLE), area);
         return;
@@ -74,24 +82,38 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
         return;
     }
     // Newest first, so the latest block is on the left.
-    let mut block_columns = block_columns(blocks);
-    block_columns.reverse();
-    let top = y_max(&block_columns);
-    let layout = Layout::new(inner.width, block_columns.len());
-    let compact_heights = compact_heights(&block_columns, layout.bar, layout.gap);
-    let compact_lines = compact_lines(&block_columns, layout.bar);
-    let columns: Vec<Column> = block_columns
-        .into_iter()
+    let blocks_frame = blocks_frame(blocks, slide);
+    let shown: Vec<BlockColumn> = blocks_frame.columns.iter().flatten().cloned().collect();
+    let top = y_max(&shown);
+    let layout = Layout::new(inner.width, blocks_frame.columns.len());
+    let compact_heights = compact_heights(&shown, layout.bar, layout.gap);
+    let compact_lines = compact_lines(&shown, layout.bar);
+    // The newest block shown: the first place that is not empty.
+    let newest = blocks_frame.columns.iter().position(Option::is_some);
+    let columns: Vec<Column> = blocks_frame
+        .columns
+        .iter()
         .enumerate()
-        .map(|(i, c)| Column {
-            value: Some(c.size as f64),
-            lines: c.lines(compact_lines).to_vec(),
-            title: c.label(compact_heights),
-            bar_color: (i == 0).then_some(NEWEST_COLOR),
-            title_color: (i == 0).then_some(NEWEST_COLOR),
+        .map(|(i, c)| match c {
+            Some(c) => Column {
+                value: Some(c.size as f64),
+                lines: c.lines(compact_lines).to_vec(),
+                title: c.label(compact_heights),
+                bar_color: (Some(i) == newest).then_some(NEWEST_COLOR),
+                title_color: (Some(i) == newest).then_some(NEWEST_COLOR),
+            },
+            None => Column {
+                value: None,
+                lines: Vec::new(),
+                title: String::new(),
+                bar_color: None,
+                title_color: None,
+            },
         })
         .collect();
-    let plot = column_plot(&columns, top, (inner.width, inner.height), STYLE);
+    let place = f64::from(layout.bar + layout.gap);
+    let shift = (blocks_frame.shift * place).round() as u16;
+    let plot = shifted_column_plot(&columns, top, (inner.width, inner.height), STYLE, shift);
     frame.render_widget(plot.widget(), inner);
 }
 
@@ -153,12 +175,75 @@ mod tests {
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot)))
+            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None))
             .unwrap();
         let buffer = terminal.backend().buffer();
         (0..height)
             .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
             .collect()
+    }
+
+    /// The panel, 41x9, while the fake node's first new block slides in,
+    /// `ms` after the slide started: the text of the bars row and of the
+    /// heights row.
+    async fn sliding(ms: u64) -> (String, String) {
+        use crate::tests::rpc_fake::FakeRpc;
+        use std::time::Duration;
+        let snapshot = |secs| async move {
+            crate::bitcoin::snapshot::SnapshotFetcher::new(FakeRpc::frozen(
+                1,
+                Duration::from_secs(secs),
+            ))
+            .fetch()
+            .await
+        };
+        let before = snapshot(0).await;
+        let after = snapshot(10).await;
+        let mut slide = BlockSlide::start(
+            before.blocks.as_ref().unwrap(),
+            after.blocks.as_ref().unwrap(),
+        )
+        .unwrap();
+        slide.elapsed = Duration::from_millis(ms);
+        let mut terminal = Terminal::new(TestBackend::new(41, 9)).unwrap();
+        terminal
+            .draw(|frame| render(frame, frame.area(), Some(&after), Some(&slide)))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let row = |y: u16| (0..41).map(|x| buffer[(x, y)].symbol()).collect::<String>();
+        (row(6), row(7))
+    }
+
+    #[tokio::test]
+    async fn a_new_block_slides_in_from_the_left() {
+        // At the start, the blocks as they were.
+        let (_, heights) = sliding(0).await;
+        let start = heights.find("978655").unwrap();
+        assert!(
+            heights.contains("978652") && !heights.contains("978656"),
+            "{heights}"
+        );
+        // Half way: everything moved right, the oldest block half cut.
+        let (_, heights) = sliding(150).await;
+        let half = heights.find("978655").unwrap();
+        assert!(half > start, "{heights}");
+        assert!(!heights.contains("978656"), "{heights}");
+        // The gap: an empty place on the left, the oldest block gone.
+        let (bars, heights) = sliding(300).await;
+        assert!(heights.find("978655").unwrap() > half, "{heights}");
+        assert!(
+            !heights.contains("978652") && !heights.contains("978656"),
+            "{heights}"
+        );
+        let inside = bars.trim_matches('│');
+        let empty_place = Layout::new(39, 4).left + 8 + 1;
+        let mut left = inside.chars().take(empty_place.into());
+        assert!(left.all(|c| c == ' '), "{bars}");
+        assert_eq!(inside.split_whitespace().count(), 3, "three bars: {bars}");
+        // Done: the new block on the left, where the newest was at the start.
+        let (_, heights) = sliding(500).await;
+        assert_eq!(heights.find("978656"), Some(start), "{heights}");
+        assert!(!heights.contains("978652"), "{heights}");
     }
 
     #[tokio::test]
@@ -183,7 +268,7 @@ mod tests {
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(41, 9)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot)))
+            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None))
             .unwrap();
         let buffer = terminal.backend().buffer();
         let row =

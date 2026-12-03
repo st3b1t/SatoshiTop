@@ -24,7 +24,7 @@ const START_TIP: u64 = 978_655;
 /// How many blocks the fixtures hold, up to [`START_TIP`].
 const FIXTURE_BLOCKS: u64 = 5;
 /// Real time between two simulated blocks.
-const BLOCK_INTERVAL: Duration = Duration::from_secs(10);
+const BLOCK_INTERVAL: Duration = Duration::from_secs(5);
 /// Seconds between the timestamps of two simulated blocks, on average.
 const BLOCK_SPACING: i64 = 600;
 /// Largest shift of a simulated block's timestamp from the average, in seconds.

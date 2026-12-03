@@ -18,6 +18,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tokio::time::{Interval, MissedTickBehavior};
 
+use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::config::{Config, FileValues};
@@ -25,6 +26,9 @@ use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
 use crate::ui::menu::Tab;
+
+/// Time between two frames of an animation.
+const FRAME_TIME: Duration = Duration::from_millis(40);
 
 /// How often each group of metrics is refreshed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +61,8 @@ pub struct AppState {
     pub sys: SysHistory,
     /// Latest node snapshot; `None` until the first one arrives.
     pub node: Option<NodeSnapshot>,
+    /// The new block arriving in the Blocks panel, while it slides in.
+    pub block_slide: Option<BlockSlide>,
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
@@ -76,6 +82,7 @@ impl AppState {
         Self {
             sys: SysHistory::new(),
             node: None,
+            block_slide: None,
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             conf: config.conf.clone(),
@@ -83,6 +90,38 @@ impl AppState {
             tab: Tab::default(),
             linux_console: false,
         }
+    }
+
+    /// Keeps `snapshot` as the latest, and starts the slide of the Blocks
+    /// panel if it brings one more block than the previous one: whether a
+    /// slide started.
+    pub fn set_node(&mut self, snapshot: NodeSnapshot) -> bool {
+        let blocks = |node: Option<&NodeSnapshot>| {
+            node.and_then(|n| n.blocks.as_deref().ok())
+                .unwrap_or_default()
+                .to_vec()
+        };
+        let previous = blocks(self.node.as_ref());
+        let next = blocks(Some(&snapshot));
+        let slide = BlockSlide::start(&previous, &next);
+        let started = slide.is_some();
+        if started || next.is_empty() {
+            self.block_slide = slide;
+        }
+        self.node = Some(snapshot);
+        started
+    }
+
+    /// Moves the slide of the Blocks panel to `elapsed` from its start, and
+    /// drops it once over. Whether a slide is running.
+    pub fn advance_slide(&mut self, elapsed: Duration) -> bool {
+        if let Some(slide) = &mut self.block_slide {
+            slide.elapsed = elapsed;
+            if slide.phase() == SlidePhase::Done {
+                self.block_slide = None;
+            }
+        }
+        self.block_slide.is_some()
     }
 
     /// A state with the default cadences, for view tests.
@@ -241,6 +280,9 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // A tick does not start while the previous snapshot is still on its way.
     let mut rpc_in_flight = false;
     let mut last_net = Instant::now();
+    // Frames of the Blocks slide, only while one is running.
+    let mut frames = timer(FRAME_TIME);
+    let mut slide_start = Instant::now();
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &state))?;
@@ -275,6 +317,9 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = disks.tick() => {
                 state.sys.push_disks(sys.disks());
             }
+            _ = frames.tick(), if state.block_slide.is_some() => {
+                state.advance_slide(slide_start.elapsed());
+            }
             _ = rpc.tick(), if snapshots.is_some() && !rpc_in_flight => {
                 if let Some(requests) = &rpc_requests {
                     rpc_in_flight = requests.try_send(()).is_ok();
@@ -282,7 +327,12 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             }
             snapshot = async { snapshots.as_mut()?.recv().await }, if snapshots.is_some() => {
                 match snapshot {
-                    Some(snapshot) => state.node = Some(snapshot),
+                    Some(snapshot) => {
+                        if state.set_node(snapshot) {
+                            slide_start = Instant::now();
+                            frames.reset();
+                        }
+                    }
                     // The RPC task is gone (it only stops on errors of its
                     // channels): stop asking.
                     None => snapshots = None,
@@ -346,6 +396,41 @@ mod tests {
         let mut release = key(KeyCode::Char('q'), KeyModifiers::NONE);
         release.kind = KeyEventKind::Release;
         assert_eq!(action_for(&release), Action::Nothing);
+    }
+
+    /// A snapshot of the fake node `blocks_mined` blocks after its start.
+    async fn snapshot_after(blocks_mined: u32) -> NodeSnapshot {
+        let rpc =
+            crate::tests::rpc_fake::FakeRpc::frozen(1, Duration::from_secs(10) * blocks_mined);
+        SnapshotFetcher::new(rpc).fetch().await
+    }
+
+    #[tokio::test]
+    async fn one_more_block_starts_a_slide_that_ends() {
+        let mut state = AppState::for_tests();
+        assert!(!state.set_node(snapshot_after(0).await), "first snapshot");
+        assert!(!state.set_node(snapshot_after(0).await), "same tip");
+        assert!(state.set_node(snapshot_after(1).await));
+        let slide = state.block_slide.clone().unwrap();
+        assert_eq!(slide.previous[0].height, 978_655);
+        // Another snapshot at the same tip leaves the slide running.
+        assert!(state.advance_slide(Duration::from_millis(100)));
+        assert!(!state.set_node(snapshot_after(1).await));
+        assert!(state.block_slide.is_some());
+        assert!(state.advance_slide(Duration::from_millis(499)));
+        assert!(!state.advance_slide(Duration::from_millis(500)));
+        assert_eq!(state.block_slide, None);
+        // Two blocks at once: no slide.
+        assert!(!state.set_node(snapshot_after(3).await));
+    }
+
+    #[tokio::test]
+    async fn a_failed_snapshot_stops_the_slide() {
+        let mut state = AppState::for_tests();
+        state.set_node(snapshot_after(0).await);
+        assert!(state.set_node(snapshot_after(1).await));
+        assert!(!state.set_node(NodeSnapshot::failed(RpcError::Timeout)));
+        assert_eq!(state.block_slide, None);
     }
 
     #[test]

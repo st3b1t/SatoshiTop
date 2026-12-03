@@ -83,8 +83,20 @@ impl Layout {
 pub fn column_plot(
     columns: &[Column],
     y_max: f64,
+    size: (u16, u16),
+    style: ColumnStyle,
+) -> Plot<'static> {
+    shifted_column_plot(columns, y_max, size, style, 0)
+}
+
+/// [`column_plot`] with every column `shift` cells to the right: what goes
+/// past the right edge is cut.
+pub fn shifted_column_plot(
+    columns: &[Column],
+    y_max: f64,
     (width, rows): (u16, u16),
     style: ColumnStyle,
+    shift: u16,
 ) -> Plot<'static> {
     // One row for the titles below zero; the others span 0..y_max.
     let data_rows = f64::from(rows.max(2) - 1);
@@ -94,7 +106,7 @@ pub fn column_plot(
     let layout = Layout::new(width, columns.len());
     let mut plot = Plot::new();
     for (i, column) in columns.iter().enumerate() {
-        let x = layout.center(i);
+        let x = layout.center(i) + f64::from(shift);
         if let Some(value) = column.value
             && layout.bar > 0
         {
@@ -106,9 +118,11 @@ pub fn column_plot(
             let text = Text::at(x, row((count - 1 - j) as f64), line.clone());
             plot = plot.layer(text.color(style.text).align(Align::Center));
         }
-        let title = Text::at(x, row(-1.0), column.title.clone());
-        let color = column.title_color.unwrap_or(style.title);
-        plot = plot.layer(title.color(color).align(Align::Center));
+        if !column.title.is_empty() {
+            let title = Text::at(x, row(-1.0), column.title.clone());
+            let color = column.title_color.unwrap_or(style.title);
+            plot = plot.layer(title.color(color).align(Align::Center));
+        }
     }
     // One unit per column, so the bars sit on whole columns.
     plot.x_domain(0.0, f64::from(width.max(1)))
@@ -204,6 +218,36 @@ mod tests {
         }
         // Too narrow for the gap: it shrinks before the bars vanish.
         assert_eq!(Layout::new(6, 4).gap, 0);
+    }
+
+    #[test]
+    fn shifted_columns_are_cut_at_the_right_edge() {
+        let columns: Vec<Column> = (1..=4)
+            .map(|i| column(4.0, &[&format!("l{i}")], &format!("t{i}")))
+            .collect();
+        // 39 columns: bars 8 wide from column 3, one place is 9 columns.
+        let plain = |shift| {
+            shifted_column_plot(&columns, 4.0, (39, 8), STYLE, shift)
+                .render(&malevich::Frame::plain(39, 8))
+        };
+        let still = plain(0);
+        let moved = plain(4);
+        let rows: Vec<&str> = moved.lines().collect();
+        assert_eq!(rows.len(), 8, "{moved}");
+        assert!(rows.iter().all(|r| r.chars().count() <= 39), "{moved}");
+        // Everything moved right by 4.
+        let at = |text: &str, label: &str| text.lines().nth(7).unwrap().find(label);
+        assert_eq!(at(&moved, "t1"), at(&still, "t1").map(|x| x + 4), "{moved}");
+        // The last bar, from column 34, is cut at the edge: 5 columns left.
+        let bars = rows[6].chars().filter(|&c| c != ' ').count();
+        assert_eq!(bars, 3 * 8 + 5, "{moved}");
+        // A whole place: the last column is gone, its title too, and the
+        // others keep their size instead of the chart shrinking to fit it.
+        let moved = plain(9);
+        assert_eq!(at(&moved, "t1"), at(&still, "t1").map(|x| x + 9), "{moved}");
+        assert_eq!(at(&moved, "t4"), None, "{moved}");
+        let bars = moved.lines().nth(6).unwrap();
+        assert_eq!(bars.chars().filter(|&c| c != ' ').count(), 3 * 8, "{moved}");
     }
 
     #[test]

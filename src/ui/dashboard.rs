@@ -99,7 +99,9 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
             panels::tor::TITLE => panels::tor::render(frame, rect, state.node.as_ref()),
             panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
             panels::mempool::TITLE => panels::mempool::render(frame, rect, state.node.as_ref()),
-            panels::blocks::TITLE => panels::blocks::render(frame, rect, state.node.as_ref()),
+            panels::blocks::TITLE => {
+                panels::blocks::render(frame, rect, state.node.as_ref(), state.block_slide.as_ref())
+            }
             title => frame.render_widget(panel_block(title), rect),
         }
     }
