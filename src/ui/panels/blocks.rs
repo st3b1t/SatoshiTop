@@ -9,7 +9,7 @@ use ratatui::style::{Color as TextColor, Style};
 use ratatui::widgets::Paragraph;
 
 use super::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
-use crate::bitcoin::blocks::{BlockColumn, BlockSlide, Units, blocks_frame, title, y_max};
+use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, title, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -50,20 +50,13 @@ fn compact_heights(columns: &[BlockColumn], bar: u16, gap: u16) -> bool {
     usize::from(bar + gap) < longest + 2
 }
 
-/// Which lines inside the bars keep their unit: those whose full form
-/// (`3050tx`, `2405SvB`) fits on bars `bar` columns wide in every column. A
-/// line needs one more cell than its length: centered on a bar of the other
-/// parity, it starts half a cell off.
-fn units(columns: &[BlockColumn], bar: u16) -> Units {
-    let fits = |line: fn(&BlockColumn, bool) -> String| {
-        columns
-            .iter()
-            .all(|c| line(c, true).chars().count() < usize::from(bar))
-    };
-    Units {
-        txs: fits(BlockColumn::txs_line),
-        fee: fits(BlockColumn::fee_line),
-    }
+/// Whether the transaction counts keep their unit: `3050tx` must fit on bars
+/// `bar` columns wide in every column. A line needs one more cell than its
+/// length: centered on a bar of the other parity, it starts half a cell off.
+fn txs_unit(columns: &[BlockColumn], bar: u16) -> bool {
+    columns
+        .iter()
+        .all(|c| c.txs_line(true).chars().count() < usize::from(bar))
 }
 
 /// Colors: blue bars, white text, blue heights. The heights
@@ -112,7 +105,7 @@ pub fn render(
     let top = y_max(&shown);
     let layout = Layout::new(inner.width, blocks_frame.columns.len());
     let compact_heights = compact_heights(&shown, layout.bar, layout.gap);
-    let units = units(&shown, layout.bar);
+    let txs_unit = txs_unit(&shown, layout.bar);
     let newest_color = newest_color(linux_console);
     let newest_text_color = newest_text_color(linux_console);
     // The newest block shown: the first place that is not empty.
@@ -124,7 +117,7 @@ pub fn render(
         .map(|(i, c)| match c {
             Some(c) => Column {
                 value: Some(c.size as f64),
-                lines: c.lines(units).to_vec(),
+                lines: c.lines(txs_unit).to_vec(),
                 title: c.label(compact_heights),
                 bar_color: (Some(i) == newest).then_some(newest_color),
                 title_color: (Some(i) == newest).then_some(newest_color),
@@ -153,19 +146,18 @@ mod tests {
 
     use super::*;
 
-    fn column(avgfeerate: u64) -> BlockColumn {
+    fn column(txs: u64) -> BlockColumn {
         BlockColumn {
             height: 840_004,
             size: 1_400_000,
-            txs: 3050,
-            avgfeerate,
+            txs,
             interval: 569,
         }
     }
 
     #[test]
     fn heights_are_whole_where_they_fit() {
-        let columns = [column(449), column(2405)];
+        let columns = [column(449), column(3050)];
         // "840004" is 6 digits: whole on bars 7 wide with a gap of 1.
         assert!(!compact_heights(&columns, 7, 1));
         assert!(!compact_heights(&columns, 6, 2));
@@ -187,27 +179,13 @@ mod tests {
     }
 
     #[test]
-    fn each_unit_goes_where_its_line_would_stick_out() {
-        // "2405SvB" is 7 characters, "3050tx" 6: the fee rate loses its unit
-        // first.
-        let columns = [column(449), column(2405)];
-        assert_eq!(units(&columns, 8), Units::ALL);
-        assert_eq!(
-            units(&columns, 7),
-            Units {
-                txs: true,
-                fee: false
-            }
-        );
-        assert_eq!(
-            units(&columns, 6),
-            Units {
-                txs: false,
-                fee: false
-            }
-        );
-        // Short fee rates keep the unit on narrower bars.
-        assert!(units(&[column(7)], 6).fee);
+    fn the_tx_unit_goes_where_it_would_stick_out() {
+        // "3050tx" is 6 characters: with its unit on bars 7 wide or more.
+        let columns = [column(449), column(3050)];
+        assert!(txs_unit(&columns, 7));
+        assert!(!txs_unit(&columns, 6));
+        // Small counts keep the unit on narrower bars.
+        assert!(txs_unit(&[column(7)], 4));
     }
 
     #[tokio::test]
@@ -331,17 +309,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_fee_unit_shows_only_where_it_fits() {
-        // The Blocks panel of a 100x37 terminal: bars 8 wide, room for
-        // "2405SvB", and whole heights under them.
+    async fn the_tx_unit_shows_only_where_it_fits() {
+        // Bars 8 wide: room for "5328tx", and whole heights under them; no
+        // fee rate.
         let text = panel(41, 9).await.join("\n");
         assert!(
-            text.contains("2405SvB") && text.contains("978655"),
+            text.contains("5328tx") && text.contains("978655") && !text.contains("SvB"),
             "{text}"
         );
-        // Narrower bars drop the unit.
-        let text = panel(33, 9).await.join("\n");
-        assert!(text.contains("2405") && !text.contains("SvB"), "{text}");
+        // Bars 5 wide drop the unit.
+        let text = panel(25, 9).await.join("\n");
+        assert!(text.contains("5328") && !text.contains("tx"), "{text}");
     }
 
     #[tokio::test]

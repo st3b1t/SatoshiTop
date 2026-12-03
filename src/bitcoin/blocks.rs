@@ -16,27 +16,8 @@ pub struct BlockColumn {
     pub size: u64,
     /// Number of transactions.
     pub txs: u64,
-    /// Average fee rate in sat/vB.
-    pub avgfeerate: u64,
     /// Seconds since the previous block (negative if timestamps disagree).
     pub interval: i64,
-}
-
-/// Which lines of a column keep their unit: narrow columns drop it, line by
-/// line, where it would not fit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Units {
-    /// `3050tx` rather than `3050`.
-    pub txs: bool,
-    /// `2405SvB` rather than `2405`.
-    pub fee: bool,
-}
-
-impl Units {
-    pub const ALL: Self = Self {
-        txs: true,
-        fee: true,
-    };
 }
 
 impl BlockColumn {
@@ -49,22 +30,12 @@ impl BlockColumn {
         }
     }
 
-    /// The average fee rate: `2405SvB`, or `2405` without the unit.
-    pub fn fee_line(&self, unit: bool) -> String {
-        if unit {
-            format!("{}SvB", self.avgfeerate)
-        } else {
-            self.avgfeerate.to_string()
-        }
-    }
-
-    /// The four text lines: size, transactions, fee rate, time since the
-    /// previous block.
-    pub fn lines(&self, units: Units) -> [String; 4] {
+    /// The three text lines: size, transactions, time since the previous
+    /// block. `txs_unit` keeps the `tx` of the transaction count.
+    pub fn lines(&self, txs_unit: bool) -> [String; 3] {
         [
             human_bytes(self.size as f64),
-            self.txs_line(units.txs),
-            self.fee_line(units.fee),
+            self.txs_line(txs_unit),
             human_mins(self.interval),
         ]
     }
@@ -91,7 +62,6 @@ pub fn block_columns(newest_first: &[BlockStats]) -> Vec<BlockColumn> {
             height: pair[1].height,
             size: pair[1].total_size,
             txs: pair[1].txs,
-            avgfeerate: pair[1].avgfeerate,
             interval: pair[1].time - pair[0].time,
         })
         .collect()
@@ -214,7 +184,6 @@ mod tests {
             time,
             total_size: size,
             txs: 3000 + height % 10,
-            avgfeerate: height % 1000,
         }
     }
 
@@ -234,31 +203,16 @@ mod tests {
         let columns = block_columns(&fake());
         let heights: Vec<u64> = columns.iter().map(|c| c.height).collect();
         assert_eq!(heights, [840_001, 840_002, 840_003, 840_004]);
-        let times: Vec<String> = columns
-            .iter()
-            .map(|c| c.lines(Units::ALL)[3].clone())
-            .collect();
+        let times: Vec<String> = columns.iter().map(|c| c.lines(true)[2].clone()).collect();
         assert_eq!(times, ["1m27s", "6m14s", "6m45s", "9m29s"]);
-        assert_eq!(
-            columns[0].lines(Units::ALL),
-            ["2.4MB", "3001tx", "1SvB", "1m27s"]
-        );
+        assert_eq!(columns[0].lines(true), ["2.4MB", "3001tx", "1m27s"]);
         assert_eq!(columns[0].label(false), "840001");
     }
 
     #[test]
     fn compact_labels_for_narrow_columns() {
         let column = &block_columns(&fake())[3];
-        let no_units = Units {
-            txs: false,
-            fee: false,
-        };
-        assert_eq!(column.lines(no_units), ["1.4MB", "3004", "4", "9m29s"]);
-        let only_txs = Units {
-            fee: false,
-            ..Units::ALL
-        };
-        assert_eq!(column.lines(only_txs), ["1.4MB", "3004tx", "4", "9m29s"]);
+        assert_eq!(column.lines(false), ["1.4MB", "3004", "9m29s"]);
         assert_eq!(column.label(true), "0004");
         let low = BlockColumn {
             height: 42,

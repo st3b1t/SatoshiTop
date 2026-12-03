@@ -290,7 +290,7 @@ mod tests {
         let text = rows.join("\n");
         assert!(text.contains("by st3b1t"), "{text}");
         assert!(
-            !text.contains("Cpu") && !text.contains("Tor Network") && !text.contains("Node:"),
+            !text.contains("Cpu") && !text.contains("Node Address") && !text.contains("Node:"),
             "{text}"
         );
     }

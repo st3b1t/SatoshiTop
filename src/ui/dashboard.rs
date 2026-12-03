@@ -1,6 +1,6 @@
 //! The dashboard layout: a grid of 20 rows by 20 columns.
 //!
-//! The Tor Network panel, the last grid row, gets a fixed
+//! The Node Address panel, the last grid row, gets a fixed
 //! height at the bottom so that its line of text is always visible; the other
 //! panels share the rest on a 20-row by 20-column grid.
 
@@ -13,10 +13,10 @@ use crate::ui::panels;
 
 /// Columns of the grid.
 pub const GRID_COLS: u16 = 20;
-/// Rows of the grid above the Tor Network panel.
+/// Rows of the grid above the Node Address panel.
 pub const GRID_ROWS: u16 = 20;
-/// Height of the Tor Network panel: border and one line of text.
-pub const TOR_HEIGHT: u16 = 3;
+/// Height of the Node Address panel: border and one line of text.
+pub const NODE_ADDRESS_HEIGHT: u16 = 3;
 /// Smallest area the dashboard is drawn in.
 pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 12;
@@ -41,7 +41,7 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
     }
 }
 
-/// Every panel, in drawing order. Tor Network keeps its grid row
+/// Every panel, in drawing order. Node Address keeps its grid row
 /// (20) for reference, but is placed by [`panel_rect`] at a fixed height.
 pub const PANELS: [Cell; 12] = [
     cell(panels::cpu::TITLE, 0, 0, 6, 8),
@@ -55,17 +55,17 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::mempool::TITLE, 14, 0, 6, 6),
     cell(panels::blocks::TITLE, 14, 6, 6, 7),
     cell(panels::peers::TITLE, 14, 13, 6, 7),
-    cell(panels::tor::TITLE, 20, 0, 1, 20),
+    cell(panels::nodeaddress::TITLE, 20, 0, 1, 20),
 ];
 
 /// The screen area of a panel. Grid edges are computed from cumulative
 /// positions, so adjacent panels never overlap or leave gaps.
 pub fn panel_rect(area: Rect, cell: &Cell) -> Rect {
-    let tor = TOR_HEIGHT.min(area.height);
-    if cell.title == panels::tor::TITLE {
-        return Rect::new(area.x, area.bottom() - tor, area.width, tor);
+    let address = NODE_ADDRESS_HEIGHT.min(area.height);
+    if cell.title == panels::nodeaddress::TITLE {
+        return Rect::new(area.x, area.bottom() - address, area.width, address);
     }
-    let grid = Rect::new(area.x, area.y, area.width, area.height - tor);
+    let grid = Rect::new(area.x, area.y, area.width, area.height - address);
     let edge = |start: u16, size: u16, index: u16, count: u16| {
         start + (u32::from(size) * u32::from(index.min(count)) / u32::from(count)) as u16
     };
@@ -96,7 +96,9 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
                 panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
             }
             panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
-            panels::tor::TITLE => panels::tor::render(frame, rect, state.node.as_ref()),
+            panels::nodeaddress::TITLE => {
+                panels::nodeaddress::render(frame, rect, state.node.as_ref())
+            }
             panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
             panels::mempool::TITLE => {
                 panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
@@ -148,7 +150,7 @@ mod tests {
                 ("Mempool", r(0, 23, 30, 10)),
                 ("Blocks", r(30, 23, 35, 10)),
                 ("Peers", r(65, 23, 35, 10)),
-                ("Tor Network", r(0, 33, 100, 3)),
+                ("Node Address", r(0, 33, 100, 3)),
             ]
         );
     }
@@ -170,7 +172,7 @@ mod tests {
                 ("Mempool", r(0, 14, 24, 7)),
                 ("Blocks", r(24, 14, 28, 7)),
                 ("Peers", r(52, 14, 28, 7)),
-                ("Tor Network", r(0, 21, 80, 3)),
+                ("Node Address", r(0, 21, 80, 3)),
             ]
         );
     }
@@ -192,7 +194,7 @@ mod tests {
                 ("Mempool", r(0, 8, 12, 4)),
                 ("Blocks", r(12, 8, 14, 4)),
                 ("Peers", r(26, 8, 14, 4)),
-                ("Tor Network", r(0, 12, 40, 3)),
+                ("Node Address", r(0, 12, 40, 3)),
             ]
         );
     }
@@ -221,11 +223,11 @@ mod tests {
     }
 
     #[test]
-    fn tor_always_shows_its_line() {
+    fn node_address_always_shows_its_line() {
         for height in [MIN_HEIGHT, 24, 60] {
-            let tor = rects(80, height)[11].1;
-            assert_eq!(tor.height, TOR_HEIGHT);
-            assert_eq!(tor.bottom(), height);
+            let address = rects(80, height)[11].1;
+            assert_eq!(address.height, NODE_ADDRESS_HEIGHT);
+            assert_eq!(address.bottom(), height);
         }
     }
 
@@ -322,7 +324,10 @@ mod tests {
             crate::ui::MIN_HEIGHT,
             &AppState::for_tests(),
         );
-        assert!(screen.contains("Cpu") && screen.contains("Tor"), "{screen}");
+        assert!(
+            screen.contains("Cpu") && screen.contains("Node Address"),
+            "{screen}"
+        );
     }
 
     /// Every size from nothing to large, with every panel full of data.

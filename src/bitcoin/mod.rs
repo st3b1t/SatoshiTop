@@ -3,9 +3,9 @@
 pub mod blocks;
 pub mod fees;
 pub mod mempool;
+pub mod nodeaddress;
 pub mod nodeinfo;
 pub mod peers;
 pub mod rpc;
 pub mod snapshot;
-pub mod tor;
 pub mod types;

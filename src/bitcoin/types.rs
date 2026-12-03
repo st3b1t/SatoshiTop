@@ -95,9 +95,6 @@ pub struct BlockStats {
     /// Number of transactions.
     #[serde(default)]
     pub txs: u64,
-    /// Average fee rate in sat/vB.
-    #[serde(default)]
-    pub avgfeerate: u64,
 }
 
 #[cfg(test)]

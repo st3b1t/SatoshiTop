@@ -16,7 +16,7 @@ low-resolution, low-refresh displays.
 
 - **System resources:** cpu, memory, disks, network, processes, temperature
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
-  estimates, mempool usage, last blocks, connected peers, Tor address
+  estimates, mempool usage, last blocks, connected peers, node address
 - **Fault tolerant:** if the node cannot be reached, the Bitcoin Node panel
   shows the error and `satop` keeps retrying, while the system panels keep
   working
