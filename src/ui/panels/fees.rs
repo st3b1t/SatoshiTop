@@ -55,6 +55,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
             title: c.title,
             bar_color: (i == 0).then_some(FIRST_COLOR),
             title_color: (i == 0).then_some(FIRST_COLOR),
+            text_color: None,
         })
         .collect();
     let y_max = columns.iter().filter_map(|c| c.value).fold(1.0, f64::max);

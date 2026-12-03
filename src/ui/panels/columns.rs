@@ -31,6 +31,8 @@ pub struct Column {
     pub bar_color: Option<Color>,
     /// Color of this title in place of the one of the [`ColumnStyle`].
     pub title_color: Option<Color>,
+    /// Color of these text lines in place of the one of the [`ColumnStyle`].
+    pub text_color: Option<Color>,
 }
 
 /// Columns between two bars.
@@ -116,7 +118,8 @@ pub fn shifted_column_plot(
         let count = column.lines.len();
         for (j, line) in column.lines.iter().enumerate() {
             let text = Text::at(x, row((count - 1 - j) as f64), line.clone());
-            plot = plot.layer(text.color(style.text).align(Align::Center));
+            let color = column.text_color.unwrap_or(style.text);
+            plot = plot.layer(text.color(color).align(Align::Center));
         }
         if !column.title.is_empty() {
             let title = Text::at(x, row(-1.0), column.title.clone());
@@ -147,6 +150,7 @@ mod tests {
             title: title.into(),
             bar_color: None,
             title_color: None,
+            text_color: None,
         }
     }
 
@@ -182,6 +186,7 @@ mod tests {
             title: "Slow".into(),
             bar_color: None,
             title_color: None,
+            text_color: None,
         }];
         for rows in [1, 2, 3] {
             column_plot(&columns, 1.0, (10, rows), STYLE)

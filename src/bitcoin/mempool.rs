@@ -20,15 +20,64 @@ pub fn usage_percent(mempool: &MempoolInfo) -> f64 {
     (100.0 * mempool.bytes as f64 / mempool.maxmempool as f64).clamp(0.0, 100.0)
 }
 
-/// Text lines under the bar.
-pub fn lines(mempool: &MempoolInfo) -> Vec<String> {
+/// The axis under the usage bar, `width` columns wide, as the one of the
+/// Disks panel: a line with a tick at 0, at half the limit and at the limit,
+/// then their values in megabytes, each centered on its tick and kept inside
+/// the line. The middle value goes where the three would touch, then the
+/// right one.
+pub fn axis(maxmempool: u64, width: usize) -> [String; 2] {
+    if width == 0 {
+        return [String::new(), String::new()];
+    }
+    let ticks = [0, width / 2, width - 1];
+    let line: String = (0..width)
+        .map(|x| if ticks.contains(&x) { '┬' } else { '─' })
+        .collect();
+
+    let mb = |bytes: f64| format!("{:.0}MB", bytes / 1e6);
+    let max = maxmempool as f64;
+    let labels = [mb(0.0), mb(max / 2.0), mb(max)];
+    // Where each value starts: centered on its tick, inside the line.
+    let start = |tick: usize, label: &str| {
+        tick.saturating_sub(label.len() / 2)
+            .min(width.saturating_sub(label.len()))
+    };
+    let [left, middle, right] = [0, 1, 2].map(|i| start(ticks[i], &labels[i]));
+    let mut row = vec![' '; width];
+    let mut put = |at: usize, label: &str| {
+        for (i, c) in label.chars().enumerate() {
+            if let Some(cell) = row.get_mut(at + i) {
+                *cell = c;
+            }
+        }
+    };
+    put(left, &labels[0]);
+    let left_end = left + labels[0].len();
+    if right > left_end {
+        put(right, &labels[2]);
+        if middle > left_end && middle + labels[1].len() < right {
+            put(middle, &labels[1]);
+        }
+    }
+    let values = row.into_iter().collect::<String>().trim_end().to_owned();
+    [line, values]
+}
+
+/// Text lines under the bar, as label and value (`Unconfirmed:`,
+/// `70853 TXs`); the usage percent is inside the bar.
+pub fn lines(mempool: &MempoolInfo) -> Vec<(&'static str, String)> {
     let mut lines = vec![
-        format!("Usage: {:.0}%", usage_percent(mempool)),
-        format!("Transactions: {}", mempool.size),
-        format!("Min fee: {} SvB", virtual_bytes(mempool.mempoolminfee)),
+        ("Unconfirmed:", format!("{} TXs", mempool.size)),
+        (
+            "Min fee:",
+            format!("{} SvB", virtual_bytes(mempool.mempoolminfee)),
+        ),
     ];
     if let Some(total) = mempool.total_fee {
-        lines.push(format!("Total fees: {total:.8} BTC"));
+        lines.push(("Total fees:", format!("{total:.2} BTC")));
+    }
+    if let Some(count) = mempool.unbroadcastcount {
+        lines.push(("Unbroadcast:", format!("{count} TXs")));
     }
     lines
 }
@@ -45,6 +94,7 @@ mod tests {
             maxmempool: 300_000_000,
             mempoolminfee: 0.00007758,
             total_fee: Some(7.99827001),
+            unbroadcastcount: Some(0),
         }
     }
 
@@ -56,20 +106,38 @@ mod tests {
 
     #[test]
     fn detail_lines() {
+        let text: Vec<String> = lines(&fake())
+            .into_iter()
+            .map(|(label, value)| format!("{label} {value}"))
+            .collect();
         assert_eq!(
-            lines(&fake()),
+            text,
             [
-                "Usage: 26%",
-                "Transactions: 70853",
+                "Unconfirmed: 70853 TXs",
                 "Min fee: 7 SvB",
-                "Total fees: 7.99827001 BTC"
+                "Total fees: 8.00 BTC",
+                "Unbroadcast: 0 TXs"
             ]
         );
         let older = MempoolInfo {
             total_fee: None,
+            unbroadcastcount: None,
             ..fake()
         };
-        assert_eq!(lines(&older).len(), 3);
+        assert_eq!(lines(&older).len(), 2);
+    }
+
+    #[test]
+    fn the_axis_spans_the_bar() {
+        // The Mempool panel of a 100x37 terminal: 28 columns.
+        let [line, values] = axis(300_000_000, 28);
+        assert_eq!(line, "┬─────────────┬────────────┬");
+        assert_eq!(values, "0MB         150MB      300MB");
+        // Narrower: the middle value goes, then the right one; the ticks stay.
+        assert_eq!(axis(300_000_000, 13)[1], "0MB     300MB");
+        assert_eq!(axis(300_000_000, 6)[1], "0MB");
+        assert_eq!(axis(300_000_000, 3)[0], "┬┬┬");
+        assert_eq!(axis(300_000_000, 0), [String::new(), String::new()]);
     }
 
     #[test]

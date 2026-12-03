@@ -98,10 +98,16 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
             panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
             panels::tor::TITLE => panels::tor::render(frame, rect, state.node.as_ref()),
             panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
-            panels::mempool::TITLE => panels::mempool::render(frame, rect, state.node.as_ref()),
-            panels::blocks::TITLE => {
-                panels::blocks::render(frame, rect, state.node.as_ref(), state.block_slide.as_ref())
+            panels::mempool::TITLE => {
+                panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
             }
+            panels::blocks::TITLE => panels::blocks::render(
+                frame,
+                rect,
+                state.node.as_ref(),
+                state.block_slide.as_ref(),
+                state.linux_console,
+            ),
             title => frame.render_widget(panel_block(title), rect),
         }
     }
@@ -284,7 +290,7 @@ mod tests {
             "Transaction Fees",
             "SvB",
             "Mempool (78.8MB / 300.0MB)",
-            "Transactions: 70853",
+            "Unconfirmed: 70853 TXs",
             "Blocks (tot 556.7GB)",
             "978655",
             "9m29s",

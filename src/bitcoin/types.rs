@@ -66,6 +66,10 @@ pub struct MempoolInfo {
     /// Added in Bitcoin Core 0.21.
     #[serde(default)]
     pub total_fee: Option<f64>,
+    /// Transactions of this node not yet announced to any peer. Added in
+    /// Bitcoin Core 0.21.
+    #[serde(default)]
+    pub unbroadcastcount: Option<u64>,
 }
 
 /// `estimatesmartfee`. The node omits `feerate` (and sets `errors`) when it
@@ -88,6 +92,9 @@ pub struct BlockStats {
     pub height: u64,
     pub time: i64,
     pub total_size: u64,
+    /// Number of transactions.
+    #[serde(default)]
+    pub txs: u64,
     /// Average fee rate in sat/vB.
     #[serde(default)]
     pub avgfeerate: u64,

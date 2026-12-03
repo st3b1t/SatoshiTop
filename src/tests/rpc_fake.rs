@@ -30,6 +30,14 @@ const BLOCK_SPACING: i64 = 600;
 /// Largest shift of a simulated block's timestamp from the average, in seconds.
 const BLOCK_JITTER: u64 = 240;
 
+/// Real time between two states of the simulated mempool.
+const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
+/// Range of the simulated mempool, as a multiple of the fixture: from half its
+/// transactions to about 90% of the limit.
+const MEMPOOL_SCALE: (f64, f64) = (0.5, 3.4);
+/// Range of the simulated minimum fee rate, in sat/vB.
+const MEMPOOL_MIN_FEE: (f64, f64) = (1.0, 20.0);
+
 /// Uptime added at every `uptime` call, in seconds.
 const UPTIME_STEP: u64 = 17;
 /// Sync progress added at every `getblockchaininfo` call.
@@ -106,6 +114,32 @@ impl FakeRpc {
         }
     }
 
+    /// `getmempoolinfo`: the fixture for the first [`MEMPOOL_INTERVAL`], then
+    /// a new state at every interval, the same for the same interval.
+    fn mempoolinfo(&self) -> Value {
+        let mut info = fixture(MEMPOOLINFO);
+        let state = self.clock.elapsed().as_millis() / MEMPOOL_INTERVAL.as_millis();
+        if state == 0 {
+            return info;
+        }
+        let mut rng = Rng::new(state as u64 ^ 0x6d65_6d70_6f6f_6c00);
+        let between = |rng: &mut Rng, (low, high): (f64, f64)| low + rng.next_f64() * (high - low);
+        let scale = between(&mut rng, MEMPOOL_SCALE);
+        let scaled = |key: &str| info[key].as_f64().unwrap_or(0.0) * scale;
+        let size = scaled("size").round() as u64;
+        let bytes = scaled("bytes").round() as u64;
+        let total_fee = scaled("total_fee") * between(&mut rng, (0.9, 1.1));
+        // sat/vB to BTC/kvB.
+        let min_fee = between(&mut rng, MEMPOOL_MIN_FEE) * 1e-5;
+        info["size"] = json!(size);
+        info["bytes"] = json!(bytes);
+        info["total_fee"] = json!((total_fee * 1e8).round() / 1e8);
+        info["mempoolminfee"] = json!(min_fee);
+        // Now and then one or two transactions of this node not yet announced.
+        info["unbroadcastcount"] = json!(rng.below(4).saturating_sub(1));
+        info
+    }
+
     /// The height of the chain tip now.
     fn tip(&self) -> u64 {
         let mined = self.clock.elapsed().as_millis() / BLOCK_INTERVAL.as_millis();
@@ -122,7 +156,7 @@ impl FakeRpc {
             }
             "getblockchaininfo" => Ok(state.blockchaininfo(tip)),
             "getnetworkinfo" => Ok(fixture(NETWORKINFO)),
-            "getmempoolinfo" => Ok(fixture(MEMPOOLINFO)),
+            "getmempoolinfo" => Ok(self.mempoolinfo()),
             "getpeerinfo" => Ok(state.peerinfo()),
             "estimatesmartfee" => {
                 let target = params.first().and_then(as_u64).unwrap_or(1);
