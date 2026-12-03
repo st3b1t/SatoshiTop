@@ -134,6 +134,9 @@ pub fn run(config: Config) -> io::Result<()> {
                 let mut terminal = ratatui::try_init().map_err(|e| {
                     io::Error::new(e.kind(), format!("cannot open the terminal: {e}"))
                 })?;
+                // The Linux console has no alternate screen: without this,
+                // what was on it shows through the empty cells.
+                terminal.clear()?;
                 let result = event_loop(&mut terminal, &config, term_is_linux).await;
                 ratatui::restore();
                 result
@@ -145,6 +148,13 @@ pub fn run(config: Config) -> io::Result<()> {
                 let linux_console = term_is_linux || ui::device::is_virtual_console(path);
                 let result = event_loop(&mut terminal, &config, linux_console).await;
                 ratatui::restore();
+                // Without an alternate screen the dashboard would stay on
+                // the console after quitting: leave it empty, cursor at the top.
+                crossterm::execute!(
+                    io::stdout(),
+                    crossterm::terminal::Clear(crossterm::terminal::ClearType::All),
+                    crossterm::cursor::MoveTo(0, 0)
+                )?;
                 result
             }
         }
@@ -153,7 +163,8 @@ pub fn run(config: Config) -> io::Result<()> {
 
 /// What `ratatui::try_init` does, on a terminal device the standard output
 /// (and input, when readable) was redirected to: raw mode, the alternate
-/// screen, the terminal restored on a panic.
+/// screen, the terminal restored on a panic. The screen is cleared, since a
+/// console has no alternate screen.
 fn init_on_device(device: std::fs::File) -> io::Result<Terminal<ui::device::DeviceBackend>> {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -163,7 +174,9 @@ fn init_on_device(device: std::fs::File) -> io::Result<Terminal<ui::device::Devi
     crossterm::terminal::enable_raw_mode()
         .map_err(|e| io::Error::new(e.kind(), format!("cannot open the terminal: {e}")))?;
     crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
-    Terminal::new(ui::device::DeviceBackend::new(device))
+    let mut terminal = Terminal::new(ui::device::DeviceBackend::new(device))?;
+    terminal.clear()?;
+    Ok(terminal)
 }
 
 fn timer(period: Duration) -> Interval {
