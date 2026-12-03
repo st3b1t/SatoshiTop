@@ -187,18 +187,15 @@ mod tests {
     /// `ms` after the slide started: the text of the bars row and of the
     /// heights row.
     async fn sliding(ms: u64) -> (String, String) {
-        use crate::tests::rpc_fake::FakeRpc;
+        use crate::tests::rpc_fake::{BLOCK_INTERVAL, FakeRpc};
         use std::time::Duration;
-        let snapshot = |secs| async move {
-            crate::bitcoin::snapshot::SnapshotFetcher::new(FakeRpc::frozen(
-                1,
-                Duration::from_secs(secs),
-            ))
-            .fetch()
-            .await
+        let snapshot = |elapsed| async move {
+            crate::bitcoin::snapshot::SnapshotFetcher::new(FakeRpc::frozen(1, elapsed))
+                .fetch()
+                .await
         };
-        let before = snapshot(0).await;
-        let after = snapshot(10).await;
+        let before = snapshot(Duration::ZERO).await;
+        let after = snapshot(BLOCK_INTERVAL).await;
         let mut slide = BlockSlide::start(
             before.blocks.as_ref().unwrap(),
             after.blocks.as_ref().unwrap(),

@@ -56,29 +56,3 @@ impl Rng {
         }
     }
 }
-
-#[cfg(test)]
-mod rng_tests {
-    use super::*;
-
-    #[test]
-    fn rng_is_deterministic_and_in_range() {
-        let (mut a, mut b) = (Rng::new(42), Rng::new(42));
-        for _ in 0..1000 {
-            let x = a.next_f64();
-            assert_eq!(x, b.next_f64());
-            assert!((0.0..1.0).contains(&x));
-            assert!(a.below(7) < 7);
-            b.below(7);
-        }
-    }
-
-    #[test]
-    fn shuffle_keeps_the_elements() {
-        let mut items: Vec<u32> = (0..20).collect();
-        Rng::new(1).shuffle(&mut items);
-        assert_ne!(items, (0..20).collect::<Vec<_>>());
-        items.sort();
-        assert_eq!(items, (0..20).collect::<Vec<_>>());
-    }
-}

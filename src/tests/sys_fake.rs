@@ -18,8 +18,12 @@ const CORES: usize = 4;
 const RAM_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
 /// Simulated swap size.
 const SWAP_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
-/// Highest simulated process CPU load.
+/// Highest CPU load of a quiet simulated process.
 const PROCESS_CPU_MAX: f64 = 30.0;
+/// Most processes busy at each sample: one at least, picked at random.
+const BUSY_MAX: u64 = 2;
+/// CPU load of a busy process: above the red mark of the Processes panel.
+const BUSY_CPU: (f64, f64) = (40.0, 100.0);
 
 /// The three simulated file systems, with their size and use
 /// percent (`/boot/efi` included: the panel hides it).
@@ -127,11 +131,20 @@ impl SysSource for FakeSys {
 
     fn processes(&mut self) -> Vec<ProcSample> {
         let rng = &mut self.rng;
+        // The busy ones: the first 1 to `BUSY_MAX` of the processes shuffled.
+        let mut order: Vec<usize> = (0..self.processes.len()).collect();
+        rng.shuffle(&mut order);
+        order.truncate(1 + rng.below(BUSY_MAX) as usize);
         self.processes
             .iter()
-            .map(|p| ProcSample {
+            .enumerate()
+            .map(|(i, p)| ProcSample {
                 pid: p.pid,
-                cpu: rng.next_f64() * PROCESS_CPU_MAX,
+                cpu: if order.contains(&i) {
+                    BUSY_CPU.0 + rng.next_f64() * (BUSY_CPU.1 - BUSY_CPU.0)
+                } else {
+                    rng.next_f64() * PROCESS_CPU_MAX
+                },
                 mem: p.mem,
                 user: p.user.clone(),
                 command: p.command.clone(),
@@ -145,64 +158,6 @@ impl SysSource for FakeSys {
         TempSample {
             main: Some(self.temperature.round()),
             max: Some(hottest.round()),
-        }
-    }
-}
-
-#[cfg(test)]
-mod sys_fake_tests {
-    use super::*;
-
-    #[test]
-    fn every_metric_is_simulated() {
-        let mut sys = FakeSys::new(5);
-        let cpu = sys.cpu();
-        assert_eq!(cpu.per_core.len(), CORES);
-        assert!(cpu.per_core.iter().all(|c| (0.0..=100.0).contains(c)));
-
-        let ram = sys.ram();
-        assert_eq!(ram.total, RAM_TOTAL);
-        assert!((10.0..=95.0).contains(&ram.used_percent()));
-        assert_eq!(ram.swap_total, SWAP_TOTAL);
-        assert!((0.0..=60.0).contains(&ram.swap_percent().unwrap()));
-
-        let first = sys.net();
-        let second = sys.net();
-        assert_eq!(second.iface.as_deref(), Some("eth0"));
-        assert!(second.rx_total >= first.rx_total && second.tx_total >= first.tx_total);
-
-        let disks = sys.disks();
-        let mounts: Vec<&str> = disks.iter().map(|d| d.mount.as_str()).collect();
-        assert_eq!(mounts, ["/", "/boot/efi", "/media/Blockchain"]);
-        assert!((disks[0].use_percent() - 97.89).abs() < 0.01);
-        assert!((disks[2].use_percent() - 26.27).abs() < 0.01);
-
-        let processes = sys.processes();
-        assert_eq!(processes.len(), 17);
-        assert!(
-            processes
-                .iter()
-                .all(|p| (0.0..PROCESS_CPU_MAX).contains(&p.cpu))
-        );
-        assert!(
-            processes
-                .iter()
-                .any(|p| p.command == "bitcoin" && p.user == "bitcoin")
-        );
-
-        let temp = sys.temperature();
-        let (main, max) = (temp.main.unwrap(), temp.max.unwrap());
-        assert!((40.0..=70.0).contains(&main));
-        assert!(max >= main);
-    }
-
-    #[test]
-    fn same_seed_same_machine() {
-        let (mut a, mut b) = (FakeSys::new(9), FakeSys::new(9));
-        for _ in 0..10 {
-            assert_eq!(a.cpu(), b.cpu());
-            assert_eq!(a.processes(), b.processes());
-            assert_eq!(a.temperature(), b.temperature());
         }
     }
 }

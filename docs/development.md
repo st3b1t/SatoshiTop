@@ -109,7 +109,6 @@ turns it on. With `FAKERPC` no credentials are needed.
 
 ```sh
 FAKESYS=1 FAKERPC=1 cargo run                          # everything simulated
-FAKESYS=1 FAKERPC=1 cargo run -- --intervalsys=500 --intervalrpc=1000   # faster refresh
 FAKESYS=1 cargo run                                    # real node, simulated system
 FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
 ```
@@ -121,10 +120,9 @@ stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
 full glyphs of your terminal, run the same command without it.
 
-The fake node starts at height 978655, mines a block every 10 seconds and is
-syncing; its peers, mempool and first blocks come from the fixtures. The fake
-system has 4 cores, 16 GiB of memory, `eth0`, three disks and seventeen
-processes.
+The fake node starts at height 978655, mines new blocks and is syncing; its
+peers, mempool and first blocks come from the fixtures. The fake system has 4
+cores, 16 GiB of memory, `eth0`, three disks and seventeen processes.
 
 ## Test environment
 

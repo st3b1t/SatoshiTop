@@ -400,8 +400,10 @@ mod tests {
 
     /// A snapshot of the fake node `blocks_mined` blocks after its start.
     async fn snapshot_after(blocks_mined: u32) -> NodeSnapshot {
-        let rpc =
-            crate::tests::rpc_fake::FakeRpc::frozen(1, Duration::from_secs(10) * blocks_mined);
+        let rpc = crate::tests::rpc_fake::FakeRpc::frozen(
+            1,
+            crate::tests::rpc_fake::BLOCK_INTERVAL * blocks_mined,
+        );
         SnapshotFetcher::new(rpc).fetch().await
     }
 
