@@ -63,20 +63,33 @@ pub fn axis(maxmempool: u64, width: usize) -> [String; 2] {
     [line, values]
 }
 
-/// Text lines under the bar, as label and value (`Unconfirmed:`,
-/// `70853 TXs`); the usage percent is inside the bar.
-pub fn lines(mempool: &MempoolInfo) -> Vec<(&'static str, String)> {
-    let mut lines = vec![
-        ("Unconfirmed:", format!("{} TXs", mempool.size)),
-        (
-            "Min fee:",
-            format!("{} SvB", virtual_bytes(mempool.mempoolminfee)),
-        ),
-    ];
+/// One part of a text line: a label and its value (`Min:`, `7 SvB`).
+pub type Part = (&'static str, String);
+
+/// Text lines above the bar, each made of parts written one after the other,
+/// separated by `, `; the usage percent is inside the bar. The minimum fee
+/// rate and the total of the fees share one line: `Min: 7 SvB, Tot: 8.0 BTC`.
+pub fn lines(mempool: &MempoolInfo) -> Vec<Vec<Part>> {
+    let mut fees = vec![(
+        "Min:",
+        format!("{} SvB", virtual_bytes(mempool.mempoolminfee)),
+    )];
     if let Some(total) = mempool.total_fee {
-        lines.push(("Total fees:", format!("{total:.2} BTC")));
+        fees.push(("Tot:", format!("{total:.1} BTC")));
     }
-    lines
+    vec![
+        vec![("Unconfirmed:", format!("{} TXs", mempool.size))],
+        fees,
+    ]
+}
+
+/// A line as plain text: `Min: 7 SvB, Tot: 8.0 BTC`.
+pub fn line_text(parts: &[Part]) -> String {
+    parts
+        .iter()
+        .map(|(label, value)| format!("{label} {value}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]
@@ -102,23 +115,14 @@ mod tests {
 
     #[test]
     fn detail_lines() {
-        let text: Vec<String> = lines(&fake())
-            .into_iter()
-            .map(|(label, value)| format!("{label} {value}"))
-            .collect();
-        assert_eq!(
-            text,
-            [
-                "Unconfirmed: 70853 TXs",
-                "Min fee: 7 SvB",
-                "Total fees: 8.00 BTC",
-            ]
-        );
+        let text: Vec<String> = lines(&fake()).iter().map(|l| line_text(l)).collect();
+        assert_eq!(text, ["Unconfirmed: 70853 TXs", "Min: 7 SvB, Tot: 8.0 BTC"]);
+        // Without the total, older nodes: only the minimum.
         let older = MempoolInfo {
             total_fee: None,
             ..fake()
         };
-        assert_eq!(lines(&older).len(), 2);
+        assert_eq!(line_text(&lines(&older)[1]), "Min: 7 SvB");
     }
 
     #[test]

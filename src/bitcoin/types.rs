@@ -24,9 +24,6 @@ pub struct BlockchainInfo {
 /// `getnetworkinfo`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct NetworkInfo {
-    /// Bitcoin Core version as a number: `280100` is 28.1.0.
-    #[serde(default)]
-    pub version: u64,
     #[serde(default)]
     pub subversion: String,
     #[serde(default)]

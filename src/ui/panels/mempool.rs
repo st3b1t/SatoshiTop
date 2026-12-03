@@ -80,11 +80,16 @@ const LABEL_COLOR: TextColor = TextColor::Cyan;
 fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'static>> {
     lines(mempool)
         .into_iter()
-        .map(|(label, value)| {
-            Line::from(vec![
-                Span::styled(label, Style::default().fg(LABEL_COLOR)),
-                Span::raw(format!(" {value}")),
-            ])
+        .map(|parts| {
+            let mut spans = Vec::new();
+            for (i, (label, value)) in parts.into_iter().enumerate() {
+                if i > 0 {
+                    spans.push(Span::raw(", "));
+                }
+                spans.push(Span::styled(label, Style::default().fg(LABEL_COLOR)));
+                spans.push(Span::raw(format!(" {value}")));
+            }
+            Line::from(spans)
         })
         .collect()
 }
@@ -147,13 +152,30 @@ mod tests {
             bytes: 1,
             maxmempool: 1,
             mempoolminfee: 0.0,
-            total_fee: None,
+            total_fee: Some(8.0),
         };
-        let line = &styled_lines(&mempool)[0];
+        let lines = styled_lines(&mempool);
+        let line = &lines[0];
         assert_eq!(line.spans[0].content, "Unconfirmed:");
         assert_eq!(line.spans[0].style.fg, Some(LABEL_COLOR));
         assert_eq!(line.spans[1].content, " 70853 TXs");
         assert_eq!(line.spans[1].style.fg, None);
+        // Two labels on the fee line, both cyan.
+        let fees: Vec<(&str, Option<TextColor>)> = lines[1]
+            .spans
+            .iter()
+            .map(|s| (s.content.as_ref(), s.style.fg))
+            .collect();
+        assert_eq!(
+            fees,
+            [
+                ("Min:", Some(LABEL_COLOR)),
+                (" 0 SvB", None),
+                (", ", None),
+                ("Tot:", Some(LABEL_COLOR)),
+                (" 8.0 BTC", None),
+            ]
+        );
     }
 
     #[test]

@@ -40,7 +40,7 @@ fn styled(line: &NodeLine) -> Line<'static> {
 }
 
 /// The panel text: nothing before the first snapshot, the error when the
-/// node cannot be reached, the five lines otherwise.
+/// node cannot be reached, the four lines otherwise.
 pub fn text(snapshot: Option<&NodeSnapshot>, address: &str) -> Vec<Line<'static>> {
     let Some(snapshot) = snapshot else {
         return Vec::new();
@@ -112,7 +112,6 @@ mod tests {
                 "Status: unknown",
                 "UpTime: unknown",
                 "UAgent: unknown",
-                "Version: unknown"
             ]
         );
     }

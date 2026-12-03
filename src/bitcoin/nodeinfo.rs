@@ -61,10 +61,9 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
-/// The five lines: Blocks, Status, UpTime, UAgent (the user agent of the node),
-/// Version (of Bitcoin Core, the number `getnetworkinfo` returns, such as
-/// `280100`). A field that failed, or is zero, is unknown.
-pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
+/// The four lines: Blocks, Status, UpTime, UAgent (the user agent of the
+/// node). A field that failed, or is zero, is unknown.
+pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
     let blockchain = snapshot.blockchain.as_ref().ok();
     let network = snapshot.network.as_ref().ok();
     let status = blockchain.map(NodeStatus::of);
@@ -99,12 +98,6 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
             network
                 .map(|n| human_subver(&n.subversion))
                 .filter(|s| !s.is_empty()),
-        ),
-        line(
-            "Version",
-            network
-                .filter(|n| n.version > 0)
-                .map(|n| n.version.to_string()),
         ),
     ]
 }
@@ -179,7 +172,6 @@ mod tests {
         snapshot.blockchain = Ok(info(840_004, 840_004, false, 1.0));
         snapshot.uptime = Ok(90_061);
         snapshot.network = Ok(NetworkInfo {
-            version: 270_000,
             subversion: "/Satoshi:27.0.0/".into(),
             localaddresses: vec![],
         });
@@ -197,12 +189,11 @@ mod tests {
                 Some("Synched"),
                 Some("1D 1h 1m 1s"),
                 Some("Satoshi:27.0.0"),
-                Some("270000")
             ]
         );
         assert_eq!(lines[1].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
-        assert_eq!(labels, ["Blocks", "Status", "UpTime", "UAgent", "Version"]);
+        assert_eq!(labels, ["Blocks", "Status", "UpTime", "UAgent"]);
     }
 
     #[test]
@@ -213,11 +204,6 @@ mod tests {
         let lines = node_lines(&snapshot);
         assert_eq!(lines[0].value, None, "zero blocks");
         assert_eq!(lines[2].value, None, "failed uptime");
-        let mut snapshot = snapshot.clone();
-        if let Ok(network) = &mut snapshot.network {
-            network.version = 0;
-        }
-        assert_eq!(node_lines(&snapshot)[4].value, None, "zero version");
         assert!(
             node_lines(&NodeSnapshot::failed(RpcError::Timeout))
                 .iter()
