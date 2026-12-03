@@ -17,9 +17,17 @@ pub const TITLE: &str = "Blocks";
 /// of the outgoing traffic in the Network panel.
 const NEWEST_COLOR: Color = super::net::TX_COLOR;
 
-/// Narrowest bar plus gap that fits the full heights (`840004`) under the
-/// bars; narrower ones get the compact heights (`0004`).
-const FULL_LABELS_WIDTH: u16 = 9;
+/// Whether the heights under the bars must be compact (`0004`): the full
+/// ones (`840004`) need a bar plus gap two columns wider than the longest,
+/// so that neighbours keep at least a space between them.
+fn compact_heights(columns: &[BlockColumn], bar: u16, gap: u16) -> bool {
+    let longest = columns
+        .iter()
+        .map(|c| c.label(false).chars().count())
+        .max()
+        .unwrap_or(0);
+    usize::from(bar + gap) < longest + 2
+}
 
 /// Whether the lines inside the bars must drop the fee rate unit: the full
 /// ones (`2405SvB`) would stick out of bars `bar` columns wide. A line needs
@@ -70,7 +78,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     block_columns.reverse();
     let top = y_max(&block_columns);
     let layout = Layout::new(inner.width, block_columns.len());
-    let compact_heights = layout.bar + layout.gap < FULL_LABELS_WIDTH;
+    let compact_heights = compact_heights(&block_columns, layout.bar, layout.gap);
     let compact_lines = compact_lines(&block_columns, layout.bar);
     let columns: Vec<Column> = block_columns
         .into_iter()
@@ -101,6 +109,29 @@ mod tests {
             avgfeerate,
             interval: 569,
         }
+    }
+
+    #[test]
+    fn heights_are_whole_where_they_fit() {
+        let columns = [column(449), column(2405)];
+        // "840004" is 6 digits: whole on bars 7 wide with a gap of 1.
+        assert!(!compact_heights(&columns, 7, 1));
+        assert!(!compact_heights(&columns, 6, 2));
+        assert!(compact_heights(&columns, 6, 1));
+        // One more digit needs one more column.
+        let taller = [BlockColumn {
+            height: 1_000_000,
+            ..column(7)
+        }];
+        assert!(compact_heights(&taller, 7, 1));
+        assert!(!compact_heights(&taller, 8, 1));
+    }
+
+    #[tokio::test]
+    async fn whole_heights_in_the_panel_of_a_100x37_terminal() {
+        // The Blocks panel of a 100x37 terminal, 35x10: bars 7 wide, gap 1.
+        let text = panel(35, 10).await.join("\n");
+        assert!(text.contains(" 840004 "), "{text}");
     }
 
     #[test]
