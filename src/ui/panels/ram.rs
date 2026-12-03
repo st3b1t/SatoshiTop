@@ -40,6 +40,22 @@ pub fn swap_percent(ram: &RamSample) -> Option<f64> {
 pub const RAM_COLOR: Color = Color::Ansi256(208);
 /// Color of the swap bar: a lighter shade of the memory one (`#ffaf00`).
 pub const SWAP_COLOR: Color = Color::Ansi256(214);
+/// The memory bar on the Linux console, which has only base backgrounds:
+/// the oranges would turn light yellow on the bar and brown under the
+/// percent. Base yellow is the same on both.
+pub const CONSOLE_RAM_COLOR: Color = Color::Yellow;
+/// The swap bar on the Linux console: base red, apart from the memory bar.
+pub const CONSOLE_SWAP_COLOR: Color = Color::Red;
+
+/// The color a bar is drawn in: its own, or on the Linux console the base
+/// color that stands for it.
+fn shown_color(color: Color, linux_console: bool) -> Color {
+    match (linux_console, color) {
+        (true, RAM_COLOR) => CONSOLE_RAM_COLOR,
+        (true, SWAP_COLOR) => CONSOLE_SWAP_COLOR,
+        _ => color,
+    }
+}
 
 /// Color of the percents: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
@@ -114,8 +130,14 @@ pub fn percent_texts(ram: &RamSample) -> Vec<String> {
 
 /// One bar per value on a 0–100 axis (memory, then the narrower swap), for an
 /// area `width` columns by `rows` tall; every bar is at least one row tall. The percent of bar `i` is written
-/// inside it, on the lowest row, when `shown[i]` is true.
-pub fn ram_plot(ram: &RamSample, (width, rows): (u16, u16), shown: &[bool]) -> Plot<'static> {
+/// inside it, on the lowest row, when `shown[i]` is true. `linux_console`
+/// draws the bars in base colors, which the console also has as backgrounds.
+pub fn ram_plot(
+    ram: &RamSample,
+    (width, rows): (u16, u16),
+    shown: &[bool],
+    linux_console: bool,
+) -> Plot<'static> {
     let columns = width.saturating_sub(Y_AXIS_COLUMNS).max(1);
     // The axis and its labels take two rows; the text goes in the middle of
     // the lowest of the others.
@@ -131,8 +153,10 @@ pub fn ram_plot(ram: &RamSample, (width, rows): (u16, u16), shown: &[bool]) -> P
         // At least one row tall, even near 0%, so the percent written on the
         // lowest row always has the bar under it.
         let height = bar.percent.max(one_row);
-        plot =
-            plot.layer(Bars::at([bar.center()], f64::from(bar.width), [height]).color(bar.color));
+        plot = plot.layer(
+            Bars::at([bar.center()], f64::from(bar.width), [height])
+                .color(shown_color(bar.color, linux_console)),
+        );
         if shown.get(i).copied().unwrap_or(false) {
             plot = plot.layer(
                 Text::at(bar.center(), bottom_row, text)
@@ -160,7 +184,7 @@ fn inside_a_bar(buf: &Buffer, area: Rect, text: &str) -> bool {
     })
 }
 
-pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
+pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory, linux_console: bool) {
     let block = panel_block(title(history.ram.as_ref()));
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -173,13 +197,13 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
         let texts = percent_texts(ram);
         draw_without_x_axis(frame, inner, |chart, buf| {
             let all = vec![true; texts.len()];
-            ram_plot(ram, (chart.width, rows), &all)
+            ram_plot(ram, (chart.width, rows), &all, linux_console)
                 .widget()
                 .render(chart, buf);
             let fits: Vec<bool> = texts.iter().map(|t| inside_a_bar(buf, chart, t)).collect();
             if fits != all {
                 buf.reset();
-                ram_plot(ram, (chart.width, rows), &fits)
+                ram_plot(ram, (chart.width, rows), &fits, linux_console)
                     .widget()
                     .render(chart, buf);
             }
@@ -226,7 +250,7 @@ mod tests {
     #[test]
     fn the_percent_is_inside_the_bar_at_the_bottom() {
         for rows in [5, 9, 16, 30] {
-            let rendered = ram_plot(&NO_SWAP, (14, rows), &[true])
+            let rendered = ram_plot(&NO_SWAP, (14, rows), &[true], false)
                 .render(&malevich::Frame::plain(14, rows.into()));
             assert_percent_at_the_bottom(&rendered);
         }
@@ -251,6 +275,16 @@ mod tests {
 
     /// The panel drawn at `width`x`height`, row by row, with its buffer.
     fn panel(ram: RamSample, width: u16, height: u16) -> (Vec<String>, Buffer) {
+        drawn(ram, width, height, false)
+    }
+
+    /// The panel drawn at `width`x`height`, as on the Linux console or not.
+    fn drawn(
+        ram: RamSample,
+        width: u16,
+        height: u16,
+        linux_console: bool,
+    ) -> (Vec<String>, Buffer) {
         use ratatui::Terminal;
         use ratatui::backend::TestBackend;
 
@@ -258,13 +292,41 @@ mod tests {
         history.push_ram(ram);
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), &history))
+            .draw(|frame| render(frame, frame.area(), &history, linux_console))
             .unwrap();
         let buffer = terminal.backend().buffer().clone();
         let rows = (0..height)
             .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
             .collect();
         (rows, buffer)
+    }
+
+    #[test]
+    fn on_the_linux_console_the_percents_sit_on_their_bar_color() {
+        use ratatui::style::Color as Fg;
+
+        // The panel of a 100x37 terminal: memory, then swap.
+        let (rows, buffer) = drawn(RAM, 20, 9, true);
+        for (text, color) in [("46%", Fg::Yellow), ("25%", Fg::Red)] {
+            let y = rows.iter().position(|r| r.contains(text)).expect(text);
+            let x = rows[y]
+                .chars()
+                .position(|c| c == text.chars().next().unwrap())
+                .unwrap();
+            let x = u16::try_from(x).unwrap();
+            for i in 0..3 {
+                assert_eq!(buffer[(x + i, y as u16)].bg, color, "{text}");
+            }
+            // The bar around the percent is drawn in the same color.
+            assert!(
+                (0..20).any(|bx| buffer[(bx, y as u16)].symbol() == "█"
+                    && buffer[(bx, y as u16)].fg == color),
+                "{text}"
+            );
+        }
+        // Elsewhere the oranges stay.
+        assert_eq!(shown_color(RAM_COLOR, false), RAM_COLOR);
+        assert_eq!(shown_color(SWAP_COLOR, false), SWAP_COLOR);
     }
 
     #[test]

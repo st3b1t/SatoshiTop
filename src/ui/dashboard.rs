@@ -1,8 +1,9 @@
 //! The dashboard layout: a grid of 20 rows by 20 columns.
 //!
-//! The Node Address panel, the last grid row, gets a fixed
-//! height at the bottom so that its line of text is always visible; the other
-//! panels share the rest on a 20-row by 20-column grid.
+//! The Node Address panel, the last grid row, gets a fixed height at the
+//! bottom so that its line of text is always visible, under the grid columns
+//! of its cell; the other panels share the rest on a 20-row by 20-column
+//! grid, and those on the last row beside it reach down to the bottom.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -41,8 +42,11 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
     }
 }
 
-/// Every panel, in drawing order. Node Address keeps its grid row
-/// (20) for reference, but is placed by [`panel_rect`] at a fixed height.
+/// The Node Address panel: grid row 20, below the grid, at a fixed height
+/// (see [`panel_rect`]); the 14 columns on the right, under Blocks and Peers.
+const NODE_ADDRESS: Cell = cell(panels::nodeaddress::TITLE, 20, 6, 1, 14);
+
+/// Every panel, in drawing order.
 pub const PANELS: [Cell; 12] = [
     cell(panels::cpu::TITLE, 0, 0, 6, 8),
     cell(panels::net::TITLE, 6, 0, 4, 8),
@@ -55,24 +59,33 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::mempool::TITLE, 14, 0, 6, 6),
     cell(panels::blocks::TITLE, 14, 6, 6, 7),
     cell(panels::peers::TITLE, 14, 13, 6, 7),
-    cell(panels::nodeaddress::TITLE, 20, 0, 1, 20),
+    NODE_ADDRESS,
 ];
 
 /// The screen area of a panel. Grid edges are computed from cumulative
-/// positions, so adjacent panels never overlap or leave gaps.
+/// positions, so adjacent panels never overlap or leave gaps. Node Address
+/// sits below the grid, under its columns; a panel on the last grid row that
+/// it does not cover reaches down to the bottom.
 pub fn panel_rect(area: Rect, cell: &Cell) -> Rect {
     let address = NODE_ADDRESS_HEIGHT.min(area.height);
-    if cell.title == panels::nodeaddress::TITLE {
-        return Rect::new(area.x, area.bottom() - address, area.width, address);
-    }
     let grid = Rect::new(area.x, area.y, area.width, area.height - address);
     let edge = |start: u16, size: u16, index: u16, count: u16| {
         start + (u32::from(size) * u32::from(index.min(count)) / u32::from(count)) as u16
     };
     let x0 = edge(grid.x, grid.width, cell.col, GRID_COLS);
     let x1 = edge(grid.x, grid.width, cell.col + cell.cols, GRID_COLS);
+    if cell.title == NODE_ADDRESS.title {
+        return Rect::new(x0, grid.bottom(), x1 - x0, address);
+    }
     let y0 = edge(grid.y, grid.height, cell.row, GRID_ROWS);
     let y1 = edge(grid.y, grid.height, cell.row + cell.rows, GRID_ROWS);
+    let beside_address = cell.col + cell.cols <= NODE_ADDRESS.col
+        || cell.col >= NODE_ADDRESS.col + NODE_ADDRESS.cols;
+    let y1 = if cell.row + cell.rows == GRID_ROWS && beside_address {
+        area.bottom()
+    } else {
+        y1
+    };
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
@@ -88,7 +101,7 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
                 panels::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
             }
             panels::net::TITLE => panels::net::render(frame, rect, &state.sys),
-            panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys),
+            panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys, state.linux_console),
             panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
             panels::procs::TITLE => panels::procs::render(frame, rect, &state.sys),
             panels::temp::TITLE => panels::temp::render(frame, rect, &state.sys),
@@ -147,10 +160,10 @@ mod tests {
                 ("Temperature", r(40, 9, 25, 7)),
                 ("Bitcoin Node", r(0, 16, 25, 7)),
                 ("Fees", r(25, 16, 40, 7)),
-                ("Mempool", r(0, 23, 30, 10)),
+                ("Mempool", r(0, 23, 30, 13)),
                 ("Blocks", r(30, 23, 35, 10)),
                 ("Peers", r(65, 23, 35, 10)),
-                ("Node Address", r(0, 33, 100, 3)),
+                ("Node Address", r(30, 33, 70, 3)),
             ]
         );
     }
@@ -169,10 +182,10 @@ mod tests {
                 ("Temperature", r(32, 6, 20, 4)),
                 ("Bitcoin Node", r(0, 10, 20, 4)),
                 ("Fees", r(20, 10, 32, 4)),
-                ("Mempool", r(0, 14, 24, 7)),
+                ("Mempool", r(0, 14, 24, 10)),
                 ("Blocks", r(24, 14, 28, 7)),
                 ("Peers", r(52, 14, 28, 7)),
-                ("Node Address", r(0, 21, 80, 3)),
+                ("Node Address", r(24, 21, 56, 3)),
             ]
         );
     }
@@ -191,10 +204,10 @@ mod tests {
                 ("Temperature", r(16, 3, 10, 3)),
                 ("Bitcoin Node", r(0, 6, 10, 2)),
                 ("Fees", r(10, 6, 16, 2)),
-                ("Mempool", r(0, 8, 12, 4)),
+                ("Mempool", r(0, 8, 12, 7)),
                 ("Blocks", r(12, 8, 14, 4)),
                 ("Peers", r(26, 8, 14, 4)),
-                ("Node Address", r(0, 12, 40, 3)),
+                ("Node Address", r(12, 12, 28, 3)),
             ]
         );
     }

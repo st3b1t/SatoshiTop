@@ -6,7 +6,7 @@ dev = [
   "--config", "env.TERM.force=true",
   "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
 ]
-dev-watch = "watch -x dev"
+dev-watch = "watch -q -x dev"
 musl = [
   "build", "--release", "--locked", "--target", "x86_64-unknown-linux-musl",
 ]

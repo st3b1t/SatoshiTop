@@ -135,8 +135,6 @@ impl FakeRpc {
         info["bytes"] = json!(bytes);
         info["total_fee"] = json!((total_fee * 1e8).round() / 1e8);
         info["mempoolminfee"] = json!(min_fee);
-        // Now and then one or two transactions of this node not yet announced.
-        info["unbroadcastcount"] = json!(rng.below(4).saturating_sub(1));
         info
     }
 

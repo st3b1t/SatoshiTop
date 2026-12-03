@@ -76,9 +76,6 @@ pub fn lines(mempool: &MempoolInfo) -> Vec<(&'static str, String)> {
     if let Some(total) = mempool.total_fee {
         lines.push(("Total fees:", format!("{total:.2} BTC")));
     }
-    if let Some(count) = mempool.unbroadcastcount {
-        lines.push(("Unbroadcast:", format!("{count} TXs")));
-    }
     lines
 }
 
@@ -94,7 +91,6 @@ mod tests {
             maxmempool: 300_000_000,
             mempoolminfee: 0.00007758,
             total_fee: Some(7.99827001),
-            unbroadcastcount: Some(0),
         }
     }
 
@@ -116,12 +112,10 @@ mod tests {
                 "Unconfirmed: 70853 TXs",
                 "Min fee: 7 SvB",
                 "Total fees: 8.00 BTC",
-                "Unbroadcast: 0 TXs"
             ]
         );
         let older = MempoolInfo {
             total_fee: None,
-            unbroadcastcount: None,
             ..fake()
         };
         assert_eq!(lines(&older).len(), 2);

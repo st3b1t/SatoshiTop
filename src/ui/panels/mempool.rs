@@ -1,4 +1,4 @@
-//! Mempool panel: a usage bar and the details.
+//! Mempool panel: the details, then a usage bar and its axis.
 
 use malevich::{Align, Bars, Color, Plot, Text};
 use ratatui::Frame;
@@ -13,42 +13,58 @@ use crate::ui::panel_block;
 
 pub const TITLE: &str = "Mempool";
 
-/// Greens of the bar, brighter as the mempool fills: below 50%, from 50%,
-/// from 80% (256-color palette).
-pub const GREENS: [Color; 3] = [Color::Ansi256(28), Color::Ansi256(34), Color::Ansi256(46)];
-/// The bar on the Linux console, which has only base backgrounds: one green,
-/// so the percent sits on the bar's own color.
-pub const CONSOLE_GREEN: Color = Color::Green;
+/// Purples of the bar, lighter as the mempool fills: dark purple below 50%,
+/// purple from 50%, lilac from 80% (256-color palette).
+pub const LEVEL_COLORS: [Color; 3] = [Color::Ansi256(91), Color::Ansi256(129), Color::Ansi256(171)];
+/// The bar on the Linux console, which has only base backgrounds: magenta
+/// at every level, so the percent sits on the bar's own color.
+pub const CONSOLE_LEVEL_COLORS: [Color; 3] = [Color::Magenta; 3];
 
-/// Bar color by how full the mempool is, a brighter green from 50% and from
-/// 80%; always [`CONSOLE_GREEN`] on the Linux console.
+/// Bar color by how full the mempool is: a lighter purple from 50% and from
+/// 80%.
 pub fn usage_color(percent: f64, linux_console: bool) -> Color {
-    if linux_console {
-        CONSOLE_GREEN
-    } else if percent >= 80.0 {
-        GREENS[2]
+    let level = if percent >= 80.0 {
+        2
     } else if percent >= 50.0 {
-        GREENS[1]
+        1
     } else {
-        GREENS[0]
+        0
+    };
+    if linux_console {
+        CONSOLE_LEVEL_COLORS[level]
+    } else {
+        LEVEL_COLORS[level]
     }
 }
 
-/// Color of the percent: black, readable on the bar. Text over a bar takes
-/// the bar's color as its background.
-const PERCENT_COLOR: Color = Color::Black;
+/// Color of the percent: white, readable on the purples. Text over a bar
+/// takes the bar's color as its background.
+const PERCENT_COLOR: Color = Color::White;
 
-/// One horizontal bar on a 0–100 axis, without axes, with its percent inside,
-/// at the left.
-pub fn usage_plot(percent: f64, linux_console: bool) -> Plot<'static> {
+/// Length of the bar, in percent of `width` columns: the usage, but at least
+/// as long as `text`, so that the percent always sits on the bar.
+pub fn bar_length(percent: f64, text: &str, width: u16) -> f64 {
+    if width == 0 {
+        return percent;
+    }
+    let text = 100.0 * text.chars().count() as f64 / f64::from(width);
+    percent.max(text).min(100.0)
+}
+
+/// One horizontal bar on a 0–100 axis, `width` columns wide, without axes,
+/// with its percent inside, at the left; the bar is never shorter than the
+/// percent. `linux_console` keeps the bar in base colors the console can
+/// also show as a background.
+pub fn usage_plot(percent: f64, linux_console: bool, width: u16) -> Plot<'static> {
+    let text = format!("{percent:.0}%");
     Plot::new()
         .layer(
-            Bars::new(["usage"], vec![percent])
+            Bars::new(["usage"], vec![bar_length(percent, &text, width)])
                 .horizontal()
                 .color(usage_color(percent, linux_console)),
         )
         .layer(
-            Text::at(0.0, 0.0, format!("{percent:.0}%"))
+            Text::at(0.0, 0.0, text)
                 .align(Align::Left)
                 .color(PERCENT_COLOR),
         )
@@ -56,13 +72,11 @@ pub fn usage_plot(percent: f64, linux_console: bool) -> Plot<'static> {
         .axes(false)
 }
 
-/// `linux_console` keeps the bar in one green the console can also show as
-/// a background.
-/// Color of the labels under the bar (`Unconfirmed:`); values keep the
+/// Color of the labels above the bar (`Unconfirmed:`); values keep the
 /// terminal's text color.
-const LABEL_COLOR: TextColor = TextColor::Green;
+const LABEL_COLOR: TextColor = TextColor::Cyan;
 
-/// The lines under the bar: green label, then the value.
+/// The lines above the bar: cyan label, then the value.
 fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'static>> {
     lines(mempool)
         .into_iter()
@@ -96,17 +110,24 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
     if inner.height == 0 || inner.width == 0 {
         return;
     }
-    let [bar, scale, text] = Layout::vertical([
+    // The text at the top, the bar and its axis right under it. On a short
+    // panel the bar and the axis stay, and the last lines of text go.
+    let lines = styled_lines(mempool);
+    let text_rows = u16::try_from(lines.len())
+        .unwrap_or(u16::MAX)
+        .min(inner.height.saturating_sub(3));
+    let [text, bar, scale, _] = Layout::vertical([
+        Constraint::Length(text_rows),
         Constraint::Length(1),
         Constraint::Length(2),
         Constraint::Fill(1),
     ])
     .areas(inner);
     let percent = usage_percent(mempool);
-    frame.render_widget(usage_plot(percent, linux_console).widget(), bar);
+    frame.render_widget(usage_plot(percent, linux_console, bar.width).widget(), bar);
     let scale_text = axis(mempool.maxmempool, scale.width.into()).join("\n");
     frame.render_widget(Paragraph::new(scale_text), scale);
-    frame.render_widget(Paragraph::new(styled_lines(mempool)), text);
+    frame.render_widget(Paragraph::new(lines), text);
 }
 
 #[cfg(test)]
@@ -115,19 +136,18 @@ mod tests {
 
     #[test]
     fn the_percent_is_inside_the_bar() {
-        let rendered = usage_plot(26.27, false).render(&malevich::Frame::plain(30, 1));
+        let rendered = usage_plot(26.27, false, 30).render(&malevich::Frame::plain(30, 1));
         assert!(rendered.starts_with("26%"), "{rendered}");
     }
 
     #[test]
-    fn labels_are_green_and_values_plain() {
+    fn labels_are_cyan_and_values_plain() {
         let mempool = crate::bitcoin::types::MempoolInfo {
             size: 70_853,
             bytes: 1,
             maxmempool: 1,
             mempoolminfee: 0.0,
             total_fee: None,
-            unbroadcastcount: None,
         };
         let line = &styled_lines(&mempool)[0];
         assert_eq!(line.spans[0].content, "Unconfirmed:");
@@ -138,17 +158,65 @@ mod tests {
 
     #[test]
     fn color_follows_the_fill() {
-        assert_eq!(usage_color(26.0, false), GREENS[0]);
-        assert_eq!(usage_color(50.0, false), GREENS[1]);
-        assert_eq!(usage_color(95.0, false), GREENS[2]);
-        for percent in [26.0, 50.0, 95.0] {
-            assert_eq!(usage_color(percent, true), CONSOLE_GREEN);
+        for (percent, level) in [
+            (26.0, 0),
+            (49.9, 0),
+            (50.0, 1),
+            (79.9, 1),
+            (80.0, 2),
+            (95.0, 2),
+        ] {
+            assert_eq!(
+                usage_color(percent, false),
+                LEVEL_COLORS[level],
+                "{percent}"
+            );
+            assert_eq!(
+                usage_color(percent, true),
+                CONSOLE_LEVEL_COLORS[level],
+                "{percent}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_bar_is_at_least_as_long_as_its_percent() {
+        // "3%" on 28 columns needs 2 of them: 7.14%.
+        assert!((bar_length(3.0, "3%", 28) - 200.0 / 28.0).abs() < 1e-9);
+        assert_eq!(bar_length(26.0, "26%", 28), 26.0);
+        assert_eq!(bar_length(3.0, "3%", 1), 100.0);
+        assert_eq!(bar_length(3.0, "3%", 0), 3.0);
+    }
+
+    #[test]
+    fn a_small_mempool_still_shows_the_bar_under_its_percent() {
+        use ratatui::Terminal;
+        use ratatui::backend::TestBackend;
+
+        for (percent, width) in [(0.0, 28), (3.0, 28), (3.0, 10), (9.0, 10), (26.0, 28)] {
+            let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
+            terminal
+                .draw(|frame| {
+                    frame.render_widget(usage_plot(percent, false, width).widget(), frame.area())
+                })
+                .unwrap();
+            let buffer = terminal.backend().buffer();
+            let text = format!("{percent:.0}%");
+            let bar: ratatui::style::Color =
+                crate::ui::colors::chart_color(usage_color(percent, false));
+            for x in 0..text.len() as u16 {
+                assert_eq!(
+                    buffer[(x, 0)].bg,
+                    bar,
+                    "{percent}% on {width} columns, cell {x}"
+                );
+            }
         }
     }
 
     #[test]
     fn the_bar_is_proportional() {
-        let rendered = usage_plot(50.0, false).render(&malevich::Frame::plain(20, 1));
+        let rendered = usage_plot(50.0, false, 20).render(&malevich::Frame::plain(20, 1));
         let filled = rendered.chars().filter(|c| !c.is_whitespace()).count();
         assert!((8..=12).contains(&filled), "{rendered:?}");
     }
