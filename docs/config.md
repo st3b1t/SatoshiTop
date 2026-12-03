@@ -102,6 +102,8 @@ satop --conf .satoprc-testnet           # $HOME/.satoprc-testnet
 CONF=/etc/satoprc satop                 # absolute path
 ```
 
+`satop` reads one file only. For the systemd unit, a file for the whole machine is set the same way: see [Starting at boot](install.md#starting-at-boot).
+
 ### Generating it
 
 ```sh

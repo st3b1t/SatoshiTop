@@ -14,6 +14,8 @@ After=getty@tty1.service
 [Service]
 User=bitcoin
 Environment=TERM=linux
+# A configuration file for the whole machine, in place of ~/.satoprc of User=:
+#Environment=CONF=/etc/satoprc
 ExecStart=/usr/local/bin/satop
 StandardInput=tty
 StandardOutput=tty

@@ -33,7 +33,19 @@ sudo install -m 0644 satop.service /etc/systemd/system/satop.service
 It starts `satop` after the network and `bitcoind.service` on console 1
 (`/dev/tty1`), the one the screen shows at boot, in place of its login prompt.
 Change `User=` to the user whose `~/.satoprc` should be used, and drop
-`bitcoind.service` if the node runs elsewhere or under another unit name. Then:
+`bitcoind.service` if the node runs elsewhere or under another unit name.
+
+For one configuration file for the whole machine instead, `/etc/satoprc`,
+uncomment `Environment=CONF=/etc/satoprc` in the unit and create the file,
+readable by the user of `User=` (here `bitcoin`), since it may hold a password:
+
+```sh
+sudo satop --confgen --conf /etc/satoprc     # written with mode 0600, owned by root
+sudo chown root:bitcoin /etc/satoprc
+sudo chmod 0640 /etc/satoprc
+```
+
+Then:
 
 ```sh
 sudo systemctl daemon-reload
