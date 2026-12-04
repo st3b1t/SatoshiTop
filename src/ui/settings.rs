@@ -1,12 +1,12 @@
-//! The Settings page, at the top left: a frame with the configuration file
-//! in use, then a frame with every option, the value in effect and where it
-//! comes from. Read-only for now.
+//! The Settings page, at the top left: a frame with every option, the value
+//! in effect and where it comes from, then a frame with the configuration
+//! file in use. Read-only for now.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Text;
-use ratatui::widgets::{Block, Padding, Row, Table};
+use ratatui::widgets::{Row, Table};
 
 use crate::app::AppState;
 use crate::config::Setting;
@@ -26,16 +26,10 @@ const HEADER: [&str; 3] = ["Name", "Value", "Source"];
 const FILE_HEADER: [&str; 2] = ["Path", "Source"];
 
 /// Columns between two columns of the table.
-const COLUMN_SPACING: u16 = 4;
+const COLUMN_SPACING: u16 = 8;
 
-/// Blank rows above the frames, and inside each frame above its content.
-const BLANK_ROWS: u16 = 1;
-
-/// A frame of the page: the panel border, with a blank row inside, above
-/// the content.
-fn page_frame(title: &str) -> Block<'_> {
-    panel_block(title).padding(Padding::top(BLANK_ROWS))
-}
+/// Blank columns inside each frame, right of its table.
+const EXTRA_COLUMNS: u16 = 8;
 
 /// The row of the file frame: the path (and whether the file exists), and
 /// where the path comes from: the default, `CONF` or `--conf`.
@@ -90,7 +84,7 @@ fn frame_rect(area: Rect, y: u16, (width, height): (u16, u16)) -> Rect {
     )
 }
 
-/// A table in a page frame: `header` in bold, then `rows`, whose first
+/// A table in a panel frame: `header` in bold, then `rows`, whose first
 /// cell is colored when `named` (the option names).
 fn table<'a, const N: usize>(
     title: &'a str,
@@ -112,7 +106,7 @@ fn table<'a, const N: usize>(
     Table::new(body, widths.map(Constraint::Length))
         .header(header)
         .column_spacing(COLUMN_SPACING)
-        .block(page_frame(title))
+        .block(panel_block(title))
 }
 
 /// Width of a table: its columns and the spaces between them.
@@ -123,24 +117,33 @@ fn table_width(widths: &[u16]) -> u16 {
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let file = vec![file_row(state)];
     let options = rows(&state.settings);
-    let file_widths = widths(FILE_HEADER, &file);
-    let option_widths = widths(HEADER, &options);
-    // Borders take two columns, and two rows plus the blank one; the header
-    // one more row. Both frames as wide as the wider content.
+    let mut file_widths = widths(FILE_HEADER, &file);
+    let mut option_widths = widths(HEADER, &options);
+    // The two Source columns start at the same column: the path takes the
+    // room of name and value, and the wider of the two sets it for both.
+    let before_source = file_widths[0].max(option_widths[0] + COLUMN_SPACING + option_widths[1]);
+    file_widths[0] = before_source;
+    option_widths[1] = before_source - COLUMN_SPACING - option_widths[0];
+    let source = file_widths[1].max(option_widths[2]);
+    file_widths[1] = source;
+    option_widths[2] = source;
+    // Borders take two columns and two rows; the header one more row. Both frames as wide as the wider content, plus
+    // EXTRA_COLUMNS.
     let width = table_width(&file_widths)
         .max(table_width(&option_widths))
         .max(FILE_TITLE.len() as u16)
         .max(OPTIONS_TITLE.len() as u16)
-        + 2;
-    let height = |rows: usize| rows as u16 + 1 + 2 + BLANK_ROWS;
+        + 2
+        + EXTRA_COLUMNS;
+    let height = |rows: usize| rows as u16 + 1 + 2;
 
-    let file_area = frame_rect(area, area.y + BLANK_ROWS, (width, height(file.len())));
-    let file_table = table(FILE_TITLE, FILE_HEADER, file, file_widths, false);
-    frame.render_widget(file_table, file_area);
-
-    let options_area = frame_rect(area, file_area.bottom(), (width, height(options.len())));
+    let options_area = frame_rect(area, area.y, (width, height(options.len())));
     let options_table = table(OPTIONS_TITLE, HEADER, options, option_widths, true);
     frame.render_widget(options_table, options_area);
+
+    let file_area = frame_rect(area, options_area.bottom(), (width, height(file.len())));
+    let file_table = table(FILE_TITLE, FILE_HEADER, file, file_widths, false);
+    frame.render_widget(file_table, file_area);
 }
 
 #[cfg(test)]
@@ -236,36 +239,39 @@ mod tests {
     }
 
     #[test]
-    fn two_frames_at_the_top_left() {
+    fn options_then_the_file_at_the_top_left() {
         let lines = page(&state(Some("rpcport = 18332\n")));
         let text = lines.join("\n");
-        // A blank row above the frames, and one inside each, above its
-        // table; both frames equally wide.
-        assert_eq!(lines[0], "", "{text}");
-        assert!(lines[1].starts_with("┌Config File─"), "{text}");
-        assert_eq!(lines[1].chars().count(), lines[6].chars().count(), "{text}");
-        assert!(lines[2].trim_end_matches('│').trim() == "│", "{text}");
-        // No name column for the file; columns four cells apart.
-        assert!(
-            lines[3].starts_with("│Path                Source"),
+        // Options first, right under the top, then the file; both frames
+        // equally wide, no blank rows.
+        assert!(lines[0].starts_with("┌Options─"), "{text}");
+        assert_eq!(
+            lines[0].chars().count(),
+            lines[13].chars().count(),
             "{text}"
         );
+        // "rpcclienttimeout" is 16 wide, then 8 columns of spacing.
         assert!(
-            lines[4].starts_with("│/home/u/.satoprc    default"),
+            lines[1].starts_with("│Name                    Value"),
             "{text}"
         );
-        assert!(lines[5].starts_with('└'), "{text}");
-        assert!(lines[6].starts_with("┌Options─"), "{text}");
-        assert!(lines[7].trim_end_matches('│').trim() == "│", "{text}");
-        // "rpcclienttimeout" is 16 wide.
-        assert!(lines[8].starts_with("│Name                Value"), "{text}");
-        assert!(lines[9].starts_with("│rpcconnect "), "{text}");
+        assert!(lines[2].starts_with("│rpcconnect "), "{text}");
         assert!(
-            lines[10].contains("18332") && lines[10].contains("file"),
+            lines[3].contains("18332") && lines[3].contains("file"),
             "{text}"
         );
-        assert!(lines[18].starts_with("│verbose "), "{text}");
-        assert!(lines[19].starts_with('└'), "{text}");
+        assert!(lines[11].starts_with("│verbose "), "{text}");
+        assert!(lines[12].starts_with('└'), "{text}");
+        assert!(lines[13].starts_with("┌Config File─"), "{text}");
+        // No name column for the file; its Source column lines up with the
+        // one of the options.
+        assert!(lines[14].starts_with("│Path "), "{text}");
+        assert!(lines[15].starts_with("│/home/u/.satoprc "), "{text}");
+        let source = |line: &str| line.find("Source").expect("Source");
+        assert_eq!(source(&lines[14]), source(&lines[1]), "{text}");
+        let default = |line: &str| line.find("default").expect("default");
+        assert_eq!(default(&lines[15]), default(&lines[4]), "{text}");
+        assert!(lines[16].starts_with('└'), "{text}");
     }
 
     #[test]

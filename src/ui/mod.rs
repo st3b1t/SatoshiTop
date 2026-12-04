@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn settings_shows_the_setup_of_this_instance() {
         let rows = screen(80, 24, &state_on(Tab::Settings));
-        assert!(rows[2].starts_with("┌Config File─"), "{}", rows[2]);
+        assert!(rows[1].starts_with("┌Options─"), "{}", rows[1]);
         let text = rows.join("\n");
         for expected in [
             "/x",
