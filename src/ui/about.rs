@@ -16,14 +16,15 @@ pub const DONATE_URL: &str =
     "https://raw.githubusercontent.com/st3b1t/st3b1t/main/donate_bolt12.png";
 
 /// Ends the line of text, right above the offer.
-pub const DONATE_LABEL: &str = "Donate via Lightning (Bolt12):";
+pub const DONATE_LABEL: &str = "Donate LN Bolt12";
 
-/// The line of text: program and version, author, project page, and the
-/// label of the donation offer shown below.
+/// The line of text: version and commit (as in `--version`), author,
+/// project page, and the label of the donation offer shown below.
 pub fn line() -> String {
     format!(
-        "SatoshiTop v{} - by st3b1t - github.com/st3b1t/SatoshiTop - {}",
+        "v{} ({}) - author: st3b1t - https://github.com/st3b1t/SatoshiTop - {}",
         env!("CARGO_PKG_VERSION"),
+        env!("SATOP_COMMIT"),
         DONATE_LABEL
     )
 }
@@ -95,10 +96,10 @@ pub fn render(frame: &mut Frame, area: Rect) {
             frame.render_widget(centered(line), inner);
             frame.render_widget(Qr(&qr), place);
         }
-        // No room for the code: the link to its picture, then the offer as
-        // text, each after an empty row, all wrapped to the page.
+        // No room for the code: the offer as text, then the link to its
+        // picture, each after an empty row, all wrapped to the page.
         None => {
-            let text = format!("{line}\n\n{DONATE_URL}\n\n{DONATE_OFFER}");
+            let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL}");
             frame.render_widget(centered(text), inner);
         }
     }
@@ -112,13 +113,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_names_program_author_page_and_donation() {
+    fn the_line_names_version_author_page_and_donation() {
         assert_eq!(
             line(),
             concat!(
-                "SatoshiTop v",
+                "v",
                 env!("CARGO_PKG_VERSION"),
-                " - by st3b1t - github.com/st3b1t/SatoshiTop - Donate via Lightning (Bolt12):"
+                " (",
+                env!("SATOP_COMMIT"),
+                ") - author: st3b1t - https://github.com/st3b1t/SatoshiTop - Donate LN Bolt12"
             )
         );
     }
@@ -155,7 +158,7 @@ mod tests {
         assert!(text.contains('▀') && text.contains('▄'), "{text}");
         // The code, not the link or the offer as text.
         assert!(
-            !text.contains("lno1") && !text.contains("https://"),
+            !text.contains("lno1") && !text.contains(DONATE_URL),
             "{text}"
         );
         // Only the line and the code: every other row inside is blank.
@@ -181,27 +184,30 @@ mod tests {
     }
 
     #[test]
-    fn a_small_page_shows_the_line_the_link_and_the_offer() {
+    fn a_small_page_shows_the_line_the_offer_and_the_link() {
         // As under the menu of an 80x24 terminal.
         let rows = page(80, 23);
         let text = inside(&rows);
+        let text = text.trim_end_matches('|');
         assert!(!text.contains('▀'), "{text}");
-        // The line wraps at this width; then the link, then the whole offer.
+        // The line wraps at this width; then the whole offer, then the link,
+        // each after an empty row.
+        let offer = text.find("||lno1").expect("the offer after an empty row");
+        assert!(text[..offer].ends_with("Bolt12"), "{text}");
         let link = text.find(DONATE_URL).expect("the link on one row");
-        // An empty row before the link and one after it.
-        assert!(text[..link].ends_with("Lightning (Bolt12):||"), "{text}");
-        let after = &text[link + DONATE_URL.len()..];
-        assert!(after.starts_with("||lno1"), "{text}");
-        assert_eq!(after.replace('|', ""), DONATE_OFFER);
+        assert!(text[..link].ends_with("||"), "{text}");
+        assert_eq!(text[offer..link].replace('|', ""), DONATE_OFFER);
+        assert!(text.ends_with(DONATE_URL), "{text}");
     }
 
     #[test]
     fn nothing_is_hidden_when_the_line_wraps_between_words() {
         // As under the menu of a 50x20 terminal: the line takes three rows.
         let text = inside(&page(50, 19));
-        assert!(text.contains("Lightning (Bolt12):"), "{text}");
-        assert!(text.replace('|', "").contains(DONATE_URL), "{text}");
-        assert!(text.replace('|', "").ends_with(DONATE_OFFER), "{text}");
+        assert!(text.contains("Bolt12"), "{text}");
+        let joined = text.replace('|', "");
+        assert!(joined.contains(DONATE_OFFER), "{text}");
+        assert!(joined.ends_with(DONATE_URL), "{text}");
     }
 
     #[test]

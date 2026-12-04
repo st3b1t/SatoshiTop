@@ -292,7 +292,7 @@ mod tests {
         let rows = screen(80, 24, &state_on(Tab::About));
         assert_eq!(rows[1], format!("┌{}┐", "─".repeat(78)), "no title");
         let text = rows.join("\n");
-        assert!(text.contains("by st3b1t"), "{text}");
+        assert!(text.contains("author: st3b1t"), "{text}");
         assert!(
             !text.contains("Cpu") && !text.contains("Node Address") && !text.contains("Node:"),
             "{text}"
