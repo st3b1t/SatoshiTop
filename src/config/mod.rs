@@ -62,6 +62,69 @@ pub struct Config {
     /// terminal `satop` runs in.
     pub tty: Option<PathBuf>,
     pub verbose: bool,
+    /// Where each option comes from, in the order of [`OPTIONS`].
+    #[serde(skip)]
+    pub sources: [Source; 10],
+    /// Where the path of the configuration file comes from: the default,
+    /// `CONF` or `--conf` (never the file itself).
+    #[serde(skip)]
+    pub conf_source: Source,
+}
+
+/// The options, in the order of `--verbose` and of the configuration file.
+pub const OPTIONS: [&str; 10] = [
+    "rpcconnect",
+    "rpcport",
+    "rpcclienttimeout",
+    "rpccookiefile",
+    "rpcuser",
+    "rpcpassword",
+    "intervalsys",
+    "intervalrpc",
+    "tty",
+    "verbose",
+];
+
+/// Where the value of an option comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Default,
+    File,
+    Environment,
+    CommandLine,
+}
+
+impl Source {
+    /// The source of an option set by clap (`cli`: command line or, when
+    /// `env`, its environment variable) or in the file (`file`); clap wins
+    /// over the file.
+    fn of((cli, file): (bool, bool), env: bool) -> Self {
+        match (cli, env, file) {
+            (true, true, _) => Self::Environment,
+            (true, false, _) => Self::CommandLine,
+            (false, _, true) => Self::File,
+            (false, _, false) => Self::Default,
+        }
+    }
+
+    /// `default`, `file`, `environment`, `command line`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::File => "file",
+            Self::Environment => "environment",
+            Self::CommandLine => "command line",
+        }
+    }
+}
+
+/// One option as the Settings page shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Setting {
+    pub option: &'static str,
+    /// The value in effect, `-` when unset; the password is masked.
+    pub value: String,
+    pub source: Source,
 }
 
 impl Config {
@@ -70,6 +133,24 @@ impl Config {
     pub fn merge(cli: &Cli, file: Option<&FileValues>, conf: PathBuf) -> Self {
         let loaded = file.cloned();
         let file = file.cloned().unwrap_or_default();
+        // Whether clap and the file set each option, in the order of OPTIONS.
+        let set = [
+            (cli.rpcconnect.is_some(), file.rpcconnect.is_some()),
+            (cli.rpcport.is_some(), file.rpcport.is_some()),
+            (
+                cli.rpcclienttimeout.is_some(),
+                file.rpcclienttimeout.is_some(),
+            ),
+            (cli.rpccookiefile.is_some(), file.rpccookiefile.is_some()),
+            (cli.rpcuser.is_some(), file.rpcuser.is_some()),
+            (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
+            (cli.intervalsys.is_some(), file.intervalsys.is_some()),
+            (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
+            (cli.tty.is_some(), file.tty.is_some()),
+            (cli.verbose.is_some(), file.verbose.is_some()),
+        ];
+        let sources =
+            std::array::from_fn(|i| Source::of(set[i], cli.from_env.contains(&OPTIONS[i])));
         Self {
             conf,
             file: loaded,
@@ -96,7 +177,41 @@ impl Config {
                 .unwrap_or(DEFAULT_INTERVALRPC),
             tty: cli.tty.clone().or(file.tty),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
+            sources,
+            conf_source: Source::of((cli.conf.is_some(), false), cli.from_env.contains(&"conf")),
         }
+    }
+
+    /// Every option with the value in effect and its source, in the order of
+    /// [`OPTIONS`]; the password is masked as in `--verbose`.
+    pub fn settings(&self) -> Vec<Setting> {
+        let unset = || "-".to_owned();
+        let text = |v: &Option<String>| v.clone().unwrap_or_else(unset);
+        let path = |p: &Option<PathBuf>| p.as_ref().map_or_else(unset, |p| p.display().to_string());
+        let values = [
+            self.rpcconnect.clone(),
+            self.rpcport.to_string(),
+            self.rpcclienttimeout.to_string(),
+            path(&self.rpccookiefile),
+            text(&self.rpcuser),
+            self.rpcpassword
+                .as_ref()
+                .map_or_else(unset, |_| "***".to_owned()),
+            self.intervalsys.to_string(),
+            self.intervalrpc.to_string(),
+            path(&self.tty),
+            self.verbose.to_string(),
+        ];
+        OPTIONS
+            .into_iter()
+            .zip(values)
+            .zip(self.sources)
+            .map(|((option, value), source)| Setting {
+                option,
+                value,
+                source,
+            })
+            .collect()
     }
 
     /// Resolves the configuration file against `home`, reads it if it exists

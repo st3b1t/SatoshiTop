@@ -9,7 +9,10 @@
 use std::path::PathBuf;
 
 use clap::builder::BoolishValueParser;
-use clap::{ArgAction, Parser};
+use clap::parser::ValueSource;
+use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser};
+
+use super::OPTIONS;
 
 /// First lines of `--help` and the whole output of `--version`.
 pub const HEADER: &str = concat!(
@@ -124,12 +127,35 @@ pub struct Cli {
     /// Print version
     #[arg(short = 'V', long)]
     pub version: bool,
+
+    /// The options (`conf` included) whose value comes from their environment
+    /// variable rather than from the command line; set by
+    /// [`Cli::parse_with_sources`].
+    #[arg(skip)]
+    pub from_env: Vec<&'static str>,
+}
+
+impl Cli {
+    /// Parses the arguments of the process like `Cli::parse`, and notes
+    /// which options were read from the environment.
+    pub fn parse_with_sources() -> Self {
+        Self::from_matches(&Self::command().get_matches())
+    }
+
+    /// The options in `matches`, with those read from the environment noted
+    /// in [`Cli::from_env`].
+    fn from_matches(matches: &ArgMatches) -> Self {
+        let mut cli = Self::from_arg_matches(matches).unwrap_or_else(|e| e.exit());
+        cli.from_env = std::iter::once("conf")
+            .chain(OPTIONS)
+            .filter(|&option| matches.value_source(option) == Some(ValueSource::EnvVariable))
+            .collect();
+        cli
+    }
 }
 
 /// The bash completion script of `satop`, generated from the options above.
 pub fn bash_completion() -> String {
-    use clap::CommandFactory;
-
     let mut script = Vec::new();
     clap_complete::generate(
         clap_complete::Shell::Bash,
@@ -156,6 +182,17 @@ mod tests {
     // are checked only for the error kind.
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("satop").chain(args.iter().copied()))
+    }
+
+    #[test]
+    fn options_given_on_the_command_line_are_not_from_the_environment() {
+        let matches = Cli::command()
+            .try_get_matches_from(["satop", "--rpcport", "18332", "--intervalrpc=2000"])
+            .unwrap();
+        let cli = Cli::from_matches(&matches);
+        assert_eq!(cli.rpcport, Some(18332));
+        assert!(!cli.from_env.contains(&"rpcport"), "{:?}", cli.from_env);
+        assert!(!cli.from_env.contains(&"intervalrpc"), "{:?}", cli.from_env);
     }
 
     #[test]

@@ -252,12 +252,16 @@ mod tests {
     #[test]
     fn settings_shows_the_setup_of_this_instance() {
         let rows = screen(80, 24, &state_on(Tab::Settings));
-        assert_eq!(rows[1], format!("┌{}┐", "─".repeat(78)), "no title");
+        assert!(rows[2].starts_with("┌Config File─"), "{}", rows[2]);
         let text = rows.join("\n");
         for expected in [
-            "Configuration file: /x",
-            "Node: 127.0.0.1:8332",
-            "Refresh: system 3000 ms",
+            "/x",
+            "Options",
+            "rpcconnect",
+            "127.0.0.1",
+            "intervalsys",
+            "3000",
+            "default",
         ] {
             assert!(text.contains(expected), "missing {expected:?}:\n{text}");
         }

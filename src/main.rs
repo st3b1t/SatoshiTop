@@ -2,13 +2,12 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
 use satoshitop::app;
 use satoshitop::config::{self, Cli, Config};
 
 fn main() -> ExitCode {
     // Clap handles `--help` and invalid options itself (exit code 2).
-    let cli = Cli::parse();
+    let cli = Cli::parse_with_sources();
 
     if cli.version {
         println!("{}", config::cli::HEADER);

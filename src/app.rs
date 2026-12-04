@@ -21,7 +21,7 @@ use tokio::time::{Interval, MissedTickBehavior};
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
-use crate::config::{Config, FileValues};
+use crate::config::{Config, Setting, Source};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
@@ -68,8 +68,12 @@ pub struct AppState {
     pub node_address: String,
     /// Path of the configuration file, shown in the Settings page.
     pub conf: PathBuf,
-    /// What the configuration file sets; `None` when it does not exist.
-    pub file: Option<FileValues>,
+    /// Whether the configuration file exists.
+    pub conf_found: bool,
+    /// Where the path of the configuration file comes from.
+    pub conf_source: Source,
+    /// Every option in effect, with its source, for the Settings page.
+    pub settings: Vec<Setting>,
     /// The page selected in the menu.
     pub tab: Tab,
     /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
@@ -86,7 +90,9 @@ impl AppState {
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             conf: config.conf.clone(),
-            file: config.file.clone(),
+            conf_found: config.file.is_some(),
+            conf_source: config.conf_source,
+            settings: config.settings(),
             tab: Tab::default(),
             linux_console: false,
         }
