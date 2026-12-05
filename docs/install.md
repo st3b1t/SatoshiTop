@@ -102,7 +102,8 @@ same as `cargo build --release --locked --target x86_64-unknown-linux-musl`.
 ## Bash completion
 
 `satop --completion` prints the bash completion script, so that Tab completes
-the options. Install it for your user, or for everyone as root:
+the options, and the values of `--show` (`satop --show me` and Tab gives
+`mempool`). Install it for your user, or for everyone as root:
 
 ```sh
 # your user

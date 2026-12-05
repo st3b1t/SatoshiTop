@@ -8,6 +8,7 @@
 4. command-line options
 
 Run `satop --help` for the short version of this page.
+The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
 
 ## Options
 
@@ -25,19 +26,13 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
+| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `blocks`, `peers`, `nodeaddress`, `options`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
 | `--dev-colors [DEVICE]` | — | — | — | show the colors a terminal can draw, and those of `satop`, on the current terminal or on `DEVICE` (such as `/dev/tty1`), and exit (see [Colors on other terminals](console.md#colors-on-other-terminals)) |
 | `-?`, `--help` | — | — | — | print help and exit |
 | `-V`, `--version` | — | — | — | print version and exit |
-
-Values are given as `--option value` or `--option=value`. `--verbose` takes no
-value or an explicit one with `=`: `--verbose`, `--verbose=true`, `--verbose=0`.
-
-Invalid values (a port out of range, a non-numeric interval, an interval of 0)
-stop the program with an error that says where the value came from, and exit
-code 2. Unknown options are rejected the same way.
 
 ## Authentication
 

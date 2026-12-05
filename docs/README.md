@@ -20,6 +20,13 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Bitcoin Core RPC Configuration](config.md#bitcoin-core-rpc-configuration):
   enabling RPC on the node, read-only access, a node on another machine
 
+## [Using the interface](ui.md)
+
+- [Pages](ui.md#pages): dashboard, Settings, About
+- [Keys](ui.md#keys)
+- [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)
+- [Starting on a frame](ui.md#starting-on-a-frame): `satop --show mempool`
+
 ## [Showing satop on the machine's console](console.md)
 
 - [With --tty](console.md#with---tty): `satop --tty /dev/tty1`

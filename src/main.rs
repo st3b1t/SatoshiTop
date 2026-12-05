@@ -16,7 +16,7 @@ fn main() -> ExitCode {
 
     // Before reading the configuration, which the script does not need.
     if cli.completion {
-        print!("{}", config::cli::bash_completion());
+        print!("{}", config::completion::bash());
         return ExitCode::SUCCESS;
     }
 

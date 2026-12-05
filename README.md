@@ -49,7 +49,7 @@ The panels adapt to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.gif)
 
-The menu on the first row has one tab per page: move between them with the `←` and `→` keys. The `↑` and `↓` keys highlight one frame of the page after the other. `Esc` clears the highlight. Press `q` or `Ctrl-C` to quit.
+The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a frame of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
 
 ## Installing
 
@@ -85,6 +85,14 @@ satop --tty /dev/tty1
 ```
 
 See [Showing satop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
+
+To start with a single panel filling the screen, such as the mempool on a small display, give its name:
+
+```sh
+satop --show mempool
+```
+
+The names of the panels are in [Starting on a frame](docs/ui.md#starting-on-a-frame).
 
 ## Documentation
 

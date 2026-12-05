@@ -25,6 +25,7 @@ satop --tty /dev/tty1
   session stop it, and the console is restored.
 - Keys come from the keyboard of the machine when `satop` can read the
   console, otherwise from the remote shell (see [Permissions](#permissions-on-the-tty-device)).
+  The keys are listed in [Keys](ui.md#keys).
 - The device can also be set with `TTY` or with `tty` in `~/.satoprc` (see [Options](config.md#options)).
 
 A plain redirection, `satop </dev/tty1 >/dev/tty1`, is not the same: it lays
@@ -118,6 +119,8 @@ sudo stty size </dev/tty8     # prints: rows columns
 | 40x13 to about 80x24 | every panel, with shortened labels and few rows per table; some content does not fit |
 | about 100x37 | the size the layout is designed for (a 12-inch display): every panel complete |
 | larger | every panel, with more room |
+
+On a small screen, the arrows and `Enter` make one panel fill the page (see [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)), and `--show` starts with it, such as `satop --tty /dev/tty1 --show mempool` (see [Starting on a frame](ui.md#starting-on-a-frame)).
 
 ### Getting more rows and columns
 

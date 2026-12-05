@@ -13,6 +13,8 @@ use clap::parser::ValueSource;
 use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser};
 
 use super::OPTIONS;
+use super::completion::ShowValues;
+use super::show::Show;
 
 /// First lines of `--help` and the whole output of `--version`.
 pub const HEADER: &str = concat!(
@@ -38,7 +40,6 @@ pub const HEADER: &str = concat!(
     before_help = HEADER,
     disable_help_flag = true,
     disable_version_flag = true,
-    hide_possible_values = true
 )]
 pub struct Cli {
     /// Specify configuration file. Relative path will be prefixed by $HOME
@@ -93,6 +94,10 @@ pub struct Cli {
     #[arg(long, env = "TTY", value_name = "DEVICE")]
     pub tty: Option<PathBuf>,
 
+    /// Start with FRAME filling its page, or on the About page with about
+    #[arg(long, env = "SHOW", value_name = "FRAME", value_parser = ShowValues)]
+    pub show: Option<Show>,
+
     /// Generate new configuration file (.satoprc) in your own $HOME directory,
     /// or at the path given by --conf
     #[arg(long)]
@@ -116,7 +121,9 @@ pub struct Cli {
         num_args = 0..=1,
         require_equals = true,
         default_missing_value = "true",
-        value_parser = BoolishValueParser::new()
+        value_parser = BoolishValueParser::new(),
+        // The help already says true|false.
+        hide_possible_values = true
     )]
     pub verbose: Option<bool>,
 
@@ -154,18 +161,6 @@ impl Cli {
     }
 }
 
-/// The bash completion script of `satop`, generated from the options above.
-pub fn bash_completion() -> String {
-    let mut script = Vec::new();
-    clap_complete::generate(
-        clap_complete::Shell::Bash,
-        &mut Cli::command(),
-        "satop",
-        &mut script,
-    );
-    String::from_utf8(script).expect("the completion script is UTF-8")
-}
-
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory;
@@ -196,23 +191,31 @@ mod tests {
     }
 
     #[test]
-    fn completion_prints_a_bash_script_with_every_option() {
+    fn show_takes_the_name_of_a_frame() {
+        let show = |args: &[&str]| parse(args).map(|cli| cli.show.map(|s| s.to_string()));
+        assert_eq!(
+            show(&["--show", "Mempool"]).unwrap().as_deref(),
+            Some("mempool")
+        );
+        assert_eq!(
+            show(&["--show=options"]).unwrap().as_deref(),
+            Some("options")
+        );
+        assert_eq!(show(&[]).unwrap(), None);
+        assert_eq!(show(&["--show=about"]).unwrap().as_deref(), Some("about"));
+        // Other pages are not frames.
+        let err = show(&["--show", "settings"]).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::ValueValidation);
+        assert!(
+            err.to_string().contains("expected a frame or about: cpu, "),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn completion_is_a_flag() {
         assert!(parse(&["--completion"]).unwrap().completion);
         assert!(!parse(&[]).unwrap().completion);
-        let script = bash_completion();
-        assert!(script.contains("_satop()"), "{script}");
-        assert!(script.contains("complete -F _satop"), "{script}");
-        for option in [
-            "--rpcconnect",
-            "--rpccookiefile",
-            "--confgen",
-            "--completion",
-            "--dev-colors",
-            "-?",
-            "-V",
-        ] {
-            assert!(script.contains(option), "missing {option}");
-        }
     }
 
     #[test]
@@ -305,6 +308,20 @@ mod tests {
     }
 
     #[test]
+    fn help_lists_the_values_of_show_only() {
+        let help = Cli::command().render_help().to_string();
+        let names = crate::config::show::NAMES.join(", ");
+        let values = format!("[possible values: {names}]");
+        let line = help
+            .lines()
+            .find(|l| l.contains("--show <FRAME>"))
+            .expect("--show in the help");
+        assert!(line.ends_with(&values), "{line}");
+        // --verbose says true|false in its own words.
+        assert_eq!(help.matches("[possible values:").count(), 1, "{help}");
+    }
+
+    #[test]
     fn help_lists_options_defaults_and_environment() {
         let help = Cli::command().render_help().to_string();
         assert!(help.starts_with(HEADER), "{help}");
@@ -319,6 +336,7 @@ mod tests {
             "--intervalsys",
             "--intervalrpc",
             "--tty",
+            "--show <FRAME>",
             "--confgen",
             "--dev-colors [<DEVICE>]",
             "-v, --verbose",

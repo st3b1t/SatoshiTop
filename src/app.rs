@@ -7,7 +7,6 @@
 //! node never blocks keys or redraws.
 
 use std::io;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -21,7 +20,7 @@ use tokio::time::{Interval, MissedTickBehavior};
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
-use crate::config::{Config, Setting, Source};
+use crate::config::{Config, Setting};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
@@ -66,12 +65,6 @@ pub struct AppState {
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
-    /// Path of the configuration file, shown in the Settings page.
-    pub conf: PathBuf,
-    /// Whether the configuration file exists.
-    pub conf_found: bool,
-    /// Where the path of the configuration file comes from.
-    pub conf_source: Source,
     /// Every option in effect, with its source, for the Settings page.
     pub settings: Vec<Setting>,
     /// The page selected in the menu.
@@ -79,6 +72,8 @@ pub struct AppState {
     /// The frame of the page picked with the up and down arrows, highlighted;
     /// `None` until an arrow is pressed and after a change of tab.
     pub focus: Option<usize>,
+    /// Whether the highlighted frame fills the whole page, the others hidden.
+    pub zoomed: bool,
     /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
     /// some glyphs of the charts.
     pub linux_console: bool,
@@ -92,12 +87,13 @@ impl AppState {
             block_slide: None,
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
-            conf: config.conf.clone(),
-            conf_found: config.file.is_some(),
-            conf_source: config.conf_source,
             settings: config.settings(),
-            tab: Tab::default(),
-            focus: None,
+            tab: config.show.map_or(Tab::default(), |s| s.tab),
+            focus: config.show.and_then(|s| ui::frame_index(s.tab, s.frame)),
+            // The About page is shown whole: it has no frame to fill it.
+            zoomed: config
+                .show
+                .is_some_and(|s| ui::frame_index(s.tab, s.frame).is_some()),
             linux_console: false,
         }
     }
@@ -143,6 +139,22 @@ impl AppState {
             self.tab.prev()
         };
         self.focus = None;
+        self.zoomed = false;
+    }
+
+    /// Makes the highlighted frame fill the page; nothing without one.
+    pub fn zoom(&mut self) {
+        self.zoomed = self.focus.is_some();
+    }
+
+    /// One step back: from the frame filling the page to the whole page with
+    /// that frame still highlighted, then to no frame highlighted.
+    pub fn back(&mut self) {
+        if self.zoomed {
+            self.zoomed = false;
+        } else {
+            self.focus = None;
+        }
     }
 
     /// Highlights the next frame of the page (`forward`) or the previous one.
@@ -170,21 +182,24 @@ pub enum Action {
     PrevFrame,
     /// Highlight the next frame of the page.
     NextFrame,
-    /// Highlight no frame.
-    ClearFrame,
+    /// Make the highlighted frame fill the page.
+    Zoom,
+    /// Back from the frame filling the page, then from the highlighted one.
+    Back,
     Nothing,
 }
 
 /// `q` and `Ctrl-C` quit; the left and right arrows move between the menu
-/// tabs, the up and down arrows between the frames of the page, and `Esc`
-/// leaves the frames with none highlighted.
+/// tabs, the up and down arrows between the frames of the page; `Enter`
+/// makes the highlighted frame fill the page and `Esc` goes back.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
     }
     match key.code {
         KeyCode::Char('q') => Action::Quit,
-        KeyCode::Esc => Action::ClearFrame,
+        KeyCode::Enter => Action::Zoom,
+        KeyCode::Esc => Action::Back,
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
         KeyCode::Left => Action::PrevTab,
         KeyCode::Right => Action::NextTab,
@@ -349,7 +364,8 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                     Action::NextTab => state.move_tab(true),
                     Action::PrevFrame => state.move_focus(false),
                     Action::NextFrame => state.move_focus(true),
-                    Action::ClearFrame => state.focus = None,
+                    Action::Zoom => state.zoom(),
+                    Action::Back => state.back(),
                     Action::Nothing => {}
                 },
                 // Resize and other events: just redraw.
@@ -411,10 +427,14 @@ mod tests {
             action_for(&key(KeyCode::Char('q'), KeyModifiers::NONE)),
             Action::Quit
         );
-        // Esc does not quit: it clears the highlighted frame.
+        // Esc does not quit: it goes back.
         assert_eq!(
             action_for(&key(KeyCode::Esc, KeyModifiers::NONE)),
-            Action::ClearFrame
+            Action::Back
+        );
+        assert_eq!(
+            action_for(&key(KeyCode::Enter, KeyModifiers::NONE)),
+            Action::Zoom
         );
         assert_eq!(
             action_for(&key(KeyCode::Char('c'), KeyModifiers::CONTROL)),
@@ -461,6 +481,50 @@ mod tests {
         assert_eq!(next_focus(Some(7), 3, true), Some(0));
         assert_eq!(next_focus(None, 0, true), None);
         assert_eq!(next_focus(Some(1), 0, false), None);
+    }
+
+    #[test]
+    fn enter_fills_the_page_and_esc_goes_back_step_by_step() {
+        let mut state = AppState::for_tests();
+        // Nothing to zoom without a highlighted frame.
+        state.zoom();
+        assert!(!state.zoomed);
+        state.move_focus(true);
+        state.zoom();
+        assert!(state.zoomed);
+        // The arrows move to the next frame, still filling the page.
+        state.move_focus(true);
+        assert_eq!((state.focus, state.zoomed), (Some(1), true));
+        state.back();
+        assert_eq!((state.focus, state.zoomed), (Some(1), false));
+        state.back();
+        assert_eq!((state.focus, state.zoomed), (None, false));
+        // A new tab starts from the whole page.
+        state.move_focus(true);
+        state.zoom();
+        state.move_tab(true);
+        assert_eq!((state.focus, state.zoomed), (None, false));
+    }
+
+    #[test]
+    fn show_starts_with_its_frame_filling_the_page() {
+        let start = |show: &str| {
+            let cli = crate::config::Cli {
+                show: Some(crate::config::show::parse(show).unwrap()),
+                ..crate::config::Cli::default()
+            };
+            let state = AppState::new(&Config::merge(&cli, None, "/x".into()));
+            (state.tab, state.focus, state.zoomed)
+        };
+        assert_eq!(start("options"), (Tab::Settings, Some(0), true));
+        assert_eq!(start("about"), (Tab::About, None, false));
+        // Mempool is the ninth frame of the dashboard in reading order.
+        assert_eq!(start("mempool"), (Tab::Dashboard, Some(8), true));
+        let state = AppState::for_tests();
+        assert_eq!(
+            (state.tab, state.focus, state.zoomed),
+            (Tab::Dashboard, None, false)
+        );
     }
 
     #[test]

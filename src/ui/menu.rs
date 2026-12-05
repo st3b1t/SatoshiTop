@@ -10,7 +10,7 @@ use ratatui::widgets::Paragraph;
 /// Rows taken by the menu.
 pub const HEIGHT: u16 = 1;
 /// Key reminder on the right, shown when there is room for it.
-pub const HINT: &str = "←/→ tabs  ↑/↓ frames  q quit";
+pub const HINT: &str = "←→ tabs  ↑↓ frames  enter +  esc -  q quit";
 
 /// A page of the application.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -68,14 +68,12 @@ impl Tab {
     }
 }
 
-/// The tabs as one line: each label padded with a space on both sides, the
-/// selected one in reverse video. `short` uses the shorter labels.
+/// The tabs as one line: each label padded with a space on both sides, so
+/// two spaces between labels, the selected one in reverse video. `short`
+/// uses the shorter labels.
 pub fn tabs_line(selected: Tab, short: bool) -> Line<'static> {
     let mut spans = Vec::new();
-    for (i, tab) in Tab::ALL.into_iter().enumerate() {
-        if i > 0 {
-            spans.push(Span::raw(" "));
-        }
+    for tab in Tab::ALL {
         let style = if tab == selected {
             Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
         } else {

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use ini::{Ini, ParseOption};
 
-use super::{ConfigError, parse_bool, parse_interval, parse_port, parse_timeout};
+use super::{ConfigError, Show, parse_bool, parse_interval, parse_port, parse_show, parse_timeout};
 
 /// Values read from the configuration file. Every field is optional: missing
 /// keys fall back to environment variables, then to defaults.
@@ -24,6 +24,7 @@ pub struct FileValues {
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
     pub tty: Option<PathBuf>,
+    pub show: Option<Show>,
     pub verbose: Option<bool>,
 }
 
@@ -74,6 +75,7 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
             .map(|v| parse_interval("intervalrpc", &v, &source()))
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
+        show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
             .transpose()?,
@@ -131,6 +133,34 @@ mod tests {
     }
 
     #[test]
+    fn the_example_has_every_key_and_its_variable() {
+        for option in super::super::OPTIONS {
+            let key = EXAMPLE
+                .lines()
+                .any(|l| l.strip_prefix('#').is_some_and(|l| l.starts_with(option)));
+            assert!(key, "missing key {option}");
+            // The variable is the name of the option in capitals.
+            let variable = option.to_uppercase();
+            assert!(EXAMPLE.contains(&variable), "missing variable {variable}");
+        }
+        assert!(EXAMPLE.contains("CONF"));
+    }
+
+    #[test]
+    fn the_example_lists_every_value_of_show() {
+        let comments: String = EXAMPLE
+            .lines()
+            .filter_map(|l| l.strip_prefix("## "))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let values = super::super::show::NAMES.join(", ");
+        assert!(
+            comments.contains(&format!("Possible values: {values}")),
+            "{comments}"
+        );
+    }
+
+    #[test]
     fn the_example_uncommented_gives_its_values() {
         let text: String = EXAMPLE
             .lines()
@@ -147,7 +177,14 @@ mod tests {
         );
         assert_eq!(values.rpcuser.as_deref(), Some("<username>"));
         assert_eq!(values.rpcpassword.as_deref(), Some("<password>"));
+        assert_eq!(values.intervalsys, Some(3000));
+        assert_eq!(values.intervalrpc, Some(5000));
+        assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
+        assert_eq!(
+            values.show.map(|s| s.to_string()).as_deref(),
+            Some("mempool")
+        );
     }
 
     #[test]
@@ -197,6 +234,13 @@ mod tests {
         );
         assert!(parse("intervalsys=0\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
+        let err = parse("show=settings\n", Path::new("f")).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid show 'settings' in f: expected a frame or about: cpu, network, ram, \
+             disks, processes, temperature, nodeinfo, fees, mempool, blocks, peers, \
+             nodeaddress, options, about"
+        );
     }
 
     #[test]

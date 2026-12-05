@@ -1,4 +1,4 @@
-//! Bitcoin Node panel: the state of the node, or the connection error.
+//! Node Info panel: the state of the node, or the connection error.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -10,7 +10,7 @@ use crate::bitcoin::nodeinfo::{NodeLine, node_lines};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
-pub const TITLE: &str = "Bitcoin Node";
+pub const TITLE: &str = "Node Info";
 
 /// `Connection error: host:port message`.
 pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String> {

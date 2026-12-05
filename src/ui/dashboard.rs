@@ -92,48 +92,53 @@ pub fn panel_rect(area: Rect, cell: &Cell) -> Rect {
 /// Draws every panel inside `area`.
 pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     for cell in &PANELS {
-        let rect = panel_rect(area, cell);
-        if rect.width == 0 || rect.height == 0 {
-            continue;
-        }
-        match cell.title {
-            panels::cpu::TITLE => {
-                panels::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
-            }
-            panels::net::TITLE => panels::net::render(frame, rect, &state.sys),
-            panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys, state.linux_console),
-            panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
-            panels::procs::TITLE => panels::procs::render(frame, rect, &state.sys),
-            panels::temp::TITLE => panels::temp::render(frame, rect, &state.sys),
-            panels::nodeinfo::TITLE => {
-                panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
-            }
-            panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
-            panels::nodeaddress::TITLE => {
-                panels::nodeaddress::render(frame, rect, state.node.as_ref())
-            }
-            panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
-            panels::mempool::TITLE => {
-                panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
-            }
-            panels::blocks::TITLE => panels::blocks::render(
-                frame,
-                rect,
-                state.node.as_ref(),
-                state.block_slide.as_ref(),
-                state.linux_console,
-            ),
-            title => frame.render_widget(panel_block(title), rect),
-        }
+        draw_panel(frame, cell.title, panel_rect(area, cell), state);
     }
 }
 
-/// The panels of the dashboard in `area`, in reading order: top to bottom,
-/// then left to right.
-pub fn frames(area: Rect) -> Vec<Rect> {
-    let mut rects: Vec<Rect> = PANELS.iter().map(|c| panel_rect(area, c)).collect();
-    rects.sort_by_key(|r| (r.y, r.x));
-    rects
+/// Draws the panel called `title` in `rect`.
+pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
+    if rect.width == 0 || rect.height == 0 {
+        return;
+    }
+    match title {
+        panels::cpu::TITLE => {
+            panels::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
+        }
+        panels::net::TITLE => panels::net::render(frame, rect, &state.sys),
+        panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys, state.linux_console),
+        panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
+        panels::procs::TITLE => panels::procs::render(frame, rect, &state.sys),
+        panels::temp::TITLE => panels::temp::render(frame, rect, &state.sys),
+        panels::nodeinfo::TITLE => {
+            panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
+        }
+        panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
+        panels::nodeaddress::TITLE => panels::nodeaddress::render(frame, rect, state.node.as_ref()),
+        panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
+        panels::mempool::TITLE => {
+            panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
+        }
+        panels::blocks::TITLE => panels::blocks::render(
+            frame,
+            rect,
+            state.node.as_ref(),
+            state.block_slide.as_ref(),
+            state.linux_console,
+        ),
+        title => frame.render_widget(panel_block(title), rect),
+    }
+}
+
+/// The panels of the dashboard in `area`, title and place, in reading
+/// order: top to bottom, then left to right.
+pub fn frames(area: Rect) -> Vec<(&'static str, Rect)> {
+    let mut frames: Vec<_> = PANELS
+        .iter()
+        .map(|c| (c.title, panel_rect(area, c)))
+        .collect();
+    frames.sort_by_key(|(_, r)| (r.y, r.x));
+    frames
 }
 
 #[cfg(test)]
@@ -166,7 +171,7 @@ mod tests {
                 ("Disks", r(60, 0, 40, 9)),
                 ("Processes", r(65, 9, 35, 13)),
                 ("Temperature", r(40, 9, 25, 7)),
-                ("Bitcoin Node", r(0, 16, 25, 6)),
+                ("Node Info", r(0, 16, 25, 6)),
                 ("Fees", r(25, 16, 40, 6)),
                 ("Mempool", r(0, 22, 30, 14)),
                 ("Blocks", r(30, 22, 35, 11)),
@@ -179,16 +184,7 @@ mod tests {
     #[test]
     fn frames_in_reading_order() {
         let area = Rect::new(0, 0, 100, 37 - crate::ui::menu::HEIGHT);
-        let titles: Vec<&str> = frames(area)
-            .iter()
-            .map(|f| {
-                rects(area.width, area.height)
-                    .iter()
-                    .find(|(_, r)| r == f)
-                    .unwrap()
-                    .0
-            })
-            .collect();
+        let titles: Vec<&str> = frames(area).iter().map(|(t, _)| *t).collect();
         assert_eq!(
             titles,
             [
@@ -198,7 +194,7 @@ mod tests {
                 "Network",
                 "Temperature",
                 "Processes",
-                "Bitcoin Node",
+                "Node Info",
                 "Fees",
                 "Mempool",
                 "Blocks",
@@ -220,7 +216,7 @@ mod tests {
                 ("Disks", r(48, 0, 32, 5)),
                 ("Processes", r(52, 5, 28, 9)),
                 ("Temperature", r(32, 5, 20, 5)),
-                ("Bitcoin Node", r(0, 10, 20, 4)),
+                ("Node Info", r(0, 10, 20, 4)),
                 ("Fees", r(20, 10, 32, 4)),
                 ("Mempool", r(0, 14, 24, 10)),
                 ("Blocks", r(24, 14, 28, 7)),
@@ -242,7 +238,7 @@ mod tests {
                 ("Disks", r(24, 0, 16, 3)),
                 ("Processes", r(26, 3, 14, 5)),
                 ("Temperature", r(16, 3, 10, 3)),
-                ("Bitcoin Node", r(0, 6, 10, 2)),
+                ("Node Info", r(0, 6, 10, 2)),
                 ("Fees", r(10, 6, 16, 2)),
                 ("Mempool", r(0, 8, 12, 7)),
                 ("Blocks", r(12, 8, 14, 4)),

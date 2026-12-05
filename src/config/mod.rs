@@ -7,7 +7,9 @@
 
 pub mod auth;
 pub mod cli;
+pub mod completion;
 pub mod file;
+pub mod show;
 
 use std::fmt;
 use std::io::{BufRead, Write};
@@ -18,6 +20,7 @@ use serde::{Serialize, Serializer};
 
 pub use cli::Cli;
 pub use file::FileValues;
+pub use show::Show;
 
 /// Default configuration file, relative to `$HOME`.
 pub const DEFAULT_CONF: &str = ".satoprc";
@@ -61,10 +64,13 @@ pub struct Config {
     /// Terminal device to draw on, such as `/dev/tty1`; `None` for the
     /// terminal `satop` runs in.
     pub tty: Option<PathBuf>,
+    /// The frame `satop` starts on, filling its page; `None` for the whole
+    /// dashboard.
+    pub show: Option<Show>,
     pub verbose: bool,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
-    pub sources: [Source; 10],
+    pub sources: [Source; 11],
     /// Where the path of the configuration file comes from: the default,
     /// `CONF` or `--conf` (never the file itself).
     #[serde(skip)]
@@ -72,7 +78,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 10] = [
+pub const OPTIONS: [&str; 11] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -82,6 +88,7 @@ pub const OPTIONS: [&str; 10] = [
     "intervalsys",
     "intervalrpc",
     "tty",
+    "show",
     "verbose",
 ];
 
@@ -147,6 +154,7 @@ impl Config {
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
+            (cli.show.is_some(), file.show.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
         ];
         let sources =
@@ -176,14 +184,16 @@ impl Config {
                 .or(file.intervalrpc)
                 .unwrap_or(DEFAULT_INTERVALRPC),
             tty: cli.tty.clone().or(file.tty),
+            show: cli.show.or(file.show),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
             sources,
             conf_source: Source::of((cli.conf.is_some(), false), cli.from_env.contains(&"conf")),
         }
     }
 
-    /// Every option with the value in effect and its source, in the order of
-    /// [`OPTIONS`]; the password is masked as in `--verbose`.
+    /// The configuration file (`conf`, with `(not found)` when it does not
+    /// exist), then every option with the value in effect and its source, in
+    /// the order of [`OPTIONS`]; the password is masked as in `--verbose`.
     pub fn settings(&self) -> Vec<Setting> {
         let unset = || "-".to_owned();
         let text = |v: &Option<String>| v.clone().unwrap_or_else(unset);
@@ -200,17 +210,27 @@ impl Config {
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
             path(&self.tty),
+            self.show.map_or_else(unset, |s| s.to_string()),
             self.verbose.to_string(),
         ];
-        OPTIONS
-            .into_iter()
-            .zip(values)
-            .zip(self.sources)
-            .map(|((option, value), source)| Setting {
-                option,
-                value,
-                source,
-            })
+        let conf = if self.file.is_some() {
+            self.conf.display().to_string()
+        } else {
+            format!("{} (not found)", self.conf.display())
+        };
+        let file = Setting {
+            option: "conf",
+            value: conf,
+            source: self.conf_source,
+        };
+        std::iter::once(file)
+            .chain(OPTIONS.into_iter().zip(values).zip(self.sources).map(
+                |((option, value), source)| Setting {
+                    option,
+                    value,
+                    source,
+                },
+            ))
             .collect()
     }
 
@@ -375,6 +395,11 @@ pub(crate) fn parse_interval(key: &str, value: &str, source: &str) -> Result<u64
         .ok_or_else(|| invalid(key, value, source, "expected milliseconds greater than 0"))
 }
 
+/// Parses the value of `show` (see [`show::parse`]).
+pub(crate) fn parse_show(value: &str, source: &str) -> Result<Show, ConfigError> {
+    show::parse(value).map_err(|e| invalid("show", value, source, &e))
+}
+
 /// Parses a boolean with the same words accepted by clap for `--verbose`.
 pub(crate) fn parse_bool(key: &str, value: &str, source: &str) -> Result<bool, ConfigError> {
     match value.to_ascii_lowercase().as_str() {
@@ -462,6 +487,41 @@ mod tests {
         // Only the file sets it.
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty8")));
+    }
+
+    #[test]
+    fn show_from_the_file_unless_given_otherwise() {
+        let show = |name: &str| Some(show::parse(name).unwrap());
+        let file = file::parse("show = Blocks\n", Path::new("f")).unwrap();
+        let shown = |cli: &Cli, file: Option<&FileValues>| {
+            let config = Config::merge(cli, file, home());
+            let source = config.settings().into_iter().find(|s| s.option == "show");
+            (config.show, source.map(|s| s.source))
+        };
+        assert_eq!(
+            shown(&Cli::default(), Some(&file)),
+            (show("blocks"), Some(Source::File))
+        );
+        // The environment, then the command line, win over the file.
+        let env = Cli {
+            show: show("mempool"),
+            from_env: vec!["show"],
+            ..Cli::default()
+        };
+        assert_eq!(
+            shown(&env, Some(&file)),
+            (show("mempool"), Some(Source::Environment))
+        );
+        let given = Cli {
+            show: show("about"),
+            ..Cli::default()
+        };
+        assert_eq!(
+            shown(&given, Some(&file)),
+            (show("about"), Some(Source::CommandLine))
+        );
+        // Not set anywhere: the whole dashboard.
+        assert_eq!(shown(&Cli::default(), None), (None, Some(Source::Default)));
     }
 
     #[test]

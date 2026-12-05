@@ -37,7 +37,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 |---|---|
 | `src/main.rs` | the `satop` binary: options, `--completion`, `--dev-colors`, `--confgen`, `--verbose`, then `app::run` |
 | `src/app.rs` | `AppState`, the refresh cadences and the event loop (one tokio `select!` on keys, timers and RPC results) |
-| `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials |
+| `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, `--show` (`show.rs`), bash completion (`completion.rs`) |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
@@ -87,9 +87,10 @@ mark or preset in malevich that already does it.
 1. Create `src/ui/panels/<name>.rs` with a `TITLE` constant and a
    `render(frame, area, …)` function; declare it in `src/ui/panels/mod.rs`.
 2. Give it a cell in `PANELS` in `src/ui/dashboard.rs` (row, column, row span,
-   column span on the 22x20 grid) and a branch in the `match` of `draw`.
+   column span on the 22x20 grid) and a branch in the `match` of `draw_panel`.
    Other cells may need to shrink: the dashboard tests check that the panels
-   cover the screen without gaps or overlaps.
+   cover the screen without gaps or overlaps. The arrows and `Enter` then
+   reach it with no other change (see [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)).
 3. Show an empty `panel_block(TITLE)` until the data arrives, and the error in
    red if its field of the snapshot failed, like the other Bitcoin panels.
 

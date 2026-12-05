@@ -145,7 +145,7 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
 pub fn frame_count(tab: Tab) -> usize {
     match tab {
         Tab::Dashboard => dashboard::PANELS.len(),
-        Tab::Settings => 2,
+        Tab::Settings => 1,
         Tab::Electrum | Tab::Tor | Tab::About => 0,
     }
 }
@@ -154,9 +154,24 @@ pub fn frame_count(tab: Tab) -> usize {
 /// down arrows go through them: [`frame_count`] of them.
 pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
-        Tab::Dashboard => dashboard::frames(page),
-        Tab::Settings => settings::frames(page, state).to_vec(),
+        Tab::Dashboard => dashboard::frames(page)
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect(),
+        Tab::Settings => vec![settings::frame_rect(page, state)],
         Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
+    }
+}
+
+/// The position of the frame titled `title` among the [`frames`] of `tab`,
+/// in the order of a page of the size the layout is designed for.
+pub fn frame_index(tab: Tab, title: &str) -> Option<usize> {
+    match tab {
+        Tab::Dashboard => dashboard::frames(Rect::new(0, 0, 100, 36))
+            .iter()
+            .position(|(t, _)| *t == title),
+        Tab::Settings => (title == settings::OPTIONS_TITLE).then_some(0),
+        Tab::Electrum | Tab::Tor | Tab::About => None,
     }
 }
 
@@ -176,6 +191,20 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
     for y in rect.top()..rect.bottom() {
         buf[(rect.left(), y)].set_style(style);
         buf[(rect.right() - 1, y)].set_style(style);
+    }
+}
+
+/// Draws only frame `i` of the page (in the order of [`frames`]), filling
+/// `page`.
+fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
+    match state.tab {
+        Tab::Dashboard => {
+            if let Some((title, _)) = dashboard::frames(page).get(i) {
+                dashboard::draw_panel(frame, title, page, state);
+            }
+        }
+        Tab::Settings => settings::render_frame(frame, page, state),
+        Tab::Electrum | Tab::Tor | Tab::About => {}
     }
 }
 
@@ -200,6 +229,11 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         ..area
     };
     menu::render(frame, menu_area, state.tab);
+    if let Some(i) = state.focus.filter(|_| state.zoomed) {
+        draw_zoomed(frame, page, i, state);
+        highlight(frame.buffer_mut(), page);
+        return;
+    }
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
         // Not written yet.
@@ -345,7 +379,51 @@ mod tests {
     }
 
     #[test]
-    fn the_focused_frame_has_a_yellow_border() {
+    fn a_zoomed_frame_fills_the_page_alone() {
+        let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
+        let mut state = state_on(Tab::Dashboard);
+        let titles = dashboard::frames(page);
+        state.focus = Some(8);
+        state.zoomed = true;
+        assert_eq!(titles[8].0, "Mempool");
+        let mut terminal = Terminal::new(TestBackend::new(100, 37)).unwrap();
+        terminal.draw(|frame| draw(frame, &state)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let rows: Vec<String> = (0..37)
+            .map(|y| (0..100).map(|x| buffer[(x, y)].symbol()).collect())
+            .collect();
+        let text = rows.join("\n");
+        assert!(rows[1].starts_with("┌Mempool"), "{text}");
+        assert!(
+            rows[1].ends_with('┐') && rows[36].starts_with('└'),
+            "{text}"
+        );
+        for (title, _) in &titles {
+            if *title != "Mempool" {
+                assert!(!text.contains(title), "{title} shown:\n{text}");
+            }
+        }
+        for (x, y) in [(0, 1), (99, 1), (0, 36), (99, 36)] {
+            assert_eq!(buffer[(x, y)].fg, FOCUS_COLOR, "{x},{y}");
+        }
+    }
+
+    #[test]
+    fn every_frame_zoomed_at_any_size_does_not_panic() {
+        for tab in [Tab::Dashboard, Tab::Settings] {
+            for i in 0..frame_count(tab) {
+                let mut state = state_on(tab);
+                state.focus = Some(i);
+                state.zoomed = true;
+                for (w, h) in [(40, 13), (80, 24), (200, 60), (3, 3)] {
+                    screen(w, h, &state);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_focused_frame_has_a_white_border() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         for tab in [Tab::Dashboard, Tab::Settings] {
             let mut state = state_on(tab);
