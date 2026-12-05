@@ -52,13 +52,13 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::net::TITLE, 6, 0, 4, 8),
     cell(panels::ram::TITLE, 0, 8, 6, 4),
     cell(panels::disks::TITLE, 0, 12, 6, 8),
-    cell(panels::procs::TITLE, 6, 13, 8, 7),
+    cell(panels::procs::TITLE, 6, 13, 7, 7),
     cell(panels::temp::TITLE, 6, 8, 4, 5),
-    cell(panels::nodeinfo::TITLE, 10, 0, 4, 5),
-    cell(panels::fees::TITLE, 10, 5, 4, 8),
-    cell(panels::mempool::TITLE, 14, 0, 6, 6),
-    cell(panels::blocks::TITLE, 14, 6, 6, 7),
-    cell(panels::peers::TITLE, 14, 13, 6, 7),
+    cell(panels::nodeinfo::TITLE, 10, 0, 3, 5),
+    cell(panels::fees::TITLE, 10, 5, 3, 8),
+    cell(panels::mempool::TITLE, 13, 0, 7, 6),
+    cell(panels::blocks::TITLE, 13, 6, 7, 7),
+    cell(panels::peers::TITLE, 13, 13, 7, 7),
     NODE_ADDRESS,
 ];
 
@@ -330,7 +330,6 @@ mod tests {
         state.node = Some(fake_snapshot().await);
         let screen = render(160, 48, &state);
         for text in [
-            "Blocks: 978655",
             "Status: Syncing 7%",
             "UAgent: Satoshi:22.0.0",
             " connected (",

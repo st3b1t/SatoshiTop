@@ -61,9 +61,10 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
-/// The four lines: Blocks, Status, UpTime, UAgent (the user agent of the
-/// node). A field that failed, or is zero, is unknown.
-pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
+/// The three lines: Status, UpTime, UAgent (the user agent of the node). A
+/// field that failed, or is empty, is unknown. The height of the chain is in
+/// the Blocks panel.
+pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 3] {
     let blockchain = snapshot.blockchain.as_ref().ok();
     let network = snapshot.network.as_ref().ok();
     let status = blockchain.map(NodeStatus::of);
@@ -73,12 +74,6 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 4] {
         status: None,
     };
     [
-        line(
-            "Blocks",
-            blockchain
-                .filter(|b| b.blocks > 0)
-                .map(|b| b.blocks.to_string()),
-        ),
         NodeLine {
             label: "Status",
             value: status.map(|s| s.to_string()),
@@ -184,26 +179,21 @@ mod tests {
         let values: Vec<Option<&str>> = lines.iter().map(|l| l.value.as_deref()).collect();
         assert_eq!(
             values,
-            [
-                Some("840004"),
-                Some("Synched"),
-                Some("1D 1h 1m 1s"),
-                Some("Satoshi:27.0.0"),
-            ]
+            [Some("Synched"), Some("1D 1h 1m 1s"), Some("Satoshi:27.0.0"),]
         );
-        assert_eq!(lines[1].status, Some(NodeStatus::Synched));
+        assert_eq!(lines[0].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
-        assert_eq!(labels, ["Blocks", "Status", "UpTime", "UAgent"]);
+        assert_eq!(labels, ["Status", "UpTime", "UAgent"]);
     }
 
     #[test]
     fn failed_or_zero_fields_are_unknown() {
         let mut snapshot = snapshot();
         snapshot.uptime = Err(RpcError::Timeout);
-        snapshot.blockchain = Ok(info(0, 0, false, 0.0));
+        snapshot.blockchain = Err(RpcError::Timeout);
         let lines = node_lines(&snapshot);
-        assert_eq!(lines[0].value, None, "zero blocks");
-        assert_eq!(lines[2].value, None, "failed uptime");
+        assert_eq!(lines[0].value, None, "failed blockchain info");
+        assert_eq!(lines[1].value, None, "failed uptime");
         assert!(
             node_lines(&NodeSnapshot::failed(RpcError::Timeout))
                 .iter()

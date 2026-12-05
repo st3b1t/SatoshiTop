@@ -320,7 +320,7 @@ mod tests {
         );
         let console = dashboard_with_data(true).await;
         assert_eq!(missing(&console), 0, "{console}");
-        assert!(console.contains("Blocks: 978655"), "{console}");
+        assert!(console.contains("UAgent: Satoshi:22.0.0"), "{console}");
     }
 
     #[test]
