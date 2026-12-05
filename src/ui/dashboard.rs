@@ -1,8 +1,8 @@
-//! The dashboard layout: a grid of 22 rows by 20 columns.
+//! The dashboard layout: a grid of 20 rows by 20 columns.
 //!
 //! The Node Address panel, the last grid row, gets a fixed height at the
 //! bottom so that its line of text is always visible, under the grid columns
-//! of its cell; the other panels share the rest on a 22-row by 20-column
+//! of its cell; the other panels share the rest on a 20-row by 20-column
 //! grid, and those on the last row beside it reach down to the bottom.
 
 use ratatui::Frame;
@@ -15,7 +15,7 @@ use crate::ui::panels;
 /// Columns of the grid.
 pub const GRID_COLS: u16 = 20;
 /// Rows of the grid above the Node Address panel.
-pub const GRID_ROWS: u16 = 22;
+pub const GRID_ROWS: u16 = 20;
 /// Height of the Node Address panel: border and one line of text.
 pub const NODE_ADDRESS_HEIGHT: u16 = 3;
 /// Smallest area the dashboard is drawn in.
@@ -42,23 +42,23 @@ const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16) -> 
     }
 }
 
-/// The Node Address panel: grid row 22, below the grid, at a fixed height
+/// The Node Address panel: grid row 20, below the grid, at a fixed height
 /// (see [`panel_rect`]); the 14 columns on the right, under Blocks and Peers.
 const NODE_ADDRESS: Cell = cell(panels::nodeaddress::TITLE, GRID_ROWS, 6, 1, 14);
 
 /// Every panel, in drawing order.
 pub const PANELS: [Cell; 12] = [
     cell(panels::cpu::TITLE, 0, 0, 6, 8),
-    cell(panels::net::TITLE, 6, 0, 5, 8),
+    cell(panels::net::TITLE, 6, 0, 4, 8),
     cell(panels::ram::TITLE, 0, 8, 6, 4),
     cell(panels::disks::TITLE, 0, 12, 6, 8),
-    cell(panels::procs::TITLE, 6, 13, 9, 7),
-    cell(panels::temp::TITLE, 6, 8, 5, 5),
-    cell(panels::nodeinfo::TITLE, 11, 0, 4, 5),
-    cell(panels::fees::TITLE, 11, 5, 4, 8),
-    cell(panels::mempool::TITLE, 15, 0, 7, 6),
-    cell(panels::blocks::TITLE, 15, 6, 7, 7),
-    cell(panels::peers::TITLE, 15, 13, 7, 7),
+    cell(panels::procs::TITLE, 6, 13, 8, 7),
+    cell(panels::temp::TITLE, 6, 8, 4, 5),
+    cell(panels::nodeinfo::TITLE, 10, 0, 4, 5),
+    cell(panels::fees::TITLE, 10, 5, 4, 8),
+    cell(panels::mempool::TITLE, 14, 0, 6, 6),
+    cell(panels::blocks::TITLE, 14, 6, 6, 7),
+    cell(panels::peers::TITLE, 14, 13, 6, 7),
     NODE_ADDRESS,
 ];
 
@@ -169,13 +169,13 @@ mod tests {
                 ("Network", r(0, 9, 40, 7)),
                 ("Ram", r(40, 0, 20, 9)),
                 ("Disks", r(60, 0, 40, 9)),
-                ("Processes", r(65, 9, 35, 13)),
+                ("Processes", r(65, 9, 35, 14)),
                 ("Temperature", r(40, 9, 25, 7)),
-                ("Node Info", r(0, 16, 25, 6)),
-                ("Fees", r(25, 16, 40, 6)),
-                ("Mempool", r(0, 22, 30, 14)),
-                ("Blocks", r(30, 22, 35, 11)),
-                ("Peers", r(65, 22, 35, 11)),
+                ("Node Info", r(0, 16, 25, 7)),
+                ("Fees", r(25, 16, 40, 7)),
+                ("Mempool", r(0, 23, 30, 13)),
+                ("Blocks", r(30, 23, 35, 10)),
+                ("Peers", r(65, 23, 35, 10)),
                 ("Node Address", r(30, 33, 70, 3)),
             ]
         );
@@ -210,12 +210,12 @@ mod tests {
         assert_eq!(
             rects(80, 24),
             [
-                ("Cpu", r(0, 0, 32, 5)),
-                ("Network", r(0, 5, 32, 5)),
-                ("Ram", r(32, 0, 16, 5)),
-                ("Disks", r(48, 0, 32, 5)),
-                ("Processes", r(52, 5, 28, 9)),
-                ("Temperature", r(32, 5, 20, 5)),
+                ("Cpu", r(0, 0, 32, 6)),
+                ("Network", r(0, 6, 32, 4)),
+                ("Ram", r(32, 0, 16, 6)),
+                ("Disks", r(48, 0, 32, 6)),
+                ("Processes", r(52, 6, 28, 8)),
+                ("Temperature", r(32, 6, 20, 4)),
                 ("Node Info", r(0, 10, 20, 4)),
                 ("Fees", r(20, 10, 32, 4)),
                 ("Mempool", r(0, 14, 24, 10)),
