@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 
 use ini::{Ini, ParseOption};
 
-use super::{ConfigError, Show, parse_bool, parse_interval, parse_port, parse_show, parse_timeout};
+use super::{
+    ConfigError, Show, parse_bool, parse_interval, parse_port, parse_redraw, parse_show,
+    parse_timeout,
+};
 
 /// Values read from the configuration file. Every field is optional: missing
 /// keys fall back to environment variables, then to defaults.
@@ -23,6 +26,7 @@ pub struct FileValues {
     pub rpcpassword: Option<String>,
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
+    pub intervalredraw: Option<u64>,
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
     pub verbose: Option<bool>,
@@ -73,6 +77,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
             .transpose()?,
         intervalrpc: get("intervalrpc")
             .map(|v| parse_interval("intervalrpc", &v, &source()))
+            .transpose()?,
+        intervalredraw: get("intervalredraw")
+            .map(|v| parse_redraw(&v, &source()))
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
@@ -179,6 +186,7 @@ mod tests {
         assert_eq!(values.rpcpassword.as_deref(), Some("<password>"));
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
+        assert_eq!(values.intervalredraw, Some(60000));
         assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
         assert_eq!(
@@ -233,6 +241,8 @@ mod tests {
             "invalid rpcport 'abc' in /home/u/.satoprc: expected a port number (1-65535)"
         );
         assert!(parse("intervalsys=0\n", Path::new("f")).is_err());
+        assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
+        assert!(parse("intervalredraw=never\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
         let err = parse("show=settings\n", Path::new("f")).unwrap_err();
         assert_eq!(

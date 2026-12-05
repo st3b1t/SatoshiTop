@@ -1,8 +1,8 @@
 //! The application: state, scheduler and event loop.
 //!
 //! Everything runs on one tokio `current_thread` runtime, in a single
-//! `tokio::select!` over keys, the system timers, the RPC timer and the RPC
-//! results. System metrics are sampled directly in the loop (sysinfo is
+//! `tokio::select!` over keys, the system timers, the RPC timer, the redraw
+//! timer and the RPC results. System metrics are sampled directly in the loop (sysinfo is
 //! synchronous and fast); node snapshots come from a separate task, so a slow
 //! node never blocks keys or redraws.
 
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use futures::StreamExt;
 use ratatui::Terminal;
-use ratatui::backend::Backend;
+use ratatui::backend::{Backend, ClearType};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tokio::time::{Interval, MissedTickBehavior};
@@ -40,6 +40,9 @@ pub struct Cadence {
     pub disks: Duration,
     /// `intervalrpc`: every Bitcoin panel.
     pub rpc: Duration,
+    /// `intervalredraw`: the whole screen cleared and drawn again; `None`
+    /// for never.
+    pub redraw: Option<Duration>,
 }
 
 impl Cadence {
@@ -51,6 +54,7 @@ impl Cadence {
             sys: ms(config.intervalsys),
             disks: ms(config.intervalsys.saturating_mul(5)),
             rpc: ms(config.intervalrpc),
+            redraw: config.redraw_interval(),
         }
     }
 }
@@ -186,12 +190,16 @@ pub enum Action {
     Zoom,
     /// Back from the frame filling the page, then from the highlighted one.
     Back,
+    /// Clear the screen and draw it again in full, removing what other
+    /// programs wrote on it.
+    Redraw,
     Nothing,
 }
 
 /// `q` and `Ctrl-C` quit; the left and right arrows move between the menu
 /// tabs, the up and down arrows between the frames of the page; `Enter`
-/// makes the highlighted frame fill the page and `Esc` goes back.
+/// makes the highlighted frame fill the page and `Esc` goes back; `Ctrl-L`
+/// redraws the whole screen.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
@@ -201,6 +209,7 @@ pub fn action_for(key: &KeyEvent) -> Action {
         KeyCode::Enter => Action::Zoom,
         KeyCode::Esc => Action::Back,
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
+        KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redraw,
         KeyCode::Left => Action::PrevTab,
         KeyCode::Right => Action::NextTab,
         KeyCode::Up => Action::PrevFrame,
@@ -290,6 +299,27 @@ fn timer(period: Duration) -> Interval {
     timer
 }
 
+/// Like [`timer`], but the first tick comes after one `period` instead of at
+/// once.
+fn delayed_timer(period: Duration) -> Interval {
+    let start = tokio::time::Instant::now() + period;
+    let mut timer = tokio::time::interval_at(start, period);
+    timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    timer
+}
+
+/// Clears the screen and makes the next draw send every cell, removing what
+/// other programs wrote on it. Not `Terminal::clear`: that reads the cursor
+/// position from the input, where the key stream takes the answer, and fails
+/// after a timeout.
+fn redraw_all<B: Backend>(terminal: &mut Terminal<B>) -> Result<(), B::Error> {
+    terminal.backend_mut().clear_region(ClearType::All)?;
+    // A blank frame becomes the previous one: the next draw differs from it,
+    // and sends again, every cell that is not blank.
+    terminal.draw(|_| {})?;
+    Ok(())
+}
+
 /// Starts the task that fetches node snapshots on request. Returns the request
 /// and result channels, or the error if no backend can be built.
 fn spawn_rpc(
@@ -349,6 +379,10 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // Frames of the Blocks slide, only while one is running.
     let mut frames = timer(FRAME_TIME);
     let mut slide_start = Instant::now();
+    // Full redraws, against what other programs write on the screen: ratatui
+    // only sends the cells that changed, so anything else stays until then.
+    // Without a period the timer exists but its branch never runs.
+    let mut redraw = delayed_timer(cadence.redraw.unwrap_or(Duration::from_secs(86_400)));
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &state))?;
@@ -366,6 +400,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                     Action::NextFrame => state.move_focus(true),
                     Action::Zoom => state.zoom(),
                     Action::Back => state.back(),
+                    Action::Redraw => redraw_all(terminal)?,
                     Action::Nothing => {}
                 },
                 // Resize and other events: just redraw.
@@ -387,6 +422,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = disks.tick() => {
                 state.sys.push_disks(sys.disks());
             }
+            _ = redraw.tick(), if cadence.redraw.is_some() => redraw_all(terminal)?,
             _ = frames.tick(), if state.block_slide.is_some() => {
                 state.advance_slide(slide_start.elapsed());
             }
@@ -446,6 +482,40 @@ mod tests {
         );
         assert_eq!(
             action_for(&key(KeyCode::Char('x'), KeyModifiers::NONE)),
+            Action::Nothing
+        );
+    }
+
+    #[test]
+    fn redraw_all_sends_every_cell_again() {
+        use ratatui::backend::TestBackend;
+        use ratatui::widgets::Paragraph;
+
+        let mut terminal = Terminal::new(TestBackend::new(10, 2)).unwrap();
+        let draw = |t: &mut Terminal<TestBackend>| {
+            t.draw(|f| f.render_widget(Paragraph::new("satop"), f.area()))
+                .unwrap();
+        };
+        draw(&mut terminal);
+        redraw_all(&mut terminal).unwrap();
+        terminal
+            .backend()
+            .assert_buffer_lines(["          ", "          "]);
+        // The same frame again is drawn in full, not skipped as unchanged.
+        draw(&mut terminal);
+        terminal
+            .backend()
+            .assert_buffer_lines(["satop     ", "          "]);
+    }
+
+    #[test]
+    fn ctrl_l_redraws_the_screen() {
+        assert_eq!(
+            action_for(&key(KeyCode::Char('l'), KeyModifiers::CONTROL)),
+            Action::Redraw
+        );
+        assert_eq!(
+            action_for(&key(KeyCode::Char('l'), KeyModifiers::NONE)),
             Action::Nothing
         );
     }
@@ -593,6 +663,7 @@ mod tests {
         assert_eq!(cadence.sys, Duration::from_millis(3000));
         assert_eq!(cadence.disks, Duration::from_millis(15000));
         assert_eq!(cadence.rpc, Duration::from_millis(5000));
+        assert_eq!(cadence.redraw, Some(Duration::from_secs(60)));
 
         config.intervalsys = 1000;
         config.intervalrpc = 1;
@@ -601,5 +672,7 @@ mod tests {
         assert_eq!(cadence.rpc, Duration::from_millis(1));
         config.intervalsys = 2;
         assert_eq!(Cadence::from_config(&config).fast, Duration::from_millis(1));
+        config.intervalredraw = 0;
+        assert_eq!(Cadence::from_config(&config).redraw, None);
     }
 }

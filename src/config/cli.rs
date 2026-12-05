@@ -90,6 +90,11 @@ pub struct Cli {
     #[arg(long, env = "INTERVALRPC", value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
     pub intervalrpc: Option<u64>,
 
+    /// Delay interval for clearing and redrawing the whole screen, value in
+    /// ms, or 0 for never (default: 60000)
+    #[arg(long, env = "INTERVALREDRAW", value_name = "MS")]
+    pub intervalredraw: Option<u64>,
+
     /// Draw on the terminal DEVICE, such as the console /dev/tty1, at its size
     #[arg(long, env = "TTY", value_name = "DEVICE")]
     pub tty: Option<PathBuf>,
@@ -168,8 +173,8 @@ mod tests {
 
     use super::*;
     use crate::config::{
-        DEFAULT_CONF, DEFAULT_INTERVALRPC, DEFAULT_INTERVALSYS, DEFAULT_RPCCLIENTTIMEOUT,
-        DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
+        DEFAULT_CONF, DEFAULT_INTERVALREDRAW, DEFAULT_INTERVALRPC, DEFAULT_INTERVALSYS,
+        DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
     };
 
     // Environment variables could leak into these tests through clap's `env`
@@ -255,6 +260,8 @@ mod tests {
             "1000",
             "--intervalrpc",
             "2000",
+            "--intervalredraw",
+            "0",
             "--tty",
             "/dev/tty1",
         ])
@@ -268,6 +275,7 @@ mod tests {
         assert_eq!(cli.rpcpassword.as_deref(), Some("p"));
         assert_eq!(cli.intervalsys, Some(1000));
         assert_eq!(cli.intervalrpc, Some(2000));
+        assert_eq!(cli.intervalredraw, Some(0));
         assert_eq!(cli.tty, Some(PathBuf::from("/dev/tty1")));
     }
 
@@ -305,6 +313,7 @@ mod tests {
         assert!(parse(&["--rpcport", "70000"]).is_err());
         assert!(parse(&["--intervalsys", "0"]).is_err());
         assert!(parse(&["--rpcclienttimeout", "-1"]).is_err());
+        assert!(parse(&["--intervalredraw", "-1"]).is_err());
     }
 
     #[test]
@@ -335,6 +344,7 @@ mod tests {
             "--rpcport",
             "--intervalsys",
             "--intervalrpc",
+            "--intervalredraw",
             "--tty",
             "--show <FRAME>",
             "--confgen",
@@ -355,6 +365,7 @@ mod tests {
             "RPCPORT",
             "INTERVALSYS",
             "INTERVALRPC",
+            "INTERVALREDRAW",
             "TTY",
             "VERBOSE",
         ] {
@@ -367,6 +378,7 @@ mod tests {
             DEFAULT_RPCPORT.to_string(),
             DEFAULT_INTERVALSYS.to_string(),
             DEFAULT_INTERVALRPC.to_string(),
+            DEFAULT_INTERVALREDRAW.to_string(),
         ] {
             assert!(
                 help.contains(&format!("(default: {default})")),

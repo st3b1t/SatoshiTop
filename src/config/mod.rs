@@ -34,6 +34,8 @@ pub const DEFAULT_RPCCLIENTTIMEOUT: u64 = 5000;
 pub const DEFAULT_INTERVALSYS: u64 = 3000;
 /// Default refresh interval of the Bitcoin panels, in milliseconds.
 pub const DEFAULT_INTERVALRPC: u64 = 5000;
+/// Default interval between two full redraws of the screen, in milliseconds.
+pub const DEFAULT_INTERVALREDRAW: u64 = 60000;
 
 /// Example configuration written by `--confgen`.
 pub const EXAMPLE_CONF: &str = include_str!("dot.satoprc.example");
@@ -61,6 +63,9 @@ pub struct Config {
     pub intervalsys: u64,
     /// Refresh interval of the Bitcoin panels, in milliseconds (never 0).
     pub intervalrpc: u64,
+    /// Interval between two full redraws of the screen, in milliseconds;
+    /// 0 means never.
+    pub intervalredraw: u64,
     /// Terminal device to draw on, such as `/dev/tty1`; `None` for the
     /// terminal `satop` runs in.
     pub tty: Option<PathBuf>,
@@ -70,7 +75,7 @@ pub struct Config {
     pub verbose: bool,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
-    pub sources: [Source; 11],
+    pub sources: [Source; 12],
     /// Where the path of the configuration file comes from: the default,
     /// `CONF` or `--conf` (never the file itself).
     #[serde(skip)]
@@ -78,7 +83,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 11] = [
+pub const OPTIONS: [&str; 12] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -87,6 +92,7 @@ pub const OPTIONS: [&str; 11] = [
     "rpcpassword",
     "intervalsys",
     "intervalrpc",
+    "intervalredraw",
     "tty",
     "show",
     "verbose",
@@ -153,6 +159,7 @@ impl Config {
             (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
+            (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
@@ -183,6 +190,10 @@ impl Config {
                 .intervalrpc
                 .or(file.intervalrpc)
                 .unwrap_or(DEFAULT_INTERVALRPC),
+            intervalredraw: cli
+                .intervalredraw
+                .or(file.intervalredraw)
+                .unwrap_or(DEFAULT_INTERVALREDRAW),
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
@@ -209,6 +220,7 @@ impl Config {
                 .map_or_else(unset, |_| "***".to_owned()),
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
+            self.intervalredraw.to_string(),
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
             self.verbose.to_string(),
@@ -255,6 +267,11 @@ impl Config {
     /// Refresh interval of the Bitcoin panels.
     pub fn rpc_interval(&self) -> Duration {
         Duration::from_millis(self.intervalrpc)
+    }
+
+    /// Interval between two full redraws of the screen, `None` when disabled.
+    pub fn redraw_interval(&self) -> Option<Duration> {
+        (self.intervalredraw > 0).then(|| Duration::from_millis(self.intervalredraw))
     }
 
     /// JSON printed on stderr by `--verbose`: `{"initOpts": {...}}`.
@@ -386,6 +403,18 @@ pub(crate) fn parse_timeout(value: &str, source: &str) -> Result<u64, ConfigErro
     })
 }
 
+/// Parses the interval between two full redraws, in milliseconds (0 for never).
+pub(crate) fn parse_redraw(value: &str, source: &str) -> Result<u64, ConfigError> {
+    value.parse::<u64>().map_err(|_| {
+        invalid(
+            "intervalredraw",
+            value,
+            source,
+            "expected milliseconds (0 to never redraw)",
+        )
+    })
+}
+
 /// Parses a refresh interval in milliseconds (at least 1).
 pub(crate) fn parse_interval(key: &str, value: &str, source: &str) -> Result<u64, ConfigError> {
     value
@@ -438,6 +467,7 @@ mod tests {
         assert_eq!(config.rpcclienttimeout, 5000);
         assert_eq!(config.intervalsys, 3000);
         assert_eq!(config.intervalrpc, 5000);
+        assert_eq!(config.intervalredraw, 60000);
         assert_eq!(config.rpccookiefile, None);
         assert_eq!(config.rpcuser, None);
         assert_eq!(config.rpcpassword, None);
@@ -567,8 +597,11 @@ mod tests {
         assert_eq!(config.rpc_timeout(), Some(Duration::from_secs(5)));
         assert_eq!(config.sys_interval(), Duration::from_secs(3));
         assert_eq!(config.rpc_interval(), Duration::from_secs(5));
+        assert_eq!(config.redraw_interval(), Some(Duration::from_secs(60)));
         config.rpcclienttimeout = 0;
         assert_eq!(config.rpc_timeout(), None);
+        config.intervalredraw = 0;
+        assert_eq!(config.redraw_interval(), None);
     }
 
     #[test]
@@ -601,6 +634,8 @@ mod tests {
         assert_eq!(parse_timeout("0", "x"), Ok(0));
         assert!(parse_timeout("1.5", "x").is_err());
         assert!(parse_interval("intervalsys", "0", "x").is_err());
+        assert_eq!(parse_redraw("0", "x"), Ok(0));
+        assert!(parse_redraw("-1", "x").is_err());
         assert_eq!(parse_bool("verbose", "On", "x"), Ok(true));
     }
 

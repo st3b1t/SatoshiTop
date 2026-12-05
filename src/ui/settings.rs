@@ -161,6 +161,7 @@ mod tests {
                 row("intervalsys", "3000", "default"),
                 // The command line wins over the file.
                 row("intervalrpc", "2000", "command line"),
+                row("intervalredraw", "60000", "default"),
                 row("tty", "-", "default"),
                 row("show", "-", "default"),
                 row("verbose", "false", "default"),
@@ -231,8 +232,9 @@ mod tests {
             lines[4].contains("18332") && lines[4].contains("file"),
             "{text}"
         );
-        assert!(lines[13].starts_with("│verbose "), "{text}");
-        assert!(lines[14].starts_with('└'), "{text}");
-        assert!(lines[15].is_empty(), "{text}");
+        assert!(lines[11].starts_with("│intervalredraw "), "{text}");
+        assert!(lines[14].starts_with("│verbose "), "{text}");
+        assert!(lines[15].starts_with('└'), "{text}");
+        assert!(lines[16].is_empty(), "{text}");
     }
 }

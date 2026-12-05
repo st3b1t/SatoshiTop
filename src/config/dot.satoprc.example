@@ -26,6 +26,10 @@
 #intervalsys=3000
 #intervalrpc=5000
 #
+## Clear the screen and draw it again in full, in milliseconds, 0 for never:
+## removes what other programs write on a console (INTERVALREDRAW)
+#intervalredraw=60000
+#
 ## Draw on another terminal, such as the console of this machine (TTY)
 #tty=/dev/tty1
 #

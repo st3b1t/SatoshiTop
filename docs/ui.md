@@ -41,6 +41,7 @@ offer as text, then a link to a picture of the QR code.
 | `↑` `↓` | highlight the previous or next frame of the page |
 | `Enter` | make the highlighted frame fill the page |
 | `Esc` | back one step: from the zoomed frame to the whole page, then to no frame highlighted |
+| `Ctrl-L` | clear the screen and draw it again in full, as `intervalredraw` does by itself (see [Options](config.md#options)) |
 | `q`, `Ctrl-C` | quit |
 
 `Esc` does not quit.

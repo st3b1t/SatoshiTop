@@ -238,9 +238,21 @@ The text console is poorer than a terminal emulator:
   terminal with a Unicode font, such as `kmscon` or `fbterm` (see [With fbterm](#with-fbterm)), shows them all.
 - **Colors.** The console has 16 colors: the panel borders are drawn in the
   nearest one, cyan (see [Colors on other terminals](#colors-on-other-terminals)).
+- **Other programs writing on it.** See [Other programs writing on the console](#other-programs-writing-on-the-console).
 - **Screen blanking.** The console may blank after some minutes without key
   presses. `setterm --blank 0 --powerdown 0 >/dev/tty8` (as root) disables
   it, as does the kernel parameter `consoleblank=0`.
+
+## Other programs writing on the console
+
+Kernel messages, `wall` and other programs may write on the console over the
+dashboard. `satop` sends only the cells that change, so what they write stays
+until `satop` clears the screen and draws it again in full: every minute by
+default (`intervalredraw`, see [Options](config.md#options)), or at once with `Ctrl-L`.
+
+Kernel messages are the most frequent; keep them off the console with
+`sudo dmesg -n 1` until the next boot, or at every boot with the kernel
+parameter `quiet` or a file in `/etc/sysctl.d/` holding `kernel.printk = 3 4 1 3`.
 
 ## Colors on other terminals
 
