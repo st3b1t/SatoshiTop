@@ -13,7 +13,7 @@ pub mod widgets;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
@@ -27,6 +27,10 @@ pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 
 /// Border color of every panel: `#06989a`.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
+
+/// Border and title color of the frame highlighted with the up and down
+/// arrows.
+pub const FOCUS_COLOR: Color = Color::White;
 
 /// The box around a panel: border in [`BORDER_COLOR`], title in the default
 /// color.
@@ -137,6 +141,44 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     }
 }
 
+/// How many frames the up and down arrows go through on `tab`.
+pub fn frame_count(tab: Tab) -> usize {
+    match tab {
+        Tab::Dashboard => dashboard::PANELS.len(),
+        Tab::Settings => 2,
+        Tab::Electrum | Tab::Tor | Tab::About => 0,
+    }
+}
+
+/// The frames of the page of `tab` drawn in `page`, in the order the up and
+/// down arrows go through them: [`frame_count`] of them.
+pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
+    match tab {
+        Tab::Dashboard => dashboard::frames(page),
+        Tab::Settings => settings::frames(page, state).to_vec(),
+        Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
+    }
+}
+
+/// Colors the border of `rect`, title included, in [`FOCUS_COLOR`] and bold.
+pub fn highlight(buf: &mut Buffer, rect: Rect) {
+    let rect = rect.intersection(buf.area);
+    if rect.is_empty() {
+        return;
+    }
+    let style = Style::default()
+        .fg(FOCUS_COLOR)
+        .add_modifier(Modifier::BOLD);
+    for x in rect.left()..rect.right() {
+        buf[(x, rect.top())].set_style(style);
+        buf[(x, rect.bottom() - 1)].set_style(style);
+    }
+    for y in rect.top()..rect.bottom() {
+        buf[(rect.left(), y)].set_style(style);
+        buf[(rect.right() - 1, y)].set_style(style);
+    }
+}
+
 fn draw_screen(frame: &mut Frame, state: &AppState) {
     let area = frame.area();
     if !fits(area) {
@@ -176,6 +218,12 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         ),
         Tab::Settings => settings::render(frame, page, state),
         Tab::About => about::render(frame, page),
+    }
+    if let Some(rect) = state
+        .focus
+        .and_then(|i| frames(state.tab, page, state).get(i).copied())
+    {
+        highlight(frame.buffer_mut(), rect);
     }
 }
 
@@ -284,6 +332,48 @@ mod tests {
                 text.contains(&format!("monitoring {what} via rpc")),
                 "{text}"
             );
+        }
+    }
+
+    #[test]
+    fn every_page_has_as_many_frames_as_the_arrows_count() {
+        let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
+        for tab in Tab::ALL {
+            let state = state_on(tab);
+            assert_eq!(frames(tab, page, &state).len(), frame_count(tab), "{tab:?}");
+        }
+    }
+
+    #[test]
+    fn the_focused_frame_has_a_yellow_border() {
+        let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
+        for tab in [Tab::Dashboard, Tab::Settings] {
+            let mut state = state_on(tab);
+            state.focus = Some(1);
+            let mut terminal = Terminal::new(TestBackend::new(100, 37)).unwrap();
+            terminal.draw(|frame| draw(frame, &state)).unwrap();
+            let buffer = terminal.backend().buffer();
+            let frames = frames(tab, page, &state);
+            for (i, f) in frames.iter().enumerate() {
+                let (expected, bold) = if i == 1 {
+                    (FOCUS_COLOR, true)
+                } else {
+                    (BORDER_COLOR, false)
+                };
+                for (x, y) in [
+                    (f.left(), f.top()),
+                    (f.right() - 1, f.bottom() - 1),
+                    (f.left(), f.bottom() - 1),
+                ] {
+                    let cell = &buffer[(x, y)];
+                    assert_eq!(cell.fg, expected, "{tab:?} frame {i} at {x},{y}");
+                    assert_eq!(
+                        cell.modifier.contains(Modifier::BOLD),
+                        bold,
+                        "{tab:?} frame {i} at {x},{y}"
+                    );
+                }
+            }
         }
     }
 

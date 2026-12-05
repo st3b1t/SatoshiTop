@@ -76,6 +76,9 @@ pub struct AppState {
     pub settings: Vec<Setting>,
     /// The page selected in the menu.
     pub tab: Tab,
+    /// The frame of the page picked with the up and down arrows, highlighted;
+    /// `None` until an arrow is pressed and after a change of tab.
+    pub focus: Option<usize>,
     /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
     /// some glyphs of the charts.
     pub linux_console: bool,
@@ -94,6 +97,7 @@ impl AppState {
             conf_source: config.conf_source,
             settings: config.settings(),
             tab: Tab::default(),
+            focus: None,
             linux_console: false,
         }
     }
@@ -130,6 +134,22 @@ impl AppState {
         self.block_slide.is_some()
     }
 
+    /// Selects the tab on the left (`forward` false) or on the right, with
+    /// no frame highlighted.
+    pub fn move_tab(&mut self, forward: bool) {
+        self.tab = if forward {
+            self.tab.next()
+        } else {
+            self.tab.prev()
+        };
+        self.focus = None;
+    }
+
+    /// Highlights the next frame of the page (`forward`) or the previous one.
+    pub fn move_focus(&mut self, forward: bool) {
+        self.focus = next_focus(self.focus, ui::frame_count(self.tab), forward);
+    }
+
     /// A state with the default cadences, for view tests.
     #[cfg(test)]
     pub fn for_tests() -> Self {
@@ -146,22 +166,47 @@ pub enum Action {
     PrevTab,
     /// Select the menu tab on the right.
     NextTab,
+    /// Highlight the previous frame of the page.
+    PrevFrame,
+    /// Highlight the next frame of the page.
+    NextFrame,
+    /// Highlight no frame.
+    ClearFrame,
     Nothing,
 }
 
-/// `q`, `Esc` and `Ctrl-C` quit; the left and right
-/// arrows move between the menu tabs.
+/// `q` and `Ctrl-C` quit; the left and right arrows move between the menu
+/// tabs, the up and down arrows between the frames of the page, and `Esc`
+/// leaves the frames with none highlighted.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
     }
     match key.code {
-        KeyCode::Char('q') | KeyCode::Esc => Action::Quit,
+        KeyCode::Char('q') => Action::Quit,
+        KeyCode::Esc => Action::ClearFrame,
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
         KeyCode::Left => Action::PrevTab,
         KeyCode::Right => Action::NextTab,
+        KeyCode::Up => Action::PrevFrame,
+        KeyCode::Down => Action::NextFrame,
         _ => Action::Nothing,
     }
+}
+
+/// The frame highlighted after an arrow, out of `count` frames: the next one
+/// (`forward`) or the previous one, round from one end to the other. With
+/// none highlighted yet, the first or the last; with no frames, none.
+pub fn next_focus(focus: Option<usize>, count: usize, forward: bool) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+    Some(match (focus.filter(|&i| i < count), forward) {
+        (None, true) => 0,
+        (None, false) => count - 1,
+        (Some(i), true) => (i + 1) % count,
+        (Some(i), false) => (i + count - 1) % count,
+    })
 }
 
 /// Runs the dashboard until the user quits. The terminal is restored on
@@ -300,8 +345,11 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             event = events.next() => match event {
                 Some(Ok(Event::Key(key))) => match action_for(&key) {
                     Action::Quit => return Ok(()),
-                    Action::PrevTab => state.tab = state.tab.prev(),
-                    Action::NextTab => state.tab = state.tab.next(),
+                    Action::PrevTab => state.move_tab(false),
+                    Action::NextTab => state.move_tab(true),
+                    Action::PrevFrame => state.move_focus(false),
+                    Action::NextFrame => state.move_focus(true),
+                    Action::ClearFrame => state.focus = None,
                     Action::Nothing => {}
                 },
                 // Resize and other events: just redraw.
@@ -363,9 +411,10 @@ mod tests {
             action_for(&key(KeyCode::Char('q'), KeyModifiers::NONE)),
             Action::Quit
         );
+        // Esc does not quit: it clears the highlighted frame.
         assert_eq!(
             action_for(&key(KeyCode::Esc, KeyModifiers::NONE)),
-            Action::Quit
+            Action::ClearFrame
         );
         assert_eq!(
             action_for(&key(KeyCode::Char('c'), KeyModifiers::CONTROL)),
@@ -393,8 +442,39 @@ mod tests {
         );
         assert_eq!(
             action_for(&key(KeyCode::Up, KeyModifiers::NONE)),
-            Action::Nothing
+            Action::PrevFrame
         );
+        assert_eq!(
+            action_for(&key(KeyCode::Down, KeyModifiers::NONE)),
+            Action::NextFrame
+        );
+    }
+
+    #[test]
+    fn the_focus_goes_round_the_frames() {
+        assert_eq!(next_focus(None, 3, true), Some(0));
+        assert_eq!(next_focus(None, 3, false), Some(2));
+        assert_eq!(next_focus(Some(0), 3, true), Some(1));
+        assert_eq!(next_focus(Some(2), 3, true), Some(0));
+        assert_eq!(next_focus(Some(0), 3, false), Some(2));
+        // Left over from a page with more frames.
+        assert_eq!(next_focus(Some(7), 3, true), Some(0));
+        assert_eq!(next_focus(None, 0, true), None);
+        assert_eq!(next_focus(Some(1), 0, false), None);
+    }
+
+    #[test]
+    fn a_new_tab_has_no_frame_highlighted() {
+        let mut state = AppState::for_tests();
+        state.move_focus(true);
+        state.move_focus(true);
+        assert_eq!(state.focus, Some(1));
+        state.move_tab(true);
+        assert_eq!(state.focus, None);
+        // About and the pages not written yet have no frames.
+        state.tab = Tab::About;
+        state.move_focus(true);
+        assert_eq!(state.focus, None);
     }
 
     #[test]

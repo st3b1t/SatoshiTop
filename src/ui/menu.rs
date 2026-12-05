@@ -10,7 +10,7 @@ use ratatui::widgets::Paragraph;
 /// Rows taken by the menu.
 pub const HEIGHT: u16 = 1;
 /// Key reminder on the right, shown when there is room for it.
-pub const HINT: &str = "←/→ tabs  q quit";
+pub const HINT: &str = "←/→ tabs  ↑/↓ frames  q quit";
 
 /// A page of the application.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -160,9 +160,9 @@ mod tests {
 
     #[test]
     fn only_the_selected_tab_is_highlighted() {
-        let buffer = draw(80, Tab::About);
+        let buffer = draw(100, Tab::About);
         let line = text(&buffer);
-        let reversed: String = (0..80)
+        let reversed: String = (0..100)
             .filter(|&x| buffer[(x, 0)].modifier.contains(Modifier::REVERSED))
             .map(|x| buffer[(x, 0)].symbol())
             .collect();

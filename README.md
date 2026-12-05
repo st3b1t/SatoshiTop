@@ -49,7 +49,7 @@ The panels adapt to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.gif)
 
-The menu on the first row has one tab per page: move between them with the `←` and `→` keys. Press `q`, `Esc` or `Ctrl-C` to quit.
+The menu on the first row has one tab per page: move between them with the `←` and `→` keys. The `↑` and `↓` keys highlight one frame of the page after the other. `Esc` clears the highlight. Press `q` or `Ctrl-C` to quit.
 
 ## Installing
 

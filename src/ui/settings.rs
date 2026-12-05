@@ -114,7 +114,18 @@ fn table_width(widths: &[u16]) -> u16 {
     widths.iter().sum::<u16>() + COLUMN_SPACING * (widths.len() as u16 - 1)
 }
 
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
+/// The two tables of the page, their column widths and the frames they go
+/// in.
+struct Tables {
+    options: Vec<[String; 3]>,
+    option_widths: [u16; 3],
+    file: Vec<[String; 2]>,
+    file_widths: [u16; 2],
+    /// Options, then Config File.
+    areas: [Rect; 2],
+}
+
+fn tables(area: Rect, state: &AppState) -> Tables {
     let file = vec![file_row(state)];
     let options = rows(&state.settings);
     let mut file_widths = widths(FILE_HEADER, &file);
@@ -127,8 +138,8 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let source = file_widths[1].max(option_widths[2]);
     file_widths[1] = source;
     option_widths[2] = source;
-    // Borders take two columns and two rows; the header one more row. Both frames as wide as the wider content, plus
-    // EXTRA_COLUMNS.
+    // Borders take two columns and two rows; the header one more row. Both
+    // frames as wide as the wider content, plus EXTRA_COLUMNS.
     let width = table_width(&file_widths)
         .max(table_width(&option_widths))
         .max(FILE_TITLE.len() as u16)
@@ -136,14 +147,28 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
         + 2
         + EXTRA_COLUMNS;
     let height = |rows: usize| rows as u16 + 1 + 2;
-
     let options_area = frame_rect(area, area.y, (width, height(options.len())));
-    let options_table = table(OPTIONS_TITLE, HEADER, options, option_widths, true);
-    frame.render_widget(options_table, options_area);
-
     let file_area = frame_rect(area, options_area.bottom(), (width, height(file.len())));
-    let file_table = table(FILE_TITLE, FILE_HEADER, file, file_widths, false);
-    frame.render_widget(file_table, file_area);
+    Tables {
+        options,
+        option_widths,
+        file,
+        file_widths,
+        areas: [options_area, file_area],
+    }
+}
+
+/// The frames of the page in `area`: Options, then Config File.
+pub fn frames(area: Rect, state: &AppState) -> [Rect; 2] {
+    tables(area, state).areas
+}
+
+pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
+    let t = tables(area, state);
+    let options_table = table(OPTIONS_TITLE, HEADER, t.options, t.option_widths, true);
+    frame.render_widget(options_table, t.areas[0]);
+    let file_table = table(FILE_TITLE, FILE_HEADER, t.file, t.file_widths, false);
+    frame.render_widget(file_table, t.areas[1]);
 }
 
 #[cfg(test)]

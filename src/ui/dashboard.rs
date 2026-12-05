@@ -128,6 +128,14 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     }
 }
 
+/// The panels of the dashboard in `area`, in reading order: top to bottom,
+/// then left to right.
+pub fn frames(area: Rect) -> Vec<Rect> {
+    let mut rects: Vec<Rect> = PANELS.iter().map(|c| panel_rect(area, c)).collect();
+    rects.sort_by_key(|r| (r.y, r.x));
+    rects
+}
+
 #[cfg(test)]
 mod tests {
     use ratatui::Terminal;
@@ -164,6 +172,38 @@ mod tests {
                 ("Blocks", r(30, 22, 35, 11)),
                 ("Peers", r(65, 22, 35, 11)),
                 ("Node Address", r(30, 33, 70, 3)),
+            ]
+        );
+    }
+
+    #[test]
+    fn frames_in_reading_order() {
+        let area = Rect::new(0, 0, 100, 37 - crate::ui::menu::HEIGHT);
+        let titles: Vec<&str> = frames(area)
+            .iter()
+            .map(|f| {
+                rects(area.width, area.height)
+                    .iter()
+                    .find(|(_, r)| r == f)
+                    .unwrap()
+                    .0
+            })
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                "Cpu",
+                "Ram",
+                "Disks",
+                "Network",
+                "Temperature",
+                "Processes",
+                "Bitcoin Node",
+                "Fees",
+                "Mempool",
+                "Blocks",
+                "Peers",
+                "Node Address",
             ]
         );
     }
