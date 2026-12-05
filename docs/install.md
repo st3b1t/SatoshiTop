@@ -35,6 +35,9 @@ It starts `satop` after the network and `bitcoind.service` on console 1
 Change `User=` to the user whose `~/.satoprc` should be used, and drop
 `bitcoind.service` if the node runs elsewhere or under another unit name.
 
+The user of `User=` needs no group to use the console: systemd opens it as
+root and makes that user its owner while the service runs (see [Permissions on the tty device](console.md#permissions-on-the-tty-device)).
+
 For one configuration file for the whole machine instead, `/etc/satoprc`,
 uncomment `Environment=CONF=/etc/satoprc` in the unit and create the file,
 readable by the user of `User=` (here `bitcoin`), since it may hold a password:

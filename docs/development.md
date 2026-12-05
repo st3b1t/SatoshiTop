@@ -14,13 +14,36 @@ The reference for the behaviour is the original Node.js version, in the [v2.5.x-
 | tmux | any | optional: trying the dashboard at fixed sizes |
 | [cargo-watch](https://crates.io/crates/cargo-watch) | any | optional: running checks again at every save (`cargo install cargo-watch`) |
 
-No C libraries are needed. Cargo downloads every dependency, including the
-charting library [malevich](https://crates.io/crates/malevich), then check that
+No C libraries are needed: Cargo downloads every dependency. Check that
 everything is green:
 
 ```sh
 cargo build && cargo test && cargo clippy --all-targets
 ```
+
+### Terminal libraries
+
+The screen is drawn by two libraries with separate jobs.
+
+| library | repository | used for |
+|---|---|---|
+| ratatui | [ratatui/ratatui](https://github.com/ratatui/ratatui) | the terminal, the layout of menu, pages and panels, borders, tables, text and our own widgets (`src/ui/widgets/`) |
+| malevich | [shergin/malevich](https://github.com/shergin/malevich) | the charts inside the panels: lines, bars, sparklines |
+
+How they differ:
+
+- **ratatui** owns the terminal and the frame: it splits the screen into
+  `Rect`s, draws widgets into a `Buffer` and sends only the changed cells.
+  It is general purpose: its own chart widgets are basic, so it is not used
+  for charts.
+- **malevich** only plots: a `Plot` is built from marks (`Line`, `Bars`,
+  `Area`, …), scales and a theme, or from a preset (`line`, `bar`,
+  `sparkline`). It never takes over the terminal, has no event loop and does
+  not read input; the same `Plot` renders to a string for tests or, with the
+  `ratatui` feature, into a ratatui area through `plot.widget()`.
+- Rule of thumb: text and tables with ratatui, charts with malevich. Before
+  drawing a chart by hand, look for a mark or preset in malevich that already
+  does it.
 
 ## Code layout
 
@@ -44,10 +67,6 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 | `src/util/` | formatting (`human.rs`), `COLORS`, `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`, with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
-
-Charts are drawn with malevich (`Plot` rendered through its ratatui widget);
-tables and text with ratatui. Before drawing a chart by hand, look for a
-mark or preset in malevich that already does it.
 
 ## Adding a feature
 

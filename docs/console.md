@@ -99,6 +99,76 @@ sudo systemctl stop satop
 
 To start it at every boot, see [Starting at boot](install.md#starting-at-boot).
 
+## With fbterm
+
+The Linux console draws text with a bitmap font of at most 512 glyphs, so `satop` falls back to coarser ones there (see [Limits of the Linux console](#limits-of-the-linux-console)).
+fbterm is a terminal that runs on the same screen, without a desktop, but draws
+text with any TrueType font on the framebuffer (`/dev/fb0`): bars keep their
+eighth blocks, the temperature its heavy lines, and the font size can be
+chosen in pixels.
+
+### Installing
+
+```sh
+sudo apt install fbterm fonts-dejavu-core
+sudo usermod -aG video "$USER"     # access to /dev/fb0; log in again afterwards
+```
+
+Any monospaced font with the block elements and box drawing characters works;
+DejaVu Sans Mono has all the glyphs `satop` draws. `fc-list :spacing=mono family`
+lists the monospaced fonts installed.
+
+### Starting satop in fbterm
+
+fbterm draws on the virtual console it is started on, and `satop` draws inside
+fbterm as in any terminal: the console is chosen when starting fbterm, and
+`satop` takes no `--tty`.
+
+From a remote shell, `openvt` starts fbterm on console `-c` (`8` for `/dev/tty8`) and `-s` brings it to the screen:
+
+```sh
+sudo openvt -c 8 -s -- sudo -u "$USER" \
+  fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
+```
+
+`openvt` needs root to open the console; `sudo -u` then runs fbterm and
+`satop` as your user, with your `~/.satoprc` and the `video` group. The
+command returns at once, and `satop` keeps running after the SSH session
+closes.
+
+From a shell logged in on that console (`Ctrl-Alt-F8` for `/dev/tty8`):
+
+```sh
+fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
+```
+
+- With `openvt`, use a console without a login prompt, such as 8, or stop
+  its prompt first (`sudo systemctl stop getty@tty1`): otherwise the prompt and
+  fbterm both read the keyboard.
+- Stop it with `q` on the machine's keyboard, or from the remote shell with
+  `pkill -x satop`.
+- `env TERM=fbterm` is needed: fbterm sets `TERM=linux` for the command it
+  runs, and with that `satop` would replace the glyphs as on the plain console.
+- `-n` is the font family, `-s` its size in pixels. To set them once, write
+  them as `font-names` and `font-size` in `~/.fbtermrc`, which fbterm creates
+  at its first start, and drop `-n` and `-s`.
+- When `satop` quits, fbterm ends with it; `Ctrl-Alt-E` closes fbterm.
+
+### Font size and screen size
+
+The rows and columns are the resolution of the screen divided by the size of
+one character, as on the console, but the font size is now any number of
+pixels instead of the few sizes of the console fonts.
+Lower `-s` until `satop` fits the display (see [Screen size: rows and columns](#screen-size-rows-and-columns)), checking with `stty size` in a shell inside fbterm.
+`fbterm -v` prints the fonts it picked.
+
+### Colors in fbterm
+
+fbterm draws the 16 basic colors of the charts. It has no 24-bit colors, and
+its 256 colors use escape sequences of its own, so the panel borders may not
+show their color.
+Check it in a shell inside fbterm with `TERM=fbterm satop --dev-colors` (see [Colors on other terminals](#colors-on-other-terminals)).
+
 ## Screen size: rows and columns
 
 `satop` lays the dashboard out for the number of character rows and columns of
@@ -165,7 +235,7 @@ The text console is poorer than a terminal emulator:
   blocks that end the bars (`▂`, `▆`, `▍`) and the heavy lines of the
   temperature (`━`, `┃`). With `TERM=linux` or `--tty /dev/ttyN`, `satop` draws
   the nearest ones the console has (`▄`, `█`, `▌`, `─`, `│`). A framebuffer
-  terminal with a Unicode font, such as `fbterm` or `kmscon`, shows them all.
+  terminal with a Unicode font, such as `kmscon` or `fbterm` (see [With fbterm](#with-fbterm)), shows them all.
 - **Colors.** The console has 16 colors: the panel borders are drawn in the
   nearest one, cyan (see [Colors on other terminals](#colors-on-other-terminals)).
 - **Screen blanking.** The console may blank after some minutes without key

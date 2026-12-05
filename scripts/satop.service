@@ -17,6 +17,11 @@ Environment=TERM=linux
 # A configuration file for the whole machine, in place of ~/.satoprc of User=:
 #Environment=CONF=/etc/satoprc
 ExecStart=/usr/local/bin/satop
+# With fbterm, to draw every glyph with a TrueType font: comment out the
+# ExecStart above and uncomment these two lines. fbterm sets TERM=linux for
+# satop, hence env TERM=fbterm; the group video gives access to /dev/fb0.
+#ExecStart=/usr/bin/fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm /usr/local/bin/satop
+#SupplementaryGroups=video
 StandardInput=tty
 StandardOutput=tty
 TTYPath=/dev/tty1
