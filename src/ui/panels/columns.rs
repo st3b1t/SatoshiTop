@@ -309,3 +309,23 @@ mod tests {
         }
     }
 }
+#[cfg(test)]
+mod probe {
+    use super::*;
+    #[test]
+    fn probe_bg() {
+        use ratatui::{Terminal, backend::TestBackend, style::Color as Bg};
+        let style = ColumnStyle { bar: Color::Blue, text: Color::White, title: Color::Cyan };
+        let mut bad = vec![];
+        for h in 3u16..14 { for w in [20u16, 26, 30, 39] { for v in 1..60 {
+            let cols: Vec<Column> = [v as f64, 30.0, 40.0, 55.0].iter().map(|&x| Column { value: Some(x), lines: vec![format!("{x:.0} SvB")], title: "t".into(), bar_color: None, title_color: None, text_color: None }).collect();
+            let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+            t.draw(|f| f.render_widget(column_plot(&cols, 55.0, (w, h), style).widget(), f.area())).unwrap();
+            let b = t.backend().buffer();
+            let row = h - 2;
+            let cells: Vec<_> = (0..w).filter(|&x| b[(x, row)].symbol() == "S").collect();
+            for x in cells { if b[(x, row)].bg == Bg::Reset { bad.push((w, h, v, x)); } }
+        }}}
+        assert!(bad.is_empty(), "{} {:?}", bad.len(), &bad[..bad.len().min(30)]);
+    }
+}

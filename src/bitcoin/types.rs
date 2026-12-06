@@ -57,6 +57,9 @@ pub struct PeerInfo {
 pub struct MempoolInfo {
     pub size: u64,
     pub bytes: u64,
+    /// Memory used by the mempool, the measure `maxmempool` limits.
+    #[serde(default)]
+    pub usage: u64,
     pub maxmempool: u64,
     #[serde(default)]
     pub mempoolminfee: f64,
@@ -109,6 +112,7 @@ mod tests {
     fn mempool_info_from_older_nodes() {
         let info: MempoolInfo =
             serde_json::from_str(r#"{"size":1,"bytes":2,"maxmempool":3,"usage":4}"#).unwrap();
+        assert_eq!(info.usage, 4);
         assert_eq!(info.total_fee, None);
         assert_eq!(info.mempoolminfee, 0.0);
     }

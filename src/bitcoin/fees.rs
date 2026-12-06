@@ -75,6 +75,7 @@ mod tests {
         MempoolInfo {
             size: 1,
             bytes: 1,
+            usage: 1,
             maxmempool: 1,
             mempoolminfee: minfee,
             total_fee: None,

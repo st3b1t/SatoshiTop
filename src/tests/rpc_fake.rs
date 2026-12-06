@@ -32,9 +32,9 @@ const BLOCK_JITTER: u64 = 240;
 
 /// Real time between two states of the simulated mempool.
 const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
-/// Range of the simulated mempool, as a multiple of the fixture: from half its
-/// transactions to about 90% of the limit.
-const MEMPOOL_SCALE: (f64, f64) = (0.5, 3.4);
+/// Range of the simulated mempool, as a multiple of the fixture: from 30% of
+/// the fixture to the fixture, whose memory is about 98% of the limit.
+const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
 /// Range of the simulated minimum fee rate, in sat/vB.
 const MEMPOOL_MIN_FEE: (f64, f64) = (1.0, 20.0);
 
@@ -128,11 +128,13 @@ impl FakeRpc {
         let scaled = |key: &str| info[key].as_f64().unwrap_or(0.0) * scale;
         let size = scaled("size").round() as u64;
         let bytes = scaled("bytes").round() as u64;
+        let usage = scaled("usage").round() as u64;
         let total_fee = scaled("total_fee") * between(&mut rng, (0.9, 1.1));
         // sat/vB to BTC/kvB.
         let min_fee = between(&mut rng, MEMPOOL_MIN_FEE) * 1e-5;
         info["size"] = json!(size);
         info["bytes"] = json!(bytes);
+        info["usage"] = json!(usage);
         info["total_fee"] = json!((total_fee * 1e8).round() / 1e8);
         info["mempoolminfee"] = json!(min_fee);
         info

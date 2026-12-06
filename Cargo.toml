@@ -3,13 +3,14 @@ name = "satoshitop"
 version = "3.0.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Bitcoin full node monitoring dashboard for terminal (Rust port of SatoshiTop)"
+description = "Bitcoin full node monitoring dashboard for terminal"
 authors = ["st3b1t"]
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/st3b1t/SatoshiTop"
 publish = false
 keywords = ["bitcoin", "dashboard", "fullnode", "monitoring", "top"]
+categories = ["cryptography::cryptocurrencies", "command-line-utilities"]
 
 [[bin]]
 name = "satop"

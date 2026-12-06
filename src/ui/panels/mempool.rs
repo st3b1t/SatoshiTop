@@ -150,6 +150,7 @@ mod tests {
         let mempool = crate::bitcoin::types::MempoolInfo {
             size: 70_853,
             bytes: 1,
+            usage: 1,
             maxmempool: 1,
             mempoolminfee: 0.0,
             total_fee: Some(8.0),

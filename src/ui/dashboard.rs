@@ -427,7 +427,7 @@ mod tests {
             "satoshitopm72cepqoa2l54adxtg3qwdd7ci6oddzcco5yjqd7mrdwqk.onion:8333",
             "Transaction Fees",
             "SvB",
-            "Mempool (78.8MB / 300.0MB)",
+            "Mempool (295.7MB / 300.0MB)",
             "Unconfirmed: 70853 TXs",
             "Blocks (tot 556.7GB)",
             "978655",

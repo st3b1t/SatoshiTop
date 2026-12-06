@@ -3,21 +3,23 @@
 use super::types::MempoolInfo;
 use crate::util::human::{human_bytes, virtual_bytes};
 
-/// `Mempool ( 78.8MB / 300.0MB )`.
+/// `Mempool (295.7MB / 300.0MB)`: the memory used against its limit.
 pub fn title(mempool: &MempoolInfo) -> String {
     format!(
         "Mempool ({} / {})",
-        human_bytes(mempool.bytes as f64),
+        human_bytes(mempool.usage as f64),
         human_bytes(mempool.maxmempool as f64)
     )
 }
 
-/// Size of the mempool against its limit, in percent (0–100).
+/// Memory used by the mempool against its limit, in percent (0–100). Not
+/// `bytes`: that is the virtual size of the transactions, not the memory
+/// they take.
 pub fn usage_percent(mempool: &MempoolInfo) -> f64 {
     if mempool.maxmempool == 0 {
         return 0.0;
     }
-    (100.0 * mempool.bytes as f64 / mempool.maxmempool as f64).clamp(0.0, 100.0)
+    (100.0 * mempool.usage as f64 / mempool.maxmempool as f64).clamp(0.0, 100.0)
 }
 
 /// The axis under the usage bar, `width` columns wide, as the one of the
@@ -101,6 +103,7 @@ mod tests {
         MempoolInfo {
             size: 70_853,
             bytes: 78_808_980,
+            usage: 295_667_408,
             maxmempool: 300_000_000,
             mempoolminfee: 0.00007758,
             total_fee: Some(7.99827001),
@@ -109,8 +112,8 @@ mod tests {
 
     #[test]
     fn title_and_usage() {
-        assert_eq!(title(&fake()), "Mempool (78.8MB / 300.0MB)");
-        assert!((usage_percent(&fake()) - 26.27).abs() < 0.01);
+        assert_eq!(title(&fake()), "Mempool (295.7MB / 300.0MB)");
+        assert!((usage_percent(&fake()) - 98.56).abs() < 0.01);
     }
 
     #[test]
