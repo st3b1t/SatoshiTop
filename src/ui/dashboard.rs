@@ -55,13 +55,13 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::net::TITLE, 6, 0, 4, 8),
     cell(panels::ram::TITLE, 0, 8, 6, 4),
     cell(panels::disks::TITLE, 0, 12, 6, 8),
-    cell(panels::procs::TITLE, 6, 13, 7, 7),
+    cell(panels::procs::TITLE, 6, 13, 6, 7),
     cell(panels::temp::TITLE, 6, 8, 4, 5),
     cell(panels::nodeinfo::TITLE, 10, 0, 4, 6),
     cell(panels::fees::TITLE, 10, 6, 4, 7),
     cell(panels::mempool::TITLE, 14, 0, 6, 6),
     cell(panels::blocks::TITLE, 14, 6, 6, 7),
-    cell(panels::peers::TITLE, 13, 13, 7, 7),
+    cell(panels::peers::TITLE, 12, 13, 8, 7),
     NODE_ADDRESS,
 ];
 
@@ -177,13 +177,13 @@ mod tests {
                 ("Network", r(0, 9, 40, 7)),
                 ("Ram", r(40, 0, 20, 9)),
                 ("Disks", r(60, 0, 40, 9)),
-                ("Processes", r(65, 9, 35, 12)),
+                ("Processes", r(65, 9, 35, 10)),
                 ("Temperature", r(40, 9, 25, 7)),
                 ("Node Info", r(0, 16, 30, 7)),
                 ("Fees", r(30, 16, 35, 7)),
                 ("Mempool", r(0, 23, 30, 13)),
                 ("Blocks", r(30, 23, 35, 10)),
-                ("Peers", r(65, 21, 35, 12)),
+                ("Peers", r(65, 19, 35, 14)),
                 ("Node Address", r(30, 33, 70, 3)),
             ]
         );
@@ -225,13 +225,13 @@ mod tests {
                 ("Network", r(0, 6, 32, 4)),
                 ("Ram", r(32, 0, 16, 6)),
                 ("Disks", r(48, 0, 32, 6)),
-                ("Processes", r(52, 6, 28, 7)),
+                ("Processes", r(52, 6, 28, 6)),
                 ("Temperature", r(32, 6, 20, 4)),
                 ("Node Info", r(0, 10, 24, 4)),
                 ("Fees", r(24, 10, 28, 4)),
                 ("Mempool", r(0, 14, 24, 10)),
                 ("Blocks", r(24, 14, 28, 7)),
-                ("Peers", r(52, 13, 28, 8)),
+                ("Peers", r(52, 12, 28, 9)),
                 ("Node Address", r(24, 21, 56, 3)),
             ]
         );

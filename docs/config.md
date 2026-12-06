@@ -144,13 +144,13 @@ cpu         = on 0  0  6 8
 network     = on 6  0  4 8
 ram         = on 0  8  6 4
 disks       = on 0  12 6 8
-processes   = on 6  13 7 7
+processes   = on 6  13 6 7
 temperature = on 6  8  4 5
 nodeinfo    = on 10 0  4 6
 fees        = on 10 6  4 7
 mempool     = on 14 0  6 6
 blocks      = on 14 6  6 7
-peers       = on 13 13 7 7
+peers       = on 12 13 8 7
 nodeaddress = on 20 6  1 14
 ```
 

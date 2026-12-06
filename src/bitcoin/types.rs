@@ -50,6 +50,10 @@ pub struct PeerInfo {
     /// Whether the peer connected to us; `false` is a connection we opened.
     #[serde(default)]
     pub inbound: bool,
+    /// Kind of connection (`inbound`, `outbound-full-relay`,
+    /// `block-relay-only`, …). Added in Bitcoin Core 0.21.
+    #[serde(default)]
+    pub connection_type: Option<String>,
 }
 
 /// `getmempoolinfo`. Amounts are in BTC, fee rates in BTC/kvB.

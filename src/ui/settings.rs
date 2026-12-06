@@ -209,9 +209,9 @@ pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
     );
     let y = options.bottom();
     let height = area.bottom() - y;
-    let pages = Rect::new(area.x, y, pages.0.min(area.width), pages.1.min(height));
-    let x = pages.right();
-    let layout = Rect::new(x, y, layout.0.min(area.right() - x), layout.1.min(height));
+    let layout = Rect::new(area.x, y, layout.0.min(area.width), layout.1.min(height));
+    let x = layout.right();
+    let pages = Rect::new(x, y, pages.0.min(area.right() - x), pages.1.min(height));
     [options, pages, layout]
 }
 
@@ -371,8 +371,8 @@ mod tests {
         assert!(lines[11].starts_with("│intervalredraw "), "{text}");
         assert!(lines[14].starts_with("│verbose "), "{text}");
         assert!(lines[15].starts_with('└'), "{text}");
-        // Pages and Layout below it.
-        assert!(lines[16].starts_with("┌Pages (default)"), "{text}");
+        // Layout and Pages below it.
+        assert!(lines[16].starts_with("┌Layout (default)"), "{text}");
     }
 
     #[test]
@@ -409,20 +409,21 @@ mod tests {
     }
 
     #[test]
-    fn pages_and_layout_side_by_side_below_the_options() {
+    fn layout_and_pages_side_by_side_below_the_options() {
         let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
         let area = Rect::new(0, 1, 100, 36);
         let [options, pages, layout] = frame_rects(area, &state);
         assert_eq!((options.x, options.y), (0, 1));
-        assert_eq!((pages.x, pages.y), (0, options.bottom()));
-        assert_eq!((layout.x, layout.y), (pages.right(), options.bottom()));
+        assert_eq!((layout.x, layout.y), (0, options.bottom()));
+        assert_eq!((pages.x, pages.y), (layout.right(), options.bottom()));
         // Borders, header and the rows: 4 pages, 12 panels.
         assert_eq!((pages.height, layout.height), (7, 15));
         assert!(!options.intersects(pages) && !pages.intersects(layout));
         let lines = page(&state);
         let text = lines.join("\n");
         let row = options.bottom() as usize - 1;
-        assert!(lines[row].contains("┌Layout (file)"), "{text}");
+        assert!(lines[row].starts_with("┌Layout (file)"), "{text}");
+        assert!(lines[row].contains("┌Pages (default)"), "{text}");
         assert!(text.contains("│Page       Active│"), "{text}");
         assert!(
             text.contains("Panel        Active  Row  Col  Height  Width"),

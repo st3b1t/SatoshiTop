@@ -61,13 +61,13 @@
 #network     = on 6  0  4 8
 #ram         = on 0  8  6 4
 #disks       = on 0  12 6 8
-#processes   = on 6  13 7 7
+#processes   = on 6  13 6 7
 #temperature = on 6  8  4 5
 #nodeinfo    = on 10 0  4 6
 #fees        = on 10 6  4 7
 #mempool     = on 14 0  6 6
 #blocks      = on 14 6  6 7
-#peers       = on 13 13 7 7
+#peers       = on 12 13 8 7
 #nodeaddress = on 20 6  1 14
 #
 ## Example layouts: copy one in place of the [layout] section above; a file
@@ -86,7 +86,7 @@
 #fees        = off 10 6  4  7       # │                  ││      ││          │
 #mempool     = off 14 0  6  6       # │                  ││      ││          │
 #blocks      = off 14 6  6  7       # │                  ││      ││          │
-#peers       = off 13 13 7  7       # │                  ││      ││          │
+#peers       = off 12 13 8  7       # │                  ││      ││          │
 #nodeaddress = off 20 6  1  14      # └──────────────────┘└──────┘└──────────┘
 #
 ## Node only: no system panels, Node Address across the whole width.
@@ -101,7 +101,7 @@
 #network     = off 6  0  4  8       # │          ││                          │
 #ram         = off 0  8  6  4       # │          ││                          │
 #disks       = off 0  12 6  8       # └──────────┘└──────────────────────────┘
-#processes   = off 6  13 7  7       # ┌nodeaddress───────────────────────────┐
+#processes   = off 6  13 6  7       # ┌nodeaddress───────────────────────────┐
 #temperature = off 6  8  4  5       # └──────────────────────────────────────┘
 #
 ## Bitcoin on top, system below.
@@ -127,10 +127,10 @@
 #network     = off 6  0  4  8       # │                  ││                  │
 #ram         = off 0  8  6  4       # │                  ││                  │
 #disks       = off 0  12 6  8       # └──────────────────┘└──────────────────┘
-#processes   = off 6  13 7  7       # ┌blocks────────────────────────────────┐
+#processes   = off 6  13 6  7       # ┌blocks────────────────────────────────┐
 #temperature = off 6  8  4  5       # │                                      │
 #nodeinfo    = off 10 0  4  6       # │                                      │
 #fees        = off 10 6  4  7       # │                                      │
-#peers       = off 13 13 7  7       # │                                      │
+#peers       = off 12 13 8  7       # │                                      │
 #nodeaddress = off 20 6  1  14      # └──────────────────────────────────────┘
 #
