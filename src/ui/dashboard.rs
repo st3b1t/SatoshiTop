@@ -120,9 +120,7 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
         }
         panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
         panels::nodeaddress::TITLE => panels::nodeaddress::render(frame, rect, state.node.as_ref()),
-        panels::fees::TITLE => {
-            panels::fees::render(frame, rect, state.node.as_ref(), state.linux_console)
-        }
+        panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
         panels::mempool::TITLE => {
             panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
         }

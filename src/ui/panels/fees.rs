@@ -52,13 +52,10 @@ pub fn priority_row(width: u16) -> Option<String> {
     (row.len() <= usize::from(width)).then(|| format!("{row:<0$}", usize::from(width)))
 }
 
-/// The first bar on the left and its title under it, in white, lighter
-/// than the green of the others.
-const FIRST_COLOR: Color = Color::White;
-/// The first bar on the Linux console, which has only base backgrounds: the
-/// green of the others, so its text sits on the bar's own color. Its title
-/// keeps [`FIRST_COLOR`].
-const CONSOLE_FIRST_COLOR: Color = Color::Green;
+/// The first bar on the left and its title under it: the gray of the
+/// Disks panel, set apart from the green of the others, on the Linux
+/// console too.
+const FIRST_COLOR: Color = super::disks::BAR_COLORS[1];
 
 const STYLE: ColumnStyle = ColumnStyle {
     bar: Color::Green,
@@ -66,14 +63,7 @@ const STYLE: ColumnStyle = ColumnStyle {
     title: Color::Green,
 };
 
-/// `linux_console` keeps the bars in base colors the console can also show
-/// as a background.
-pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, linux_console: bool) {
-    let first_bar = if linux_console {
-        CONSOLE_FIRST_COLOR
-    } else {
-        FIRST_COLOR
-    };
+pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let Some(snapshot) = snapshot.filter(|s| s.connection_error().is_none()) else {
         frame.render_widget(panel_block(TITLE), area);
         return;
@@ -132,16 +122,18 @@ mod tests {
     use super::*;
 
     const SIZE: (u16, u16) = (40, 7);
+    /// [`FIRST_COLOR`] in the buffer.
+    const GRAY: Fg = Fg::Indexed(245);
 
-    /// The panel on the fake node, on the Linux console or not.
-    async fn drawn(linux_console: bool) -> Buffer {
+    /// The panel on the fake node.
+    async fn drawn() -> Buffer {
         let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
             crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
         );
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(SIZE.0, SIZE.1)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot), linux_console))
+            .draw(|frame| render(frame, frame.area(), Some(&snapshot)))
             .unwrap();
         terminal.backend().buffer().clone()
     }
@@ -168,31 +160,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_first_bar_and_its_title_are_lighter() {
-        let buffer = drawn(false).await;
+    async fn the_first_bar_and_its_title_are_gray() {
+        let buffer = drawn().await;
         let bars = bar_colors(&buffer);
-        assert_eq!(bars.first(), Some(&Fg::White), "{bars:?}");
+        assert_eq!(bars.first(), Some(&GRAY), "{bars:?}");
         assert_eq!(bars.last(), Some(&Fg::Green), "{bars:?}");
-        // The title under the first bar in the same white, the others in the
+        // The title under the first bar in the same gray, the others in the
         // panel green.
-        assert_eq!(title_color(&buffer, "Slow"), Fg::White);
+        assert_eq!(title_color(&buffer, "Slow"), GRAY);
         assert_eq!(title_color(&buffer, "20min"), Fg::Green);
-    }
-
-    #[tokio::test]
-    async fn on_the_console_the_text_of_the_first_bar_sits_on_its_color() {
-        let buffer = drawn(true).await;
-        let bars = bar_colors(&buffer);
-        assert!(bars.iter().all(|&c| c == Fg::Green), "{bars:?}");
-        // The first text, `.. SvB`, on the same green as its bar: the
-        // console shows only base colors as backgrounds.
-        let (x, y) = (0..SIZE.1)
-            .flat_map(|y| (0..SIZE.0 - 1).map(move |x| (x, y)))
-            .find(|&(x, y)| buffer[(x, y)].symbol() == "S" && buffer[(x + 1, y)].symbol() == "v")
-            .expect("no fee text");
-        assert_eq!(buffer[(x, y)].bg, Fg::Green);
-        // The title keeps the white: text can use it.
-        assert_eq!(title_color(&buffer, "Slow"), Fg::White);
     }
 
     #[test]
@@ -232,7 +208,7 @@ mod tests {
         let rows = |height: u16| {
             let mut terminal = Terminal::new(TestBackend::new(40, height)).unwrap();
             terminal
-                .draw(|frame| render(frame, frame.area(), Some(&snapshot), false))
+                .draw(|frame| render(frame, frame.area(), Some(&snapshot)))
                 .unwrap();
             let buffer = terminal.backend().buffer().clone();
             (0..height)
