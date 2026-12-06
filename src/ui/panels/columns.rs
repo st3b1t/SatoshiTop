@@ -109,13 +109,17 @@ pub fn shifted_column_plot(
     let mut plot = Plot::new();
     for (i, column) in columns.iter().enumerate() {
         let x = layout.center(i) + f64::from(shift);
+        let count = column.lines.len();
         if let Some(value) = column.value
             && layout.bar > 0
         {
+            // At least as tall as its text lines: text takes the bar color
+            // as background only on whole cells, and on a bar lower than a
+            // row it would be drawn on the terminal background.
+            let height = value.max((unit * count as f64).min(y_max));
             let color = column.bar_color.unwrap_or(style.bar);
-            plot = plot.layer(Bars::at([x], f64::from(layout.bar), [value]).color(color));
+            plot = plot.layer(Bars::at([x], f64::from(layout.bar), [height]).color(color));
         }
-        let count = column.lines.len();
         for (j, line) in column.lines.iter().enumerate() {
             let text = Text::at(x, row((count - 1 - j) as f64), line.clone());
             let color = column.text_color.unwrap_or(style.text);
@@ -176,6 +180,38 @@ mod tests {
             rows[3].contains("a1") && rows[3].contains("a2"),
             "{rendered}"
         );
+    }
+
+    #[test]
+    fn a_tiny_bar_still_holds_its_text() {
+        use ratatui::Terminal;
+        use ratatui::backend::TestBackend;
+        use ratatui::style::Color as Bg;
+
+        // The first value far below one row, the others not.
+        let columns = [
+            column(0.01, &["a1", "b1"], "t1"),
+            column(10.0, &["a2", "b2"], "t2"),
+        ];
+        let (width, height) = (20, 6);
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal
+            .draw(|frame| {
+                let plot = column_plot(&columns, 10.0, (width, height), STYLE);
+                frame.render_widget(plot.widget(), frame.area());
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        for text in ["a1", "b1", "a2", "b2"] {
+            let (x, y) = (0..height)
+                .flat_map(|y| (0..width - 1).map(move |x| (x, y)))
+                .find(|&(x, y)| {
+                    buffer[(x, y)].symbol() == &text[..1]
+                        && buffer[(x + 1, y)].symbol() == &text[1..]
+                })
+                .unwrap_or_else(|| panic!("{text} not drawn"));
+            assert_ne!(buffer[(x, y)].bg, Bg::Reset, "{text} off its bar");
+        }
     }
 
     #[test]
