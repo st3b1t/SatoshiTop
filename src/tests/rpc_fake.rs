@@ -40,6 +40,9 @@ const MEMPOOL_MIN_FEE: (f64, f64) = (1.0, 20.0);
 
 /// Uptime added at every `uptime` call, in seconds.
 const UPTIME_STEP: u64 = 17;
+/// Average P2P traffic of the fake node, received and sent, in bytes per
+/// second of uptime.
+const TRAFFIC_RATE: (u64, u64) = (40_000, 120_000);
 /// Sync progress added at every `getblockchaininfo` call.
 const SYNC_STEP: f64 = 0.037;
 /// Chance of starting a new sync animation once synced.
@@ -156,6 +159,10 @@ impl FakeRpc {
             }
             "getblockchaininfo" => Ok(state.blockchaininfo(tip)),
             "getnetworkinfo" => Ok(fixture(NETWORKINFO)),
+            "getnettotals" => Ok(json!({
+                "totalbytesrecv": state.uptime * TRAFFIC_RATE.0,
+                "totalbytessent": state.uptime * TRAFFIC_RATE.1,
+            })),
             "getmempoolinfo" => Ok(self.mempoolinfo()),
             "getpeerinfo" => Ok(state.peerinfo()),
             "estimatesmartfee" => {

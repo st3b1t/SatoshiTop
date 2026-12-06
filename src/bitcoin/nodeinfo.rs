@@ -72,6 +72,28 @@ pub fn uptime(secs: u64, now: u64) -> String {
     format!("{text} {}", human_date(now.saturating_sub(secs)))
 }
 
+/// Label of the line that also shows, on its right, whether the node is
+/// pruned ([`pruning`]).
+pub const FULLRBF: &str = "mempoolfullrbf";
+
+/// Whether the node deletes old blocks, in at most `room` characters: the
+/// long form when it fits, `Pruned: no` or `Pruned: yes from 850000` (label
+/// and value), else the value alone, `unpruned` or `pruned`; `None` when not
+/// even that fits.
+pub fn pruning(info: &BlockchainInfo, room: usize) -> Option<(Option<&'static str>, String)> {
+    let long = match (info.pruned, info.pruneheight) {
+        (false, _) => "no".to_owned(),
+        (true, Some(height)) => format!("yes from {height}"),
+        (true, None) => "yes".to_owned(),
+    };
+    let label = "Pruned: ";
+    if label.len() + long.len() <= room {
+        return Some((Some(label), long));
+    }
+    let short = if info.pruned { "pruned" } else { "unpruned" };
+    (short.len() <= room).then(|| (None, short.to_owned()))
+}
+
 /// The five lines: Status, UpTime, UserAgent (the user agent of the node), then
 /// the relay policy: minrelaytxfee, the lowest fee rate the node relays, and
 /// mempoolfullrbf, `on` if it replaces any transaction paying more, `off` if
@@ -112,7 +134,7 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
             mempool.and_then(|m| m.minrelaytxfee).map(fee_rate_text),
         ),
         line(
-            "mempoolfullrbf",
+            FULLRBF,
             mempool
                 .and_then(|m| m.fullrbf)
                 .map(|full| if full { "on" } else { "off" }.to_owned()),
@@ -135,7 +157,38 @@ mod tests {
             initialblockdownload: ibd,
             size_on_disk: 0,
             mediantime: 0,
+            difficulty: 0.0,
+            pruned: false,
+            pruneheight: None,
         }
+    }
+
+    #[test]
+    fn pruning_long_where_it_fits_short_otherwise() {
+        let full = info(10, 10, false, 1.0);
+        let pruned = BlockchainInfo {
+            pruned: true,
+            pruneheight: Some(850_000),
+            ..full.clone()
+        };
+        assert_eq!(pruning(&full, 40), Some((Some("Pruned: "), "no".into())));
+        assert_eq!(
+            pruning(&pruned, 40),
+            Some((Some("Pruned: "), "yes from 850000".into()))
+        );
+        // The room left by `mempoolfullrbf: off` in a 28 wide panel.
+        assert_eq!(pruning(&full, 8), Some((None, "unpruned".into())));
+        assert_eq!(pruning(&pruned, 8), Some((None, "pruned".into())));
+        assert_eq!(pruning(&full, 7), None);
+        // A pruned node that does not say from where.
+        let unknown = BlockchainInfo {
+            pruneheight: None,
+            ..pruned
+        };
+        assert_eq!(
+            pruning(&unknown, 40),
+            Some((Some("Pruned: "), "yes".into()))
+        );
     }
 
     #[test]

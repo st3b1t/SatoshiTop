@@ -62,23 +62,34 @@ impl PeerType {
             Self::Other(name) => name,
         }
     }
+
+    /// Place in the list: outbound first, then inbound, then the other kinds.
+    pub fn rank(&self) -> u8 {
+        match self {
+            Self::Outbound => 0,
+            Self::Inbound => 1,
+            Self::Other(_) => 2,
+        }
+    }
 }
 
-/// Table rows `[type, user agent, address]` with the type of each peer, most
-/// recently active peer first (by the later of last send and last receive).
-/// User agents are shortened to one character less than `agent_width`, so a
-/// space is left before the address; addresses to `address_width`.
+/// Table rows `[type, user agent, address]` with the type of each peer: by
+/// type, outbound first, then inbound, then the other kinds ([`PeerType::rank`]),
+/// and in each type the most recently active peer first (by the later of last
+/// send and last receive). User agents are shortened to one character less
+/// than `agent_width`, so a space is left before the address; addresses to
+/// `address_width`.
 pub fn peer_rows(
     peers: &[PeerInfo],
     agent_width: usize,
     address_width: usize,
 ) -> Vec<([String; 3], PeerType)> {
-    let mut sorted: Vec<&PeerInfo> = peers.iter().collect();
-    sorted.sort_by_key(|p| std::cmp::Reverse(p.lastsend.max(p.lastrecv)));
+    let mut sorted: Vec<(&PeerInfo, PeerType)> =
+        peers.iter().map(|p| (p, PeerType::of(p))).collect();
+    sorted.sort_by_key(|(p, kind)| (kind.rank(), std::cmp::Reverse(p.lastsend.max(p.lastrecv))));
     sorted
         .into_iter()
-        .map(|p| {
-            let kind = PeerType::of(p);
+        .map(|(p, kind)| {
             let cells = [
                 kind.label().to_owned(),
                 truncate(&human_subver(&p.subver), agent_width.saturating_sub(1)),
@@ -122,6 +133,26 @@ mod tests {
         let addresses: Vec<&str> = rows.iter().map(|r| r.0[2].as_str()).collect();
         assert_eq!(addresses, ["2.2.2.2:8333", "3.3.3.3:8333", "1.1.1.1:8333"]);
         assert_eq!(rows[0].0[1], "Satoshi:27.0.0");
+    }
+
+    #[test]
+    fn out_first_then_in_then_the_other_kinds() {
+        let typed = |addr: &str, connection_type: &str, last: i64| PeerInfo {
+            connection_type: Some(connection_type.into()),
+            ..peer(addr, "", last, 0)
+        };
+        let peers = [
+            typed("block1", "block-relay-only", 500),
+            typed("in1", "inbound", 100),
+            typed("out1", "outbound-full-relay", 10),
+            typed("man1", "manual", 50),
+            typed("in2", "inbound", 300),
+            typed("out2", "outbound-full-relay", 20),
+        ];
+        let rows = peer_rows(&peers, 15, 30);
+        let order: Vec<&str> = rows.iter().map(|r| r.0[2].as_str()).collect();
+        // By type, then the most recently active first in each type.
+        assert_eq!(order, ["out2", "out1", "in2", "in1", "block1", "man1"]);
     }
 
     #[test]

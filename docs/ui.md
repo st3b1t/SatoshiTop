@@ -31,9 +31,9 @@ where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 first row, `conf`, is the configuration file, `(not found)` when it does not
 exist; its source tells the default, `CONF` and `--conf` apart.
 
-Below it, side by side, the `[pages]` and `[layout]` sections as they are in
-effect: Pages, every page of `[pages]` `on` or `off` (About is not among them), and Layout, every panel of the
-dashboard `on` or `off` with its row, column, height and width (see [Dashboard layout](config.md#dashboard-layout)).
+Below it, side by side, the `[layout]` and `[pages]` sections as they are in
+effect: Layout, every panel of the dashboard `on` or `off` with its row, column, height and width (see [Dashboard layout](config.md#dashboard-layout)),
+and Pages, every page of `[pages]` `on` or `off` (About is not among them).
 Their titles say whether the values come from the file or are the default,
 such as `Layout (file)`; pages and panels that are off are dimmed. On a small
 screen Layout is cut at the bottom: `↓` and `Enter` show it whole.

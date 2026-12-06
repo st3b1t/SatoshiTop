@@ -19,6 +19,22 @@ pub struct BlockchainInfo {
     pub size_on_disk: u64,
     #[serde(default)]
     pub mediantime: i64,
+    /// Current mining difficulty.
+    #[serde(default)]
+    pub difficulty: f64,
+    /// True if the node deletes old blocks.
+    #[serde(default)]
+    pub pruned: bool,
+    /// Lowest height whose block is still kept; only on a pruned node.
+    #[serde(default)]
+    pub pruneheight: Option<u64>,
+}
+
+/// `getnettotals`: bytes moved on the P2P network since the node started.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct NetTotals {
+    pub totalbytesrecv: u64,
+    pub totalbytessent: u64,
 }
 
 /// `getnetworkinfo`.

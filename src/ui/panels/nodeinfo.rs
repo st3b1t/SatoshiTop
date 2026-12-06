@@ -6,7 +6,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::bitcoin::nodeinfo::{NodeLine, node_lines};
+use crate::bitcoin::nodeinfo::{FULLRBF, NodeLine, node_lines, pruning};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -39,20 +39,49 @@ fn styled(line: &NodeLine) -> Line<'static> {
     ])
 }
 
-/// The panel text: nothing before the first snapshot, the error when the
-/// node cannot be reached, the lines otherwise.
-pub fn text(snapshot: Option<&NodeSnapshot>, address: &str) -> Vec<Line<'static>> {
+/// Adds to `line`, aligned on the right of `width` columns, whether the node
+/// is pruned, in the longest form that fits after one space.
+fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) -> Line<'static> {
+    let Ok(info) = &snapshot.blockchain else {
+        return line;
+    };
+    let room = usize::from(width).saturating_sub(line.width() + 1);
+    let Some((label, value)) = pruning(info, room) else {
+        return line;
+    };
+    let right = label.map_or(0, str::len) + value.len();
+    let gap = usize::from(width) - line.width() - right;
+    line.spans.push(Span::raw(" ".repeat(gap)));
+    if let Some(label) = label {
+        line.spans
+            .push(Span::styled(label, Style::default().fg(Color::Yellow)));
+    }
+    line.spans
+        .push(Span::styled(value, Style::default().fg(Color::Green)));
+    line
+}
+
+/// The panel text, `width` columns wide: nothing before the first snapshot,
+/// the error when the node cannot be reached, the lines otherwise.
+pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<Line<'static>> {
     let Some(snapshot) = snapshot else {
         return Vec::new();
     };
     if let Some(error) = connection_error(snapshot, address) {
         return vec![Line::styled(error, Style::default().fg(Color::Red))];
     }
-    node_lines(snapshot).iter().map(styled).collect()
+    node_lines(snapshot)
+        .iter()
+        .map(|line| match line.label {
+            FULLRBF => with_pruning(styled(line), snapshot, width),
+            _ => styled(line),
+        })
+        .collect()
 }
 
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, address: &str) {
-    let paragraph = Paragraph::new(text(snapshot, address))
+    let width = area.width.saturating_sub(2);
+    let paragraph = Paragraph::new(text(snapshot, address, width))
         .wrap(Wrap { trim: true })
         .block(panel_block(TITLE));
     frame.render_widget(paragraph, area);
@@ -69,7 +98,7 @@ mod tests {
 
     #[test]
     fn empty_before_the_first_snapshot() {
-        assert!(text(None, "127.0.0.1:8332").is_empty());
+        assert!(text(None, "127.0.0.1:8332", 28).is_empty());
     }
 
     #[test]
@@ -78,7 +107,7 @@ mod tests {
             "Connection refused (os error 111)".into(),
         ));
         assert_eq!(
-            plain(&text(Some(&snapshot), "127.0.0.1:8332")),
+            plain(&text(Some(&snapshot), "127.0.0.1:8332", 28)),
             ["Connection error: 127.0.0.1:8332 Connection refused (os error 111)"]
         );
     }
@@ -106,7 +135,7 @@ mod tests {
             message: "x".into(),
         });
         assert_eq!(
-            plain(&text(Some(&snapshot), "h:1")),
+            plain(&text(Some(&snapshot), "h:1", 28)),
             [
                 "Status: unknown",
                 "UpTime: unknown",
@@ -115,5 +144,26 @@ mod tests {
                 "mempoolfullrbf: unknown",
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn pruning_on_the_right_of_the_fullrbf_line() {
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
+        let snapshot = fetcher.fetch().await;
+        let fullrbf = |width: u16| {
+            let lines = plain(&text(Some(&snapshot), "h:1", width));
+            lines.into_iter().find(|l| l.starts_with(FULLRBF)).unwrap()
+        };
+        // The Node Info panel of a 100x37 terminal: 28 inner columns.
+        let narrow = fullrbf(28);
+        assert_eq!(narrow.chars().count(), 28, "{narrow:?}");
+        assert!(narrow.ends_with(" unpruned"), "{narrow:?}");
+        let wide = fullrbf(40);
+        assert_eq!(wide.chars().count(), 40, "{wide:?}");
+        assert!(wide.ends_with(" Pruned: no"), "{wide:?}");
+        // No room for it.
+        assert!(fullrbf(20).trim_end().ends_with(['n', 'f']));
     }
 }

@@ -18,6 +18,19 @@ pub fn human_subver(subver: &str) -> String {
     subver.replace('/', "")
 }
 
+/// Formats a large number with decimal prefixes and two decimals:
+/// `52350439455487.47` → `52.35T`. Below 1000 the number has no prefix.
+pub fn human_count(value: f64) -> String {
+    const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
+    let mut value = value;
+    let mut i = 0;
+    while value.abs() >= 1000.0 && i < PREFIXES.len() - 1 {
+        value /= 1000.0;
+        i += 1;
+    }
+    format!("{value:.2}{}", PREFIXES[i])
+}
+
 /// Formats a byte count with decimal prefixes (powers of 1000): `1.5KB`, `123.5MB`.
 pub fn human_bytes(bytes: f64) -> String {
     format_bytes(bytes, false)
@@ -142,6 +155,16 @@ mod tests {
             "Satoshi:0.21.0Knots:20210130"
         );
         assert_eq!(human_subver("unknown"), "unknown");
+    }
+
+    #[test]
+    fn human_count_with_decimal_prefixes() {
+        assert_eq!(human_count(52_350_439_455_487.47), "52.35T");
+        assert_eq!(human_count(999.0), "999.00");
+        assert_eq!(human_count(1_500.0), "1.50k");
+        assert_eq!(human_count(2.5e18), "2.50E");
+        // Past the last prefix the number grows.
+        assert_eq!(human_count(3e21), "3000.00E");
     }
 
     #[test]

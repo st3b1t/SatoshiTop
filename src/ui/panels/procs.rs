@@ -12,14 +12,18 @@ use crate::ui::panel_block;
 pub const TITLE: &str = "Processes";
 /// Column headers.
 pub const HEADERS: [&str; 4] = ["%CPU", "%Ram", "User", "Command"];
-/// Column widths and spacing; the command takes the remaining width.
-const WIDTHS: [Constraint; 4] = [
-    Constraint::Length(4),
-    Constraint::Length(4),
-    Constraint::Length(6),
-    Constraint::Fill(1),
-];
-const SPACING: u16 = 2;
+/// Width of the %CPU and %Ram columns.
+const NUMBER_WIDTH: u16 = 4;
+/// Spacing between columns.
+const SPACING: u16 = 1;
+
+/// Width of the user column: the longest user of `rows`, never narrower
+/// than its header, so no user is cut.
+pub fn user_width(rows: &[([String; 4], Color)]) -> u16 {
+    let longest = rows.iter().map(|(cells, _)| cells[2].chars().count());
+    let width = longest.chain([HEADERS[2].len()]).max().unwrap_or(0);
+    u16::try_from(width).unwrap_or(u16::MAX)
+}
 
 /// `Processes 312 (8 users)`: how many processes and how many users own
 /// them; just `Processes` before the first reading.
@@ -71,11 +75,19 @@ pub fn rows(processes: &[ProcSample]) -> Vec<([String; 4], Color)> {
 pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     // Only as many rows as fit: no need to build the others.
     let visible = area.height.saturating_sub(3) as usize;
-    let rows = rows(&history.processes)
+    let mut rows = rows(&history.processes);
+    rows.truncate(visible);
+    // The command takes the remaining width.
+    let widths = [
+        Constraint::Length(NUMBER_WIDTH),
+        Constraint::Length(NUMBER_WIDTH),
+        Constraint::Length(user_width(&rows)),
+        Constraint::Fill(1),
+    ];
+    let rows = rows
         .into_iter()
-        .take(visible)
         .map(|(cells, color)| Row::new(cells).style(Style::default().fg(color)));
-    let table = Table::new(rows, WIDTHS)
+    let table = Table::new(rows, widths)
         .header(Row::new(HEADERS).style(Style::default().add_modifier(Modifier::BOLD)))
         .column_spacing(SPACING)
         .block(panel_block(title(&history.processes)));
@@ -119,6 +131,22 @@ mod tests {
         assert_eq!(commands, ["bitcoind", "tor", "init"]);
         assert_eq!(rows[0].0, ["12.3", "0.4", "bitcoin", "bitcoind"]);
         assert_eq!(rows[2].0[0], "0.0");
+    }
+
+    #[test]
+    fn the_user_column_fits_the_longest_user() {
+        let electrum = ProcSample {
+            user: "electrum".into(),
+            ..process(1.0, "electrs")
+        };
+        assert_eq!(user_width(&rows(&[process(2.0, "bitcoind"), electrum])), 8);
+        let root = ProcSample {
+            user: "lnd".into(),
+            ..process(1.0, "lnd")
+        };
+        // Never narrower than the header.
+        assert_eq!(user_width(&rows(&[root])), 4);
+        assert_eq!(user_width(&[]), 4);
     }
 
     #[test]

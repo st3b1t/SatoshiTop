@@ -4,16 +4,42 @@
 
 use malevich::Color;
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Layout as RowLayout, Rect};
 use ratatui::style::{Color as TextColor, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
 use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, title, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
+use crate::util::human::human_count;
 
 pub const TITLE: &str = "Blocks";
+/// Label of the row above the bars.
+const DIFFICULTY: &str = "Difficulty: ";
+/// Color of [`DIFFICULTY`].
+const DIFFICULTY_COLOR: TextColor = TextColor::Red;
+/// Color of the difficulty value.
+const DIFFICULTY_VALUE_COLOR: TextColor = TextColor::Yellow;
+/// Fewest inner rows that leave room for the difficulty row: it, two rows
+/// of bars and the heights.
+const DIFFICULTY_MIN_ROWS: u16 = 4;
+
+/// The row above the bars, `Difficulty: 52.35T`; `None` when the node did
+/// not give it.
+fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
+    (difficulty > 0.0).then(|| {
+        Line::from(vec![
+            Span::styled(DIFFICULTY, Style::default().fg(DIFFICULTY_COLOR)),
+            Span::styled(
+                human_count(difficulty),
+                Style::default().fg(DIFFICULTY_VALUE_COLOR),
+            ),
+        ])
+    })
+}
+
 /// The newest block, first on the left, and its height under it: the color
 /// of the outgoing traffic in the Network panel.
 const NEWEST_COLOR: Color = super::net::TX_COLOR;
@@ -82,7 +108,9 @@ pub fn render(
         frame.render_widget(panel_block(TITLE), area);
         return;
     };
-    let size_on_disk = snapshot.blockchain.as_ref().ok().map(|b| b.size_on_disk);
+    let blockchain = snapshot.blockchain.as_ref().ok();
+    let size_on_disk = blockchain.map(|b| b.size_on_disk);
+    let difficulty = blockchain.and_then(|b| difficulty_line(b.difficulty));
     let blocks = match &snapshot.blocks {
         Ok(blocks) => blocks,
         Err(e) => {
@@ -99,6 +127,16 @@ pub fn render(
     if inner.width == 0 || inner.height == 0 {
         return;
     }
+    // The difficulty row on top when there is room, the bars below it.
+    let inner = match difficulty.filter(|_| inner.height >= DIFFICULTY_MIN_ROWS) {
+        Some(line) => {
+            let [top, chart] =
+                RowLayout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(inner);
+            frame.render_widget(Paragraph::new(line), top);
+            chart
+        }
+        None => inner,
+    };
     // Newest first, so the latest block is on the left.
     let blocks_frame = blocks_frame(blocks, slide);
     let shown: Vec<BlockColumn> = blocks_frame.columns.iter().flatten().cloned().collect();
@@ -178,6 +216,27 @@ mod tests {
         assert!(text.contains(" 978655 "), "{text}");
     }
 
+    #[tokio::test]
+    async fn the_difficulty_row_only_when_there_is_room() {
+        let tall = panel(35, 10).await;
+        assert!(tall[1].starts_with("│Difficulty: 52.35T "), "{tall:#?}");
+        // Three inner rows: only the bars and their heights.
+        let short = panel(35, 5).await;
+        assert!(
+            short.iter().all(|r| !r.contains("Difficulty")),
+            "{short:#?}"
+        );
+    }
+
+    #[test]
+    fn no_difficulty_row_without_the_difficulty() {
+        assert!(difficulty_line(0.0).is_none());
+        let line = difficulty_line(1_500.0).unwrap();
+        assert_eq!(line.to_string(), "Difficulty: 1.50k");
+        assert_eq!(line.spans[0].style.fg, Some(TextColor::Red));
+        assert_eq!(line.spans[1].style.fg, Some(TextColor::Yellow));
+    }
+
     #[test]
     fn the_tx_unit_goes_where_it_would_stick_out() {
         // "3050tx" is 6 characters: with its unit on bars 7 wide or more.
@@ -200,10 +259,10 @@ mod tests {
             .unwrap();
         let buffer = terminal.backend().buffer();
         let cyan = ratatui::style::Color::Cyan;
-        // The text rows of the newest bar, the first on the left: every
-        // character is blue on the bar's own color.
+        // The text rows of the newest bar, the first on the left, below the
+        // difficulty row: every character is blue on the bar's own color.
         let mut checked = 0;
-        for y in 3..7 {
+        for y in 4..7 {
             let cells: Vec<_> = (0..41).map(|x| &buffer[(x, y)]).collect();
             let first_bar = cells.iter().position(|c| c.fg == cyan || c.bg == cyan);
             let text = cells[first_bar.unwrap()..]

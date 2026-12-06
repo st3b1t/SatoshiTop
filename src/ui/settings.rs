@@ -197,7 +197,7 @@ fn sheets(state: &AppState) -> [Sheet; 3] {
 }
 
 /// The places of the three frames in `area`, in the order of [`TITLES`]:
-/// Options at the top left, Pages below it and Layout at its right, each as
+/// Options at the top left, Layout below it and Pages at its right, each as
 /// large as its table and cut to `area`; empty when there is no room left.
 pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
     let [options, pages, layout] = sheets(state).map(|s| s.size());

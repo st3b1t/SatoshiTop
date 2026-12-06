@@ -10,7 +10,9 @@ use futures::future::{join_all, try_join3};
 use serde_json::json;
 
 use super::rpc::{RpcBackend, RpcError, call_as};
-use super::types::{BlockStats, BlockchainInfo, MempoolInfo, NetworkInfo, PeerInfo, SmartFee};
+use super::types::{
+    BlockStats, BlockchainInfo, MempoolInfo, NetTotals, NetworkInfo, PeerInfo, SmartFee,
+};
 
 /// Number of `getblockstats` fetched: the Blocks panel shows 4 blocks and uses
 /// the 5th (oldest) one only to compute the time to the next.
@@ -25,6 +27,8 @@ pub const FEE_TARGETS: [u64; 3] = [1, 3, 6];
 pub struct NodeSnapshot {
     pub blockchain: Result<BlockchainInfo, RpcError>,
     pub network: Result<NetworkInfo, RpcError>,
+    /// P2P traffic since the node started.
+    pub traffic: Result<NetTotals, RpcError>,
     /// Node uptime in seconds.
     pub uptime: Result<u64, RpcError>,
     /// When the snapshot was taken, in seconds since the Unix epoch: with
@@ -44,6 +48,7 @@ impl NodeSnapshot {
         Self {
             blockchain: Err(error.clone()),
             network: Err(error.clone()),
+            traffic: Err(error.clone()),
             uptime: Err(error.clone()),
             time: unix_now(),
             peers: Err(error.clone()),
@@ -102,8 +107,9 @@ impl<B: RpcBackend> SnapshotFetcher<B> {
         };
 
         let backend = &self.backend;
-        let (network, uptime, peers, mempool, fees, blocks) = futures::join!(
+        let (network, traffic, uptime, peers, mempool, fees, blocks) = futures::join!(
             call_as::<NetworkInfo>(backend, "getnetworkinfo", vec![]),
+            call_as::<NetTotals>(backend, "getnettotals", vec![]),
             call_as::<u64>(backend, "uptime", vec![]),
             call_as::<Vec<PeerInfo>>(backend, "getpeerinfo", vec![]),
             call_as::<MempoolInfo>(backend, "getmempoolinfo", vec![]),
@@ -117,6 +123,7 @@ impl<B: RpcBackend> SnapshotFetcher<B> {
         NodeSnapshot {
             blockchain,
             network,
+            traffic,
             uptime,
             time: unix_now(),
             peers,
@@ -214,6 +221,7 @@ mod tests {
         assert_eq!(snapshot.connection_error(), None);
         assert_eq!(snapshot.blockchain.unwrap().blocks, 978_655);
         assert!(snapshot.network.is_ok());
+        assert!(snapshot.traffic.is_ok());
         assert!(snapshot.uptime.is_ok());
         assert!(snapshot.peers.is_ok());
         assert!(snapshot.mempool.is_ok());
@@ -242,6 +250,7 @@ mod tests {
                 "getblockstats 978654",
                 "getblockstats 978655",
                 "getmempoolinfo",
+                "getnettotals",
                 "getnetworkinfo",
                 "getpeerinfo",
                 "uptime",

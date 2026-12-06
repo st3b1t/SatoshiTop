@@ -1,4 +1,5 @@
-//! Peers panel: the connected peers, most recently active first.
+//! Peers panel: the connected peers by type, outbound first, then the most
+//! recently active.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
