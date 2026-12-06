@@ -27,6 +27,9 @@ pub struct NodeSnapshot {
     pub network: Result<NetworkInfo, RpcError>,
     /// Node uptime in seconds.
     pub uptime: Result<u64, RpcError>,
+    /// When the snapshot was taken, in seconds since the Unix epoch: with
+    /// [`Self::uptime`] it gives when the node started.
+    pub time: u64,
     pub peers: Result<Vec<PeerInfo>, RpcError>,
     pub mempool: Result<MempoolInfo, RpcError>,
     /// Estimates for [`FEE_TARGETS`].
@@ -42,6 +45,7 @@ impl NodeSnapshot {
             blockchain: Err(error.clone()),
             network: Err(error.clone()),
             uptime: Err(error.clone()),
+            time: unix_now(),
             peers: Err(error.clone()),
             mempool: Err(error.clone()),
             fees: Err(error.clone()),
@@ -57,6 +61,13 @@ impl NodeSnapshot {
             .err()
             .filter(|e| e.is_connection_level())
     }
+}
+
+/// Seconds since the Unix epoch now; 0 if the clock is before it.
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Fetches snapshots from a backend, keeping the block cache between ticks.
@@ -107,6 +118,7 @@ impl<B: RpcBackend> SnapshotFetcher<B> {
             blockchain,
             network,
             uptime,
+            time: unix_now(),
             peers,
             mempool,
             fees,

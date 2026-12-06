@@ -2,7 +2,7 @@
 
 use super::snapshot::NodeSnapshot;
 use super::types::BlockchainInfo;
-use crate::util::human::{human_secs, human_subver};
+use crate::util::human::{human_date, human_secs, human_subver};
 
 /// Synchronization state of the node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +61,17 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
+/// The uptime without seconds, then the day the node started, both taken
+/// at `now`, in seconds since the Unix epoch: `1D 1h 1m 05/12/26`.
+pub fn uptime(secs: u64, now: u64) -> String {
+    let minutes = i64::try_from(secs - secs % 60).unwrap_or(i64::MAX);
+    let mut text = human_secs(minutes, false);
+    if text.is_empty() {
+        text = "0m".to_owned();
+    }
+    format!("{text} {}", human_date(now.saturating_sub(secs)))
+}
+
 /// The three lines: Status, UpTime, UAgent (the user agent of the node). A
 /// field that failed, or is empty, is unknown. The height of the chain is in
 /// the Blocks panel.
@@ -85,8 +96,7 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 3] {
                 .uptime
                 .as_ref()
                 .ok()
-                .map(|&secs| human_secs(i64::try_from(secs).unwrap_or(i64::MAX), false))
-                .filter(|s| !s.is_empty()),
+                .map(|&secs| uptime(secs, snapshot.time)),
         ),
         line(
             "UAgent",
@@ -166,6 +176,8 @@ mod tests {
         let mut snapshot = NodeSnapshot::failed(RpcError::Timeout);
         snapshot.blockchain = Ok(info(840_004, 840_004, false, 1.0));
         snapshot.uptime = Ok(90_061);
+        // 06/12/2026 12:00 UTC: the node started the day before.
+        snapshot.time = 1_796_558_400;
         snapshot.network = Ok(NetworkInfo {
             subversion: "/Satoshi:27.0.0/".into(),
             localaddresses: vec![],
@@ -179,11 +191,28 @@ mod tests {
         let values: Vec<Option<&str>> = lines.iter().map(|l| l.value.as_deref()).collect();
         assert_eq!(
             values,
-            [Some("Synched"), Some("1D 1h 1m 1s"), Some("Satoshi:27.0.0"),]
+            [
+                Some("Synched"),
+                Some("1D 1h 1m 05/12/26"),
+                Some("Satoshi:27.0.0"),
+            ]
         );
         assert_eq!(lines[0].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
         assert_eq!(labels, ["Status", "UpTime", "UAgent"]);
+    }
+
+    #[test]
+    fn uptime_without_seconds_and_the_day_of_the_start() {
+        // 06/12/2026 00:00:30 UTC.
+        let now = 1_796_515_230;
+        assert_eq!(uptime(0, now), "0m 06/12/26");
+        // Started at midnight, then one second before it.
+        assert_eq!(uptime(30, now), "0m 06/12/26");
+        assert_eq!(uptime(31, now), "0m 05/12/26");
+        assert_eq!(uptime(119, now), "1m 05/12/26");
+        // An uptime longer than the clock: the epoch, not a panic.
+        assert!(uptime(now + 1, now).ends_with(" 01/01/70"));
     }
 
     #[test]

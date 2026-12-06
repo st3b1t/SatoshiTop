@@ -85,6 +85,28 @@ pub fn human_mins(secs: i64) -> String {
     }
 }
 
+/// The UTC day of a time in seconds since the Unix epoch, as `DD/MM/YY`:
+/// `0` → `01/01/70`.
+pub fn human_date(unix_secs: u64) -> String {
+    // Days to a civil date in the proleptic Gregorian calendar, on eras of
+    // 400 years starting in March (Howard Hinnant's days_from_civil inverse).
+    let days = (unix_secs / SECS_PER_DAY as u64) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let day_of_era = days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    let month = if month_from_march < 10 {
+        month_from_march + 3
+    } else {
+        month_from_march - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    format!("{day:02}/{month:02}/{:02}", year % 100)
+}
+
 /// Formats a number of blocks as the expected time to mine them (10 minutes
 /// each): `6` → `1h`.
 pub fn human_blocks(blocks: i64, long: bool) -> String {
@@ -176,6 +198,23 @@ mod tests {
         // Exact ties round to even.
         assert_eq!(human_bytes(1250.0), "1.2KB");
         assert_eq!(human_bytes_binary(1280.0), "1.2KiB");
+    }
+
+    #[test]
+    fn human_date_formats() {
+        for (secs, date) in [
+            (0, "01/01/70"),
+            (86_399, "01/01/70"),
+            (86_400, "02/01/70"),
+            // A leap day, then the day after.
+            (951_782_400, "29/02/00"),
+            (951_868_800, "01/03/00"),
+            (1_735_689_599, "31/12/24"),
+            (1_735_689_600, "01/01/25"),
+            (1_798_761_600, "01/01/27"),
+        ] {
+            assert_eq!(human_date(secs), date, "human_date({secs})");
+        }
     }
 
     #[test]

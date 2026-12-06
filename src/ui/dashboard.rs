@@ -57,8 +57,8 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::disks::TITLE, 0, 12, 6, 8),
     cell(panels::procs::TITLE, 6, 13, 7, 7),
     cell(panels::temp::TITLE, 6, 8, 4, 5),
-    cell(panels::nodeinfo::TITLE, 10, 0, 3, 5),
-    cell(panels::fees::TITLE, 10, 5, 3, 8),
+    cell(panels::nodeinfo::TITLE, 10, 0, 3, 6),
+    cell(panels::fees::TITLE, 10, 6, 3, 7),
     cell(panels::mempool::TITLE, 13, 0, 7, 6),
     cell(panels::blocks::TITLE, 13, 6, 7, 7),
     cell(panels::peers::TITLE, 13, 13, 7, 7),
@@ -120,7 +120,9 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
         }
         panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
         panels::nodeaddress::TITLE => panels::nodeaddress::render(frame, rect, state.node.as_ref()),
-        panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
+        panels::fees::TITLE => {
+            panels::fees::render(frame, rect, state.node.as_ref(), state.linux_console)
+        }
         panels::mempool::TITLE => {
             panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
         }
