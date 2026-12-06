@@ -4,14 +4,19 @@
 //! each value is then cleaned up: matching
 //! quotes are stripped, otherwise the value ends at the first unescaped `;` or
 //! `#` (inline comment).
+//!
+//! The options are the keys of the general section, before any `[section]`.
+//! Two sections follow them, at the end of the file: `[pages]` (see
+//! [`super::pages`]) and `[layout]` (see [`super::layout`]); other sections
+//! are ignored.
 
 use std::path::{Path, PathBuf};
 
 use ini::{Ini, ParseOption};
 
 use super::{
-    ConfigError, Show, parse_bool, parse_interval, parse_port, parse_redraw, parse_show,
-    parse_timeout,
+    ConfigError, Layout, Pages, Show, layout, pages, parse_bool, parse_interval, parse_port,
+    parse_redraw, parse_show, parse_timeout,
 };
 
 /// Values read from the configuration file. Every field is optional: missing
@@ -30,6 +35,10 @@ pub struct FileValues {
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
     pub verbose: Option<bool>,
+    /// The `[pages]` section, when the file has one.
+    pub pages: Option<Pages>,
+    /// The `[layout]` section, when the file has one.
+    pub layout: Option<Layout>,
 }
 
 /// Loads the configuration file at `path`. A missing file is not an error and
@@ -46,8 +55,9 @@ pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
 }
 
 /// Parses the text of a configuration file; `path` is only used in error
-/// messages. Only keys of the general section (before any `[section]`) are
-/// read; unknown keys are ignored.
+/// messages. Unknown keys of the general section are ignored; in `[pages]`
+/// and `[layout]` they are errors, since a typo would turn off or move a
+/// page or a panel without a word.
 pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     let options = ParseOption {
         enabled_quote: false,
@@ -60,6 +70,15 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     // A repeated key keeps its last value.
     let get = |key: &str| section.get_all(key).next_back().map(clean_value);
     let source = || format!("in {}", path.display());
+    // The entries of a section, in the order of the file.
+    let entries = |name: &str| {
+        ini.section(Some(name)).map(|section| {
+            section
+                .iter()
+                .map(|(k, v)| (k.to_owned(), clean_value(v)))
+                .collect::<Vec<_>>()
+        })
+    };
 
     Ok(FileValues {
         rpcconnect: get("rpcconnect"),
@@ -85,6 +104,12 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
+            .transpose()?,
+        pages: entries("pages")
+            .map(|e| pages::parse(&e, &source()))
+            .transpose()?,
+        layout: entries("layout")
+            .map(|e| layout::parse(&e, &source()))
             .transpose()?,
     })
 }
@@ -167,14 +192,40 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_example_uncommented_gives_its_values() {
-        let text: String = EXAMPLE
-            .lines()
+    /// Where the example layouts start in the example file.
+    const EXAMPLE_LAYOUTS: &str = "## Example layouts";
+
+    /// `text` uncommented: lines with one `#` become values, lines with two
+    /// are dropped.
+    fn uncomment(text: &str) -> String {
+        text.lines()
             .filter(|l| !l.starts_with("##") && l.len() > 1)
             .map(|l| format!("{}\n", l.trim_start_matches('#')))
-            .collect();
-        let values = parse_ok(&text);
+            .collect()
+    }
+
+    #[test]
+    fn the_example_layouts_are_valid() {
+        let (_, layouts) = EXAMPLE.split_once(EXAMPLE_LAYOUTS).unwrap();
+        let blocks: Vec<&str> = layouts.split("#[layout]").skip(1).collect();
+        assert_eq!(blocks.len(), 4);
+        for block in blocks {
+            let text = format!("[layout]\n{}", uncomment(block));
+            // Every panel written, so none stays on at its default place.
+            assert_eq!(text.lines().count(), 1 + 12, "{text}");
+            let layout = parse(&text, Path::new("f"))
+                .unwrap_or_else(|e| panic!("{e}\n{text}"))
+                .layout
+                .unwrap();
+            assert_ne!(layout, Layout::default(), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_example_uncommented_gives_its_values() {
+        // The options and the default sections, not the example layouts.
+        let (options, _) = EXAMPLE.split_once(EXAMPLE_LAYOUTS).unwrap();
+        let values = parse_ok(&uncomment(options));
         assert_eq!(values.rpcconnect.as_deref(), Some("127.0.0.1"));
         assert_eq!(values.rpcport, Some(8332));
         assert_eq!(values.rpcclienttimeout, Some(5000));
@@ -192,6 +243,37 @@ mod tests {
         assert_eq!(
             values.show.map(|s| s.to_string()).as_deref(),
             Some("mempool")
+        );
+        assert_eq!(values.pages, Some(Pages::default()));
+        assert_eq!(values.layout, Some(Layout::default()));
+    }
+
+    #[test]
+    fn the_sections_after_the_options() {
+        let values = parse_ok(
+            "rpcport = 8333\n\
+             [pages]\n\
+             tor = on ; comment\n\
+             [layout]\n\
+             ram = off 0 8 6 4 # comment\n",
+        );
+        assert_eq!(values.rpcport, Some(8333));
+        let pages = values.pages.unwrap();
+        assert!(pages.is_on(crate::ui::menu::Tab::Tor));
+        assert!(!values.layout.unwrap().is_on("Ram"));
+        // Without the sections, nothing is set.
+        assert_eq!(parse_ok("rpcport = 8333\n").pages, None);
+        let err = parse(
+            "[layout]\ncpuu = on 0 0 6 8\n",
+            Path::new("/home/u/.satoprc"),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.starts_with(
+                "invalid [layout] key 'cpuu' in /home/u/.satoprc: expected one of cpu,"
+            ),
+            "{err}"
         );
     }
 
@@ -249,7 +331,7 @@ mod tests {
             err.to_string(),
             "invalid show 'settings' in f: expected a frame or about: cpu, network, ram, \
              disks, processes, temperature, nodeinfo, fees, mempool, blocks, peers, \
-             nodeaddress, options, about"
+             nodeaddress, options, pages, layout, about"
         );
     }
 

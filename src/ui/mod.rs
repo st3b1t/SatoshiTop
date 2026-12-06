@@ -18,6 +18,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use crate::app::AppState;
+use crate::config::layout::Layout;
 use menu::Tab;
 
 /// Smallest terminal the application is drawn in: the menu row above the
@@ -141,11 +142,12 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     }
 }
 
-/// How many frames the up and down arrows go through on `tab`.
-pub fn frame_count(tab: Tab) -> usize {
+/// How many frames the up and down arrows go through on `tab`: on the
+/// dashboard, the panels of `layout` that are on.
+pub fn frame_count(tab: Tab, layout: &Layout) -> usize {
     match tab {
-        Tab::Dashboard => dashboard::PANELS.len(),
-        Tab::Settings => 1,
+        Tab::Dashboard => layout.on_cells().len(),
+        Tab::Settings => settings::TITLES.len(),
         Tab::Electrum | Tab::Tor | Tab::About => 0,
     }
 }
@@ -154,23 +156,22 @@ pub fn frame_count(tab: Tab) -> usize {
 /// down arrows go through them: [`frame_count`] of them.
 pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
-        Tab::Dashboard => dashboard::frames(page)
+        Tab::Dashboard => dashboard::frames(page, &state.layout)
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
-        Tab::Settings => vec![settings::frame_rect(page, state)],
+        Tab::Settings => settings::frame_rects(page, state).to_vec(),
         Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
     }
 }
 
 /// The position of the frame titled `title` among the [`frames`] of `tab`,
-/// in the order of a page of the size the layout is designed for.
-pub fn frame_index(tab: Tab, title: &str) -> Option<usize> {
+/// whose order does not depend on the size; `None` for a panel that is off
+/// in `layout`.
+pub fn frame_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
     match tab {
-        Tab::Dashboard => dashboard::frames(Rect::new(0, 0, 100, 36))
-            .iter()
-            .position(|(t, _)| *t == title),
-        Tab::Settings => (title == settings::OPTIONS_TITLE).then_some(0),
+        Tab::Dashboard => layout.on_cells().iter().position(|c| c.title == title),
+        Tab::Settings => settings::TITLES.iter().position(|&t| t == title),
         Tab::Electrum | Tab::Tor | Tab::About => None,
     }
 }
@@ -199,11 +200,11 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
 fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
     match state.tab {
         Tab::Dashboard => {
-            if let Some((title, _)) = dashboard::frames(page).get(i) {
+            if let Some((title, _)) = dashboard::frames(page, &state.layout).get(i) {
                 dashboard::draw_panel(frame, title, page, state);
             }
         }
-        Tab::Settings => settings::render_frame(frame, page, state),
+        Tab::Settings => settings::render_frame(frame, page, i, state),
         Tab::Electrum | Tab::Tor | Tab::About => {}
     }
 }
@@ -228,7 +229,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         height: area.height - menu::HEIGHT,
         ..area
     };
-    menu::render(frame, menu_area, state.tab);
+    menu::render(frame, menu_area, state.tab, state.pages.tabs());
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);
         highlight(frame.buffer_mut(), page);
@@ -332,6 +333,19 @@ mod tests {
     }
 
     #[test]
+    fn electrum_and_tor_are_not_in_the_menu_by_default() {
+        let rows = screen(100, 37, &state_on(Tab::Dashboard));
+        assert!(rows[0].contains("Settings") && rows[0].contains("About"));
+        assert!(!rows[0].contains("Electrum") && !rows[0].contains(" Tor "));
+        let mut state = state_on(Tab::Tor);
+        state.pages =
+            crate::config::pages::parse(&[("tor".to_owned(), "on".to_owned())], "in test").unwrap();
+        let rows = screen(100, 37, &state);
+        assert!(rows[0].contains(" Tor ") && !rows[0].contains("Electrum"));
+        assert!(rows.join("\n").contains("monitoring tor via rpc"));
+    }
+
+    #[test]
     fn settings_shows_the_setup_of_this_instance() {
         let rows = screen(80, 24, &state_on(Tab::Settings));
         assert!(rows[1].starts_with("┌Options─"), "{}", rows[1]);
@@ -374,7 +388,11 @@ mod tests {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         for tab in Tab::ALL {
             let state = state_on(tab);
-            assert_eq!(frames(tab, page, &state).len(), frame_count(tab), "{tab:?}");
+            assert_eq!(
+                frames(tab, page, &state).len(),
+                frame_count(tab, &state.layout),
+                "{tab:?}"
+            );
         }
     }
 
@@ -382,7 +400,7 @@ mod tests {
     fn a_zoomed_frame_fills_the_page_alone() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         let mut state = state_on(Tab::Dashboard);
-        let titles = dashboard::frames(page);
+        let titles = dashboard::frames(page, &state.layout);
         state.focus = Some(8);
         state.zoomed = true;
         assert_eq!(titles[8].0, "Mempool");
@@ -411,7 +429,7 @@ mod tests {
     #[test]
     fn every_frame_zoomed_at_any_size_does_not_panic() {
         for tab in [Tab::Dashboard, Tab::Settings] {
-            for i in 0..frame_count(tab) {
+            for i in 0..frame_count(tab, &Layout::default()) {
                 let mut state = state_on(tab);
                 state.focus = Some(i);
                 state.zoomed = true;

@@ -25,7 +25,7 @@ pub struct Show {
 pub fn frame_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
-        Tab::Settings => vec![settings::OPTIONS_TITLE],
+        Tab::Settings => settings::TITLES.to_vec(),
         Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
     }
 }
@@ -37,7 +37,7 @@ pub fn frame_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell
 /// completion; a test keeps them equal to the names of [`all`].
-pub const NAMES: [&str; 14] = [
+pub const NAMES: [&str; 16] = [
     "cpu",
     "network",
     "ram",
@@ -51,6 +51,8 @@ pub const NAMES: [&str; 14] = [
     "peers",
     "nodeaddress",
     "options",
+    "pages",
+    "layout",
     "about",
 ];
 
@@ -126,7 +128,7 @@ mod tests {
         let err = parse("mempol").unwrap_err();
         assert!(err.starts_with("expected a frame or about: cpu, "), "{err}");
         assert!(
-            err.contains("nodeinfo") && err.ends_with("options, about"),
+            err.contains("nodeinfo") && err.ends_with("options, pages, layout, about"),
             "{err}"
         );
         for value in ["dashboard", "settings", "tor", "dashboard/mempool", ""] {
@@ -150,7 +152,7 @@ mod tests {
         for tab in Tab::ALL {
             assert_eq!(
                 frame_titles(tab).len(),
-                crate::ui::frame_count(tab),
+                crate::ui::frame_count(tab, &crate::config::layout::Layout::default()),
                 "{tab:?}"
             );
         }

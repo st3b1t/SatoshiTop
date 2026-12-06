@@ -1,6 +1,8 @@
-//! The Settings page, at the top left: a frame with every option, the
-//! configuration file first, the value in effect and where it comes from.
-//! Read-only for now.
+//! The Settings page: at the top left the Options frame, every option with
+//! the configuration file first, the value in effect and where it comes
+//! from; below it, side by side, the Pages and Layout frames, the `[pages]`
+//! and `[layout]` sections of the file as they are in effect. Read-only for
+//! now.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -9,25 +11,44 @@ use ratatui::text::Text;
 use ratatui::widgets::{Row, Table};
 
 use crate::app::AppState;
-use crate::config::Setting;
+use crate::config::layout::Layout;
+use crate::config::pages::Pages;
+use crate::config::{Setting, Source};
+use crate::ui::menu::Tab;
 use crate::ui::panel_block;
 
 /// Title of the frame with the options.
 pub const OPTIONS_TITLE: &str = "Options";
+/// Title of the frame with the pages, before its source.
+pub const PAGES_TITLE: &str = "Pages";
+/// Title of the frame with the layout of the dashboard, before its source.
+pub const LAYOUT_TITLE: &str = "Layout";
 
-/// Color of the option names.
+/// The titles of the frames of the page, in the order of the arrows.
+pub const TITLES: [&str; 3] = [OPTIONS_TITLE, PAGES_TITLE, LAYOUT_TITLE];
+
+/// Color of the option, page and panel names.
 const OPTION_COLOR: Color = Color::Cyan;
+
+/// Color of the rows of the pages and panels that are off.
+const OFF_COLOR: Color = Color::DarkGray;
 
 /// Column titles of the options table.
 const HEADER: [&str; 3] = ["Name", "Value", "Source"];
+/// Column titles of the pages table.
+const PAGES_HEADER: [&str; 2] = ["Page", "Active"];
+/// Column titles of the layout table: as the values of `[layout]`.
+const LAYOUT_HEADER: [&str; 6] = ["Panel", "Active", "Row", "Col", "Height", "Width"];
 
-/// Columns between two columns of the table.
+/// Columns between two columns of the options table.
 const COLUMN_SPACING: u16 = 8;
+/// Columns between two columns of the pages and layout tables.
+const SECTION_SPACING: u16 = 2;
 
-/// Blank columns inside the frame, right of its table.
+/// Blank columns inside the options frame, right of its table.
 const EXTRA_COLUMNS: u16 = 8;
 
-/// The table as text, one row of three cells per option.
+/// The options table as text, one row of three cells per option.
 pub fn rows(settings: &[Setting]) -> Vec<[String; 3]> {
     settings
         .iter()
@@ -41,58 +62,173 @@ pub fn rows(settings: &[Setting]) -> Vec<[String; 3]> {
         .collect()
 }
 
-/// Width of each column: its longest cell, title included.
-fn widths(rows: &[[String; 3]]) -> [u16; 3] {
-    std::array::from_fn(|i| {
-        rows.iter()
-            .map(|r| r[i].chars().count())
-            .chain([HEADER[i].len()])
-            .max()
-            .unwrap_or(0) as u16
-    })
+/// The pages table as text: every page of `[pages]` in menu order, `on` or
+/// `off`; not the pages apart, such as About.
+pub fn pages_rows(pages: &Pages) -> Vec<[String; 2]> {
+    Tab::configurable()
+        .map(|tab| [tab.name().to_owned(), on_off(pages.is_on(tab))])
+        .collect()
 }
 
-/// The table in its frame: the header in bold, then one row per option,
-/// its name colored.
-fn table(rows: Vec<[String; 3]>, widths: [u16; 3]) -> Table<'static> {
-    let header = Row::new(HEADER).style(Style::default().add_modifier(Modifier::BOLD));
-    let body = rows.into_iter().map(|[name, value, source]| {
-        Row::new([
-            Text::styled(name, Style::default().fg(OPTION_COLOR)),
-            Text::raw(value),
-            Text::raw(source),
-        ])
-    });
-    Table::new(body, widths.map(Constraint::Length))
-        .header(header)
-        .column_spacing(COLUMN_SPACING)
-        .block(panel_block(OPTIONS_TITLE))
+/// The layout table as text: every panel in the order of the file, `on` or
+/// `off`, then row, column, height and width.
+pub fn layout_rows(layout: &Layout) -> Vec<[String; 6]> {
+    layout
+        .slots()
+        .iter()
+        .map(|slot| {
+            let c = slot.cell;
+            [
+                crate::config::show::frame_name(c.title),
+                on_off(slot.on),
+                c.row.to_string(),
+                c.col.to_string(),
+                c.rows.to_string(),
+                c.cols.to_string(),
+            ]
+        })
+        .collect()
 }
 
-/// The frame of the options in `area`, at its top left: as wide as the
-/// table plus [`EXTRA_COLUMNS`], as tall as its rows, cut to `area`.
-pub fn frame_rect(area: Rect, state: &AppState) -> Rect {
-    let widths = widths(&rows(&state.settings));
-    // Borders take two columns and two rows; the header one more row.
-    let width = widths.iter().sum::<u16>() + 2 * COLUMN_SPACING + 2 + EXTRA_COLUMNS;
-    let height = state.settings.len() as u16 + 1 + 2;
-    Rect::new(
+fn on_off(on: bool) -> String {
+    if on { "on" } else { "off" }.to_owned()
+}
+
+/// The title of a frame with where its values come from: `Pages (file)`,
+/// `Layout (default)`.
+pub fn title(base: &str, source: Source) -> String {
+    format!("{base} ({})", source.name())
+}
+
+/// One frame of the page: a table with its header, as wide and tall as its
+/// cells.
+struct Sheet {
+    title: String,
+    header: Vec<&'static str>,
+    rows: Vec<Vec<String>>,
+    spacing: u16,
+    /// Blank columns right of the table.
+    extra: u16,
+    /// Whether the rows whose second cell is `off` are dimmed.
+    dims_off: bool,
+}
+
+impl Sheet {
+    /// Width of each column: its longest cell, title included.
+    fn widths(&self) -> Vec<u16> {
+        (0..self.header.len())
+            .map(|i| {
+                self.rows
+                    .iter()
+                    .map(|r| r[i].chars().count())
+                    .chain([self.header[i].len()])
+                    .max()
+                    .unwrap_or(0) as u16
+            })
+            .collect()
+    }
+
+    /// Columns and rows of the frame: borders, header and rows.
+    fn size(&self) -> (u16, u16) {
+        let widths = self.widths();
+        let gaps = widths.len().saturating_sub(1) as u16 * self.spacing;
+        let width = widths.iter().sum::<u16>() + gaps + 2 + self.extra;
+        (width, self.rows.len() as u16 + 1 + 2)
+    }
+
+    /// The table in its frame: the header in bold, then one row per entry,
+    /// its name colored, or the whole row dimmed when it is off.
+    fn table(self) -> Table<'static> {
+        let widths = self.widths();
+        let header = Row::new(self.header).style(Style::default().add_modifier(Modifier::BOLD));
+        let dims_off = self.dims_off;
+        let body = self.rows.into_iter().map(move |cells| {
+            if dims_off && cells.get(1).is_some_and(|c| c == "off") {
+                return Row::new(cells).style(Style::default().fg(OFF_COLOR));
+            }
+            let mut cells = cells.into_iter();
+            let name = cells.next().unwrap_or_default();
+            Row::new(
+                std::iter::once(Text::styled(name, Style::default().fg(OPTION_COLOR)))
+                    .chain(cells.map(Text::raw)),
+            )
+        });
+        Table::new(body, widths.into_iter().map(Constraint::Length))
+            .header(header)
+            .column_spacing(self.spacing)
+            .block(panel_block(self.title))
+    }
+}
+
+/// The three frames of the page, in the order of [`TITLES`].
+fn sheets(state: &AppState) -> [Sheet; 3] {
+    [
+        Sheet {
+            title: OPTIONS_TITLE.to_owned(),
+            header: HEADER.to_vec(),
+            rows: rows(&state.settings).into_iter().map(Vec::from).collect(),
+            spacing: COLUMN_SPACING,
+            extra: EXTRA_COLUMNS,
+            dims_off: false,
+        },
+        Sheet {
+            title: title(PAGES_TITLE, state.pages_source),
+            header: PAGES_HEADER.to_vec(),
+            rows: pages_rows(&state.pages)
+                .into_iter()
+                .map(Vec::from)
+                .collect(),
+            spacing: SECTION_SPACING,
+            extra: 0,
+            dims_off: true,
+        },
+        Sheet {
+            title: title(LAYOUT_TITLE, state.layout_source),
+            header: LAYOUT_HEADER.to_vec(),
+            rows: layout_rows(&state.layout)
+                .into_iter()
+                .map(Vec::from)
+                .collect(),
+            spacing: SECTION_SPACING,
+            extra: 0,
+            dims_off: true,
+        },
+    ]
+}
+
+/// The places of the three frames in `area`, in the order of [`TITLES`]:
+/// Options at the top left, Pages below it and Layout at its right, each as
+/// large as its table and cut to `area`; empty when there is no room left.
+pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
+    let [options, pages, layout] = sheets(state).map(|s| s.size());
+    let options = Rect::new(
         area.x,
         area.y,
-        width.min(area.width),
-        height.min(area.height),
-    )
+        options.0.min(area.width),
+        options.1.min(area.height),
+    );
+    let y = options.bottom();
+    let height = area.bottom() - y;
+    let pages = Rect::new(area.x, y, pages.0.min(area.width), pages.1.min(height));
+    let x = pages.right();
+    let layout = Rect::new(x, y, layout.0.min(area.right() - x), layout.1.min(height));
+    [options, pages, layout]
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
-    render_frame(frame, frame_rect(area, state), state);
+    let rects = frame_rects(area, state);
+    for (sheet, rect) in sheets(state).into_iter().zip(rects) {
+        if !rect.is_empty() {
+            frame.render_widget(sheet.table(), rect);
+        }
+    }
 }
 
-/// Draws the frame of the options in `rect`.
-pub fn render_frame(frame: &mut Frame, rect: Rect, state: &AppState) {
-    let rows = rows(&state.settings);
-    let widths = widths(&rows);
-    frame.render_widget(table(rows, widths), rect);
+/// Draws frame `i` of the page (in the order of [`TITLES`]) in `rect`.
+pub fn render_frame(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
+    if let Some(sheet) = sheets(state).into_iter().nth(i) {
+        frame.render_widget(sheet.table(), rect);
+    }
 }
 
 #[cfg(test)]
@@ -235,6 +371,85 @@ mod tests {
         assert!(lines[11].starts_with("│intervalredraw "), "{text}");
         assert!(lines[14].starts_with("│verbose "), "{text}");
         assert!(lines[15].starts_with('└'), "{text}");
-        assert!(lines[16].is_empty(), "{text}");
+        // Pages and Layout below it.
+        assert!(lines[16].starts_with("┌Pages (default)"), "{text}");
+    }
+
+    #[test]
+    fn pages_and_layout_as_in_effect() {
+        let text = "[pages]\ntor = on\n[layout]\nram = off 0 8 6 4\n";
+        let state = state(Some(text));
+        let pages = pages_rows(&state.pages);
+        assert_eq!(
+            pages,
+            [
+                ["dashboard", "on"],
+                ["electrum", "off"],
+                ["tor", "on"],
+                ["settings", "on"],
+            ]
+            .map(|r| r.map(str::to_owned))
+        );
+        let layout = layout_rows(&state.layout);
+        assert_eq!(layout.len(), 12);
+        assert_eq!(
+            layout[0],
+            ["cpu", "on", "0", "0", "6", "8"].map(str::to_owned)
+        );
+        assert_eq!(
+            layout[2],
+            ["ram", "off", "0", "8", "6", "4"].map(str::to_owned)
+        );
+        assert_eq!(layout[11][0], "nodeaddress");
+        assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
+        assert_eq!(
+            title(LAYOUT_TITLE, AppState::for_tests().layout_source),
+            "Layout (default)"
+        );
+    }
+
+    #[test]
+    fn pages_and_layout_side_by_side_below_the_options() {
+        let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
+        let area = Rect::new(0, 1, 100, 36);
+        let [options, pages, layout] = frame_rects(area, &state);
+        assert_eq!((options.x, options.y), (0, 1));
+        assert_eq!((pages.x, pages.y), (0, options.bottom()));
+        assert_eq!((layout.x, layout.y), (pages.right(), options.bottom()));
+        // Borders, header and the rows: 4 pages, 12 panels.
+        assert_eq!((pages.height, layout.height), (7, 15));
+        assert!(!options.intersects(pages) && !pages.intersects(layout));
+        let lines = page(&state);
+        let text = lines.join("\n");
+        let row = options.bottom() as usize - 1;
+        assert!(lines[row].contains("┌Layout (file)"), "{text}");
+        assert!(text.contains("│Page       Active│"), "{text}");
+        assert!(
+            text.contains("Panel        Active  Row  Col  Height  Width"),
+            "{text}"
+        );
+        // Small: what does not fit is cut, never past the area.
+        for (w, h) in [(40, 12), (80, 23), (10, 3), (0, 0)] {
+            let area = Rect::new(0, 0, w, h);
+            for rect in frame_rects(area, &state) {
+                assert!(rect.right() <= w && rect.bottom() <= h, "{w}x{h} {rect:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn panels_that_are_off_are_dimmed() {
+        let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
+        let mut terminal = Terminal::new(TestBackend::new(100, 36)).unwrap();
+        terminal
+            .draw(|frame| render(frame, frame.area(), &state))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let [_, _, layout] = frame_rects(Rect::new(0, 0, 100, 36), &state);
+        // Header, then cpu, network, ram.
+        let (cpu, ram) = (layout.y + 2, layout.y + 4);
+        assert_eq!(buffer[(layout.x + 1, ram)].symbol(), "r");
+        assert_eq!(buffer[(layout.x + 1, ram)].fg, OFF_COLOR);
+        assert_eq!(buffer[(layout.x + 1, cpu)].fg, OPTION_COLOR);
     }
 }

@@ -7,6 +7,9 @@
 3. environment variables
 4. command-line options
 
+The pages of the menu and the layout of the dashboard are set only in the
+file, in its [`[pages]`](#pages) and [`[layout]`](#dashboard-layout) sections.
+
 Run `satop --help` for the short version of this page.
 The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
 
@@ -27,7 +30,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `blocks`, `peers`, `nodeaddress`, `options`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
+| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -110,6 +113,78 @@ satop --confgen
 writes the commented example [src/config/dot.satoprc.example](../src/config/dot.satoprc.example) to the
 configuration file path (`$HOME/.satoprc`, or the path given by `--conf`/`CONF`) with permissions `0600`, since it may hold a
 password. If the file already exists, `satop` asks before overwriting it; only the answer `y` overwrites.
+
+## Pages
+
+The `[pages]` section turns the pages of the menu on or off. Electrum and Tor
+are not written yet and are off by default; the dashboard is always on. About
+is a page apart, always shown: it is not part of `[pages]`, and an `about`
+line is ignored. Only the pages to change need a line:
+
+```ini
+[pages]
+tor = on          # shown, with its placeholder
+settings = off    # no Settings tab
+```
+
+Values are `on` or `off` (also `true`/`false`, `yes`/`no`, `1`/`0`). The menu
+keeps its order, and `←` `→` go only through the pages that are on. `--show`
+with a frame of a page that is off stops `satop` with an error.
+
+## Dashboard layout
+
+The `[layout]` section turns the panels of the dashboard on or off and places
+them on a grid of 20 rows by 20 columns. Each line is a panel, named as for
+`--show` (see [Starting on a frame](ui.md#starting-on-a-frame)), then `on` or `off`, the row and column of its top left
+cell, its height and its width, in cells. These are the defaults:
+
+```ini
+[layout]
+cpu         = on 0  0  6 8
+network     = on 6  0  4 8
+ram         = on 0  8  6 4
+disks       = on 0  12 6 8
+processes   = on 6  13 7 7
+temperature = on 6  8  4 5
+nodeinfo    = on 10 0  3 5
+fees        = on 10 5  3 8
+mempool     = on 13 0  7 6
+blocks      = on 13 6  7 7
+peers       = on 13 13 7 7
+nodeaddress = on 20 6  1 14
+```
+
+- Only the panels to change need a line; the others keep their place.
+- A panel that is off keeps the numbers written after `off`: `on` brings it
+  back there. Its place, and any cell no panel covers, stays empty.
+- Panels that are on must not overlap.
+- `nodeaddress` sits on row 20, below the grid, with height 1: its line of
+  text keeps a fixed height of 3 rows at the bottom of the screen, under its
+  columns. Panels on the last row of the grid beside it reach down to the
+  bottom. With `nodeaddress` off, the grid takes the whole height.
+- The rows and columns of the grid share the screen, so a panel grows and
+  shrinks with the terminal.
+
+For example, Cpu and Disks swapped and Ram off, its place left empty:
+
+```ini
+[layout]
+cpu   = on  0 12 6 8
+disks = on  0 0  6 8
+ram   = off 0 8  6 4
+```
+
+### Rules of the sections
+
+- `[pages]` and `[layout]` go at the end of the file, after the options:
+  every key after a `[section]` line belongs to that section.
+- They are set only in the file: there is no option or environment variable
+  for them.
+- An unknown key, a wrong value or overlapping panels stop `satop` with an
+  error that names the file, as for the options. Unknown keys before the
+  sections are ignored instead: in a section, a typo would turn off or move
+  something without a word.
+- The [Settings](ui.md#settings) page shows both sections in its Pages and Layout frames; `--verbose` prints every page that is on and every panel with its line.
 
 ## Examples
 

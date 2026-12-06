@@ -9,6 +9,8 @@ pub mod auth;
 pub mod cli;
 pub mod completion;
 pub mod file;
+pub mod layout;
+pub mod pages;
 pub mod show;
 
 use std::fmt;
@@ -20,6 +22,8 @@ use serde::{Serialize, Serializer};
 
 pub use cli::Cli;
 pub use file::FileValues;
+pub use layout::Layout;
+pub use pages::Pages;
 pub use show::Show;
 
 /// Default configuration file, relative to `$HOME`.
@@ -73,6 +77,12 @@ pub struct Config {
     /// dashboard.
     pub show: Option<Show>,
     pub verbose: bool,
+    /// The pages in the menu: the `[pages]` section of the file, or the
+    /// default.
+    pub pages: Pages,
+    /// The panels of the dashboard that are on, and their places: the
+    /// `[layout]` section of the file, or the default.
+    pub layout: Layout,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
     pub sources: [Source; 12],
@@ -197,6 +207,8 @@ impl Config {
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
+            pages: file.pages.unwrap_or_default(),
+            layout: file.layout.unwrap_or_default(),
             sources,
             conf_source: Source::of((cli.conf.is_some(), false), cli.from_env.contains(&"conf")),
         }
@@ -246,12 +258,53 @@ impl Config {
             .collect()
     }
 
+    /// [`Source::File`] when the file has a `[pages]` section, otherwise
+    /// [`Source::Default`].
+    pub fn pages_source(&self) -> Source {
+        self.section_source(|f| f.pages.is_some())
+    }
+
+    /// [`Source::File`] when the file has a `[layout]` section, otherwise
+    /// [`Source::Default`].
+    pub fn layout_source(&self) -> Source {
+        self.section_source(|f| f.layout.is_some())
+    }
+
+    fn section_source(&self, in_file: fn(&FileValues) -> bool) -> Source {
+        if self.file.as_ref().is_some_and(in_file) {
+            Source::File
+        } else {
+            Source::Default
+        }
+    }
+
+    /// An error if `show` names a page that is off in `[pages]`, or a panel
+    /// that is off in `[layout]`.
+    pub fn check_show(&self) -> Result<(), ConfigError> {
+        let Some(show) = self.show else {
+            return Ok(());
+        };
+        let source = self.sources[OPTIONS.iter().position(|&o| o == "show").unwrap_or(0)];
+        let from = format!("from {}", source.name());
+        if !self.pages.is_on(show.tab) {
+            let expected = format!("the {} page is off in [pages]", show.tab.name());
+            return Err(invalid("show", &show.to_string(), &from, &expected));
+        }
+        if show.tab == crate::ui::menu::Tab::Dashboard && !self.layout.is_on(show.frame) {
+            let expected = format!("{show} is off in [layout]");
+            return Err(invalid("show", &show.to_string(), &from, &expected));
+        }
+        Ok(())
+    }
+
     /// Resolves the configuration file against `home`, reads it if it exists
     /// and merges it with the command line.
     pub fn load(cli: &Cli, home: &Path) -> Result<Self, ConfigError> {
         let conf = conf_path(cli, home);
         let file = file::load(&conf)?;
-        Ok(Self::merge(cli, file.as_ref(), conf))
+        let config = Self::merge(cli, file.as_ref(), conf);
+        config.check_show()?;
+        Ok(config)
     }
 
     /// HTTP timeout, `None` when disabled.
@@ -552,6 +605,68 @@ mod tests {
         );
         // Not set anywhere: the whole dashboard.
         assert_eq!(shown(&Cli::default(), None), (None, Some(Source::Default)));
+    }
+
+    #[test]
+    fn show_must_name_a_page_and_a_panel_that_are_on() {
+        let text = "[pages]\nsettings = off\n[layout]\nram = off 0 8 6 4\n";
+        let file = file::parse(text, Path::new("f")).unwrap();
+        let check = |name: &str, from_env: bool| {
+            let cli = Cli {
+                show: Some(show::parse(name).unwrap()),
+                from_env: if from_env { vec!["show"] } else { vec![] },
+                ..Cli::default()
+            };
+            Config::merge(&cli, Some(&file), home()).check_show()
+        };
+        assert_eq!(
+            check("options", false).unwrap_err().to_string(),
+            "invalid show 'options' from command line: the settings page is off in [pages]"
+        );
+        assert_eq!(
+            check("ram", true).unwrap_err().to_string(),
+            "invalid show 'ram' from environment: ram is off in [layout]"
+        );
+        assert!(check("cpu", false).is_ok() && check("about", false).is_ok());
+        // Electrum and Tor have no frames, so --show cannot name them.
+        assert!(defaults().check_show().is_ok());
+    }
+
+    #[test]
+    fn pages_and_layout_come_only_from_the_file() {
+        let config = defaults();
+        assert_eq!(config.pages, Pages::default());
+        assert!(config.layout.is_default());
+        assert_eq!(
+            (config.pages_source(), config.layout_source()),
+            (Source::Default, Source::Default)
+        );
+        // Not among the options.
+        assert!(
+            config
+                .settings()
+                .iter()
+                .all(|s| s.option != "pages" && s.option != "layout")
+        );
+        // Only one of the two sections.
+        let file = file::parse("[pages]\ntor = on\n", Path::new("f")).unwrap();
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(
+            (config.pages_source(), config.layout_source()),
+            (Source::File, Source::Default)
+        );
+        let text = "[pages]\ntor = on\n[layout]\nram = off 0 8 6 4\n";
+        let file = file::parse(text, Path::new("f")).unwrap();
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(config.pages.names(), "dashboard tor settings");
+        assert!(!config.layout.is_on("Ram"));
+        assert_eq!(
+            (config.pages_source(), config.layout_source()),
+            (Source::File, Source::File)
+        );
+        let json = config.verbose_json();
+        assert!(json.contains(r#""ram": "off 0 8 6 4""#), "{json}");
+        assert!(json.contains(r#""tor","#), "{json}");
     }
 
     #[test]

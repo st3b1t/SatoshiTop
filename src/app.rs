@@ -20,7 +20,9 @@ use tokio::time::{Interval, MissedTickBehavior};
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
-use crate::config::{Config, Setting};
+use crate::config::layout::Layout;
+use crate::config::pages::Pages;
+use crate::config::{Config, Setting, Source};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
@@ -71,6 +73,14 @@ pub struct AppState {
     pub node_address: String,
     /// Every option in effect, with its source, for the Settings page.
     pub settings: Vec<Setting>,
+    /// The pages in the menu.
+    pub pages: Pages,
+    /// The panels of the dashboard that are on, and their places.
+    pub layout: Layout,
+    /// Whether the pages and the layout come from the file or are the
+    /// default, for the Settings page.
+    pub pages_source: Source,
+    pub layout_source: Source,
     /// The page selected in the menu.
     pub tab: Tab,
     /// The frame of the page picked with the up and down arrows, highlighted;
@@ -92,12 +102,18 @@ impl AppState {
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             settings: config.settings(),
+            pages: config.pages.clone(),
+            layout: config.layout.clone(),
+            pages_source: config.pages_source(),
+            layout_source: config.layout_source(),
             tab: config.show.map_or(Tab::default(), |s| s.tab),
-            focus: config.show.and_then(|s| ui::frame_index(s.tab, s.frame)),
+            focus: config
+                .show
+                .and_then(|s| ui::frame_index(s.tab, s.frame, &config.layout)),
             // The About page is shown whole: it has no frame to fill it.
             zoomed: config
                 .show
-                .is_some_and(|s| ui::frame_index(s.tab, s.frame).is_some()),
+                .is_some_and(|s| ui::frame_index(s.tab, s.frame, &config.layout).is_some()),
             linux_console: false,
         }
     }
@@ -134,13 +150,14 @@ impl AppState {
         self.block_slide.is_some()
     }
 
-    /// Selects the tab on the left (`forward` false) or on the right, with
-    /// no frame highlighted.
+    /// Selects the tab on the left (`forward` false) or on the right among
+    /// the pages that are on, with no frame highlighted.
     pub fn move_tab(&mut self, forward: bool) {
+        let tabs = self.pages.tabs();
         self.tab = if forward {
-            self.tab.next()
+            self.tab.next(tabs)
         } else {
-            self.tab.prev()
+            self.tab.prev(tabs)
         };
         self.focus = None;
         self.zoomed = false;
@@ -163,7 +180,7 @@ impl AppState {
 
     /// Highlights the next frame of the page (`forward`) or the previous one.
     pub fn move_focus(&mut self, forward: bool) {
-        self.focus = next_focus(self.focus, ui::frame_count(self.tab), forward);
+        self.focus = next_focus(self.focus, ui::frame_count(self.tab, &self.layout), forward);
     }
 
     /// A state with the default cadences, for view tests.
@@ -595,6 +612,35 @@ mod tests {
             (state.tab, state.focus, state.zoomed),
             (Tab::Dashboard, None, false)
         );
+    }
+
+    #[test]
+    fn the_arrows_go_only_through_the_pages_that_are_on() {
+        let mut state = AppState::for_tests();
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            state.move_tab(true);
+            seen.push(state.tab);
+        }
+        assert_eq!(
+            seen,
+            [Tab::Settings, Tab::About, Tab::Dashboard, Tab::Settings]
+        );
+    }
+
+    #[test]
+    fn the_arrows_skip_the_panels_that_are_off() {
+        let entries = [("ram".to_owned(), "off 0 8 6 4".to_owned())];
+        let mut state = AppState::for_tests();
+        state.layout = crate::config::layout::parse(&entries, "in test").unwrap();
+        state.move_focus(true);
+        state.move_focus(true);
+        // Cpu, then Disks: Ram is off.
+        assert_eq!(state.focus, Some(1));
+        let page = ratatui::layout::Rect::new(0, 1, 100, 36);
+        let frames = crate::ui::dashboard::frames(page, &state.layout);
+        assert_eq!(frames[1].0, "Disks");
+        assert_eq!(ui::frame_count(Tab::Dashboard, &state.layout), 11);
     }
 
     #[test]

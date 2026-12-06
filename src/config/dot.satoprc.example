@@ -35,9 +35,102 @@
 #
 ## Start with one frame filling its page, or on the About page with about (SHOW).
 ## Possible values: cpu, network, ram, disks, processes, temperature, nodeinfo,
-## fees, mempool, blocks, peers, nodeaddress, options, about
+## fees, mempool, blocks, peers, nodeaddress, options, pages, layout, about
 #show=mempool
 #
 ## Print the final configuration as JSON on stderr at start (VERBOSE)
 #verbose=false
+#
+## The two sections below go at the end of the file, after the options:
+## every key after [pages] or [layout] belongs to that section. They can be
+## set only in this file.
+#
+## Pages in the menu, on or off; the dashboard is always on, electrum and
+## tor are not written yet. About is always shown and is not set here.
+#[pages]
+#electrum = off
+#tor = off
+#settings = on
+#
+## Panels of the dashboard: on|off row column height width, on a grid of 20
+## rows by 20 columns; nodeaddress sits on row 20, below the grid, 3 lines
+## high. The place of a panel that is off stays empty; panels that are on
+## must not overlap.
+#[layout]
+#cpu         = on 0  0  6 8
+#network     = on 6  0  4 8
+#ram         = on 0  8  6 4
+#disks       = on 0  12 6 8
+#processes   = on 6  13 7 7
+#temperature = on 6  8  4 5
+#nodeinfo    = on 10 0  3 5
+#fees        = on 10 5  3 8
+#mempool     = on 13 0  7 6
+#blocks      = on 13 6  7 7
+#peers       = on 13 13 7 7
+#nodeaddress = on 20 6  1 14
+#
+## Example layouts: copy one in place of the [layout] section above; a file
+## has only one [layout] section. Beside each one, after #, a preview of the
+## dashboard, two characters per column.
+#
+## System only: no Bitcoin panels, no Node Address.
+#[layout]
+#cpu         = on  0  0  10 10      # ┌cpu───────────────┐┌ram───┐┌disks─────┐
+#ram         = on  0  10 10 4       # │                  ││      ││          │
+#disks       = on  0  14 10 6       # │                  ││      ││          │
+#network     = on  10 0  10 10      # │                  ││      ││          │
+#temperature = on  10 10 10 4       # │                  ││      ││          │
+#processes   = on  10 14 10 6       # └──────────────────┘└──────┘└──────────┘
+#nodeinfo    = off 10 0  3  5       # ┌network───────────┐┌temper┐┌processes─┐
+#fees        = off 10 5  3  8       # │                  ││      ││          │
+#mempool     = off 13 0  7  6       # │                  ││      ││          │
+#blocks      = off 13 6  7  7       # │                  ││      ││          │
+#peers       = off 13 13 7  7       # │                  ││      ││          │
+#nodeaddress = off 20 6  1  14      # └──────────────────┘└──────┘└──────────┘
+#
+## Node only: no system panels, Node Address across the whole width.
+#[layout]
+#nodeinfo    = on  0  0  4  6       # ┌nodeinfo──┐┌fees──────────────────────┐
+#fees        = on  0  6  4  14      # └──────────┘└──────────────────────────┘
+#mempool     = on  4  0  16 6       # ┌mempool───┐┌blocks────────────────────┐
+#blocks      = on  4  6  8  14      # │          ││                          │
+#peers       = on  12 6  8  14      # │          ││                          │
+#nodeaddress = on  20 0  1  20      # │          │└──────────────────────────┘
+#cpu         = off 0  0  6  8       # │          │┌peers─────────────────────┐
+#network     = off 6  0  4  8       # │          ││                          │
+#ram         = off 0  8  6  4       # │          ││                          │
+#disks       = off 0  12 6  8       # └──────────┘└──────────────────────────┘
+#processes   = off 6  13 7  7       # ┌nodeaddress───────────────────────────┐
+#temperature = off 6  8  4  5       # └──────────────────────────────────────┘
+#
+## Bitcoin on top, system below.
+#[layout]
+#nodeinfo    = on  0  0  4  5       # ┌nodeinfo┐┌fees──────────┐┌peers───────┐
+#fees        = on  0  5  4  8       # └────────┘└──────────────┘│            │
+#peers       = on  0  13 10 7       # ┌mempool───┐┌blocks──────┐│            │
+#mempool     = on  4  0  6  6       # │          ││            ││            │
+#blocks      = on  4  6  6  7       # └──────────┘└────────────┘└────────────┘
+#cpu         = on  10 0  6  8       # ┌cpu───────────┐┌ram───┐┌disks─────────┐
+#ram         = on  10 8  6  4       # │              ││      ││              │
+#disks       = on  10 12 6  8       # └──────────────┘└──────┘└──────────────┘
+#network     = on  16 0  4  8       # ┌network───────┐┌temperat┐┌processes───┐
+#temperature = on  16 8  4  5       # └──────────────┘└────────┘└────────────┘
+#processes   = on  16 13 4  7       #             ┌nodeaddress───────────────┐
+#nodeaddress = on  20 6  1  14      #             └──────────────────────────┘
+#
+## Essentials: Cpu, Mempool and Blocks, the others off.
+#[layout]
+#cpu         = on  0  0  10 10      # ┌cpu───────────────┐┌mempool───────────┐
+#mempool     = on  0  10 10 10      # │                  ││                  │
+#blocks      = on  10 0  10 20      # │                  ││                  │
+#network     = off 6  0  4  8       # │                  ││                  │
+#ram         = off 0  8  6  4       # │                  ││                  │
+#disks       = off 0  12 6  8       # └──────────────────┘└──────────────────┘
+#processes   = off 6  13 7  7       # ┌blocks────────────────────────────────┐
+#temperature = off 6  8  4  5       # │                                      │
+#nodeinfo    = off 10 0  3  5       # │                                      │
+#fees        = off 10 5  3  8       # │                                      │
+#peers       = off 13 13 7  7       # │                                      │
+#nodeaddress = off 20 6  1  14      # └──────────────────────────────────────┘
 #

@@ -106,9 +106,12 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 1. Create `src/ui/panels/<name>.rs` with a `TITLE` constant and a
    `render(frame, area, …)` function; declare it in `src/ui/panels/mod.rs`.
 2. Give it a cell in `PANELS` in `src/ui/dashboard.rs` (row, column, row span,
-   column span on the 20x20 grid) and a branch in the `match` of `draw_panel`.
-   Other cells may need to shrink: the dashboard tests check that the panels
-   cover the screen without gaps or overlaps. The arrows and `Enter` then
+   column span on the 20x20 grid): its default place, which `[layout]` in
+   `~/.satoprc` may change (`src/config/layout.rs`). Add a branch in the
+   `match` of `draw_panel`, its line in `src/config/dot.satoprc.example` and
+   its name in `NAMES` of `src/config/show.rs`. Other cells may need to
+   shrink: the dashboard tests check that the default layout covers the
+   screen without gaps or overlaps. The arrows and `Enter` then
    reach it with no other change (see [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)).
 3. Show an empty `panel_block(TITLE)` until the data arrives, and the error in
    red if its field of the snapshot failed, like the other Bitcoin panels.
