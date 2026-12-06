@@ -321,7 +321,7 @@ mod tests {
         );
         let console = dashboard_with_data(true).await;
         assert_eq!(missing(&console), 0, "{console}");
-        assert!(console.contains("UAgent: Satoshi:22.0.0"), "{console}");
+        assert!(console.contains("UserAgent: Satoshi:22.0.0"), "{console}");
     }
 
     #[test]
@@ -401,9 +401,9 @@ mod tests {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         let mut state = state_on(Tab::Dashboard);
         let titles = dashboard::frames(page, &state.layout);
-        state.focus = Some(8);
+        state.focus = Some(9);
         state.zoomed = true;
-        assert_eq!(titles[8].0, "Mempool");
+        assert_eq!(titles[9].0, "Mempool");
         let mut terminal = Terminal::new(TestBackend::new(100, 37)).unwrap();
         terminal.draw(|frame| draw(frame, &state)).unwrap();
         let buffer = terminal.backend().buffer();

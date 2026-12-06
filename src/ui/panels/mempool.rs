@@ -154,6 +154,9 @@ mod tests {
             maxmempool: 1,
             mempoolminfee: 0.0,
             total_fee: Some(8.0),
+            unbroadcastcount: None,
+            minrelaytxfee: None,
+            fullrbf: None,
         };
         let lines = styled_lines(&mempool);
         let line = &lines[0];

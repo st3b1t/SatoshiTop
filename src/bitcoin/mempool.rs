@@ -68,10 +68,26 @@ pub fn axis(maxmempool: u64, width: usize) -> [String; 2] {
 /// One part of a text line: a label and its value (`Min:`, `7 SvB`).
 pub type Part = (&'static str, String);
 
+/// Average fee rate of the waiting transactions in sat/vB, rounded down:
+/// the total of the fees over their virtual size. `None` without the total
+/// or on an empty mempool.
+pub fn average_fee(mempool: &MempoolInfo) -> Option<i64> {
+    let total = mempool.total_fee?;
+    (mempool.bytes > 0).then(|| (total * 1e8 / mempool.bytes as f64).floor() as i64)
+}
+
 /// Text lines above the bar, each made of parts written one after the other,
-/// separated by `, `; the usage percent is inside the bar. The minimum fee
-/// rate and the total of the fees share one line: `Min: 7 SvB, Tot: 8.0 BTC`.
+/// separated by `, `; the usage percent is inside the bar. In order, so that
+/// the last ones go first on a short panel:
+/// - `Unconfirmed: 70853 TXs`;
+/// - `Unbroadcast: 0 TXs`, when the node gives it;
+/// - `Min: 7 SvB, Tot: 8.0 BTC`, the total when the node gives it;
+/// - `Avg: 10 SvB`, when there is a total and a mempool.
 pub fn lines(mempool: &MempoolInfo) -> Vec<Vec<Part>> {
+    let mut lines = vec![vec![("Unconfirmed:", format!("{} TXs", mempool.size))]];
+    if let Some(count) = mempool.unbroadcastcount {
+        lines.push(vec![("Unbroadcast:", format!("{count} TXs"))]);
+    }
     let mut fees = vec![(
         "Min:",
         format!("{} SvB", virtual_bytes(mempool.mempoolminfee)),
@@ -79,10 +95,11 @@ pub fn lines(mempool: &MempoolInfo) -> Vec<Vec<Part>> {
     if let Some(total) = mempool.total_fee {
         fees.push(("Tot:", format!("{total:.1} BTC")));
     }
-    vec![
-        vec![("Unconfirmed:", format!("{} TXs", mempool.size))],
-        fees,
-    ]
+    lines.push(fees);
+    if let Some(average) = average_fee(mempool) {
+        lines.push(vec![("Avg:", format!("{average} SvB"))]);
+    }
+    lines
 }
 
 /// A line as plain text: `Min: 7 SvB, Tot: 8.0 BTC`.
@@ -107,6 +124,9 @@ mod tests {
             maxmempool: 300_000_000,
             mempoolminfee: 0.00007758,
             total_fee: Some(7.99827001),
+            unbroadcastcount: Some(0),
+            minrelaytxfee: None,
+            fullrbf: None,
         }
     }
 
@@ -119,13 +139,37 @@ mod tests {
     #[test]
     fn detail_lines() {
         let text: Vec<String> = lines(&fake()).iter().map(|l| line_text(l)).collect();
-        assert_eq!(text, ["Unconfirmed: 70853 TXs", "Min: 7 SvB, Tot: 8.0 BTC"]);
-        // Without the total, older nodes: only the minimum.
+        assert_eq!(
+            text,
+            [
+                "Unconfirmed: 70853 TXs",
+                "Unbroadcast: 0 TXs",
+                "Min: 7 SvB, Tot: 8.0 BTC",
+                "Avg: 10 SvB",
+            ]
+        );
+        // Older nodes, without the total and the unbroadcast count: only
+        // the count and the minimum.
         let older = MempoolInfo {
             total_fee: None,
+            unbroadcastcount: None,
             ..fake()
         };
-        assert_eq!(line_text(&lines(&older)[1]), "Min: 7 SvB");
+        let text: Vec<String> = lines(&older).iter().map(|l| line_text(l)).collect();
+        assert_eq!(text, ["Unconfirmed: 70853 TXs", "Min: 7 SvB"]);
+    }
+
+    #[test]
+    fn average_fee_of_the_waiting_transactions() {
+        assert_eq!(average_fee(&fake()), Some(10));
+        let empty = MempoolInfo {
+            size: 0,
+            bytes: 0,
+            total_fee: Some(0.0),
+            ..fake()
+        };
+        assert_eq!(average_fee(&empty), None);
+        assert!(lines(&empty).iter().all(|l| l[0].0 != "Avg:"));
     }
 
     #[test]

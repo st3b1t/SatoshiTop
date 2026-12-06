@@ -85,6 +85,17 @@ pub fn human_mins(secs: i64) -> String {
     }
 }
 
+/// A fee rate in BTC/kvB as sat/vB text, with one decimal only when it is
+/// not whole: `0.00001` → `1 SvB`, `0.000001` → `0.1 SvB`.
+pub fn fee_rate_text(btc_per_kvb: f64) -> String {
+    let tenths = (btc_per_kvb * 1_000_000.0).round() as i64;
+    if tenths % 10 == 0 {
+        format!("{} SvB", tenths / 10)
+    } else {
+        format!("{}.{} SvB", tenths / 10, tenths % 10)
+    }
+}
+
 /// The UTC day of a time in seconds since the Unix epoch, as `DD/MM/YY`:
 /// `0` → `01/01/70`.
 pub fn human_date(unix_secs: u64) -> String {
@@ -198,6 +209,15 @@ mod tests {
         // Exact ties round to even.
         assert_eq!(human_bytes(1250.0), "1.2KB");
         assert_eq!(human_bytes_binary(1280.0), "1.2KiB");
+    }
+
+    #[test]
+    fn fee_rate_text_formats() {
+        assert_eq!(fee_rate_text(0.00001), "1 SvB");
+        assert_eq!(fee_rate_text(0.000001), "0.1 SvB");
+        assert_eq!(fee_rate_text(0.0000155), "1.6 SvB");
+        assert_eq!(fee_rate_text(0.0001), "10 SvB");
+        assert_eq!(fee_rate_text(0.0), "0 SvB");
     }
 
     #[test]

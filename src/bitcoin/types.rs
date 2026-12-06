@@ -66,6 +66,17 @@ pub struct MempoolInfo {
     /// Added in Bitcoin Core 0.21.
     #[serde(default)]
     pub total_fee: Option<f64>,
+    /// Transactions of this node no peer has confirmed receiving yet. Added
+    /// in Bitcoin Core 0.21.
+    #[serde(default)]
+    pub unbroadcastcount: Option<u64>,
+    /// Lowest fee rate the node relays, in BTC/kvB.
+    #[serde(default)]
+    pub minrelaytxfee: Option<f64>,
+    /// True if the node replaces transactions without their signaling it:
+    /// the `-mempoolfullrbf` option. Added in Bitcoin Core 24.0.
+    #[serde(default)]
+    pub fullrbf: Option<bool>,
 }
 
 /// `estimatesmartfee`. The node omits `feerate` (and sets `errors`) when it

@@ -79,6 +79,9 @@ mod tests {
             maxmempool: 1,
             mempoolminfee: minfee,
             total_fee: None,
+            unbroadcastcount: None,
+            minrelaytxfee: None,
+            fullrbf: None,
         }
     }
 

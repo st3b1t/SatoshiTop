@@ -605,8 +605,8 @@ mod tests {
         };
         assert_eq!(start("options"), (Tab::Settings, Some(0), true));
         assert_eq!(start("about"), (Tab::About, None, false));
-        // Mempool is the ninth frame of the dashboard in reading order.
-        assert_eq!(start("mempool"), (Tab::Dashboard, Some(8), true));
+        // Mempool is the tenth frame of the dashboard in reading order.
+        assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));
         let state = AppState::for_tests();
         assert_eq!(
             (state.tab, state.focus, state.zoomed),

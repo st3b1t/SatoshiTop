@@ -2,7 +2,7 @@
 
 use super::snapshot::NodeSnapshot;
 use super::types::BlockchainInfo;
-use crate::util::human::{human_date, human_secs, human_subver};
+use crate::util::human::{fee_rate_text, human_date, human_secs, human_subver};
 
 /// Synchronization state of the node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,11 +72,14 @@ pub fn uptime(secs: u64, now: u64) -> String {
     format!("{text} {}", human_date(now.saturating_sub(secs)))
 }
 
-/// The three lines: Status, UpTime, UAgent (the user agent of the node). A
-/// field that failed, or is empty, is unknown. The height of the chain is in
-/// the Blocks panel.
-pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 3] {
+/// The five lines: Status, UpTime, UserAgent (the user agent of the node), then
+/// the relay policy: minrelaytxfee, the lowest fee rate the node relays, and
+/// mempoolfullrbf, `on` if it replaces any transaction paying more, `off` if
+/// only those that signal it. A field that failed, or is empty, is unknown. The
+/// height of the chain is in the Blocks panel.
+pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
     let blockchain = snapshot.blockchain.as_ref().ok();
+    let mempool = snapshot.mempool.as_ref().ok();
     let network = snapshot.network.as_ref().ok();
     let status = blockchain.map(NodeStatus::of);
     let line = |label, value: Option<String>| NodeLine {
@@ -99,10 +102,20 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 3] {
                 .map(|&secs| uptime(secs, snapshot.time)),
         ),
         line(
-            "UAgent",
+            "UserAgent",
             network
                 .map(|n| human_subver(&n.subversion))
                 .filter(|s| !s.is_empty()),
+        ),
+        line(
+            "minrelaytxfee",
+            mempool.and_then(|m| m.minrelaytxfee).map(fee_rate_text),
+        ),
+        line(
+            "mempoolfullrbf",
+            mempool
+                .and_then(|m| m.fullrbf)
+                .map(|full| if full { "on" } else { "off" }.to_owned()),
         ),
     ]
 }
@@ -111,7 +124,7 @@ pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 3] {
 mod tests {
     use super::*;
     use crate::bitcoin::rpc::RpcError;
-    use crate::bitcoin::types::NetworkInfo;
+    use crate::bitcoin::types::{MempoolInfo, NetworkInfo};
 
     fn info(blocks: u64, headers: u64, ibd: bool, progress: f64) -> BlockchainInfo {
         BlockchainInfo {
@@ -182,7 +195,17 @@ mod tests {
             subversion: "/Satoshi:27.0.0/".into(),
             localaddresses: vec![],
         });
+        snapshot.mempool = Ok(mempool(r#""minrelaytxfee":0.00001,"fullrbf":true"#));
         snapshot
+    }
+
+    /// A `getmempoolinfo` answer with the required fields and `extra` ones.
+    fn mempool(extra: &str) -> MempoolInfo {
+        let comma = if extra.is_empty() { "" } else { "," };
+        serde_json::from_str(&format!(
+            r#"{{"size":1,"bytes":1,"maxmempool":1{comma}{extra}}}"#
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -195,11 +218,35 @@ mod tests {
                 Some("Synched"),
                 Some("1D 1h 1m 05/12/26"),
                 Some("Satoshi:27.0.0"),
+                Some("1 SvB"),
+                Some("on"),
             ]
         );
         assert_eq!(lines[0].status, Some(NodeStatus::Synched));
         let labels: Vec<&str> = lines.iter().map(|l| l.label).collect();
-        assert_eq!(labels, ["Status", "UpTime", "UAgent"]);
+        assert_eq!(
+            labels,
+            [
+                "Status",
+                "UpTime",
+                "UserAgent",
+                "minrelaytxfee",
+                "mempoolfullrbf"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_relay_policy_from_the_mempool() {
+        let mut snapshot = snapshot();
+        snapshot.mempool = Ok(mempool(r#""minrelaytxfee":0.000001,"fullrbf":false"#));
+        let lines = node_lines(&snapshot);
+        assert_eq!(lines[3].value.as_deref(), Some("0.1 SvB"));
+        assert_eq!(lines[4].value.as_deref(), Some("off"));
+        // Older nodes, without the fields.
+        snapshot.mempool = Ok(mempool(""));
+        let lines = node_lines(&snapshot);
+        assert_eq!((&lines[3].value, &lines[4].value), (&None, &None));
     }
 
     #[test]

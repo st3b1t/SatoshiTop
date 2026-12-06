@@ -244,9 +244,9 @@ mod tests {
                 "processes",
                 "nodeinfo",
                 "fees",
+                "peers",
                 "mempool",
                 "blocks",
-                "peers",
                 "nodeaddress",
             ]
         );
