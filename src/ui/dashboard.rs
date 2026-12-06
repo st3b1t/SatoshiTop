@@ -484,10 +484,8 @@ mod tests {
         state.sys.push_processes(sys.processes());
         state.sys.push_temperature(sys.temperature());
         state.node = Some(fake_snapshot().await);
-        for width in (0..=200).step_by(9) {
-            for height in (0..=60).step_by(4) {
-                render(width, height, &state);
-            }
+        for (width, height) in crate::test_util::sizes() {
+            render(width, height, &state);
         }
         // Every frame off: an empty dashboard.
         let off: Vec<(String, String)> = PANELS

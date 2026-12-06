@@ -500,12 +500,11 @@ mod tests {
 
     #[test]
     fn no_size_panics_on_any_tab() {
-        for tab in Tab::ALL {
+        // The dashboard, with data, is tried by its own test.
+        for tab in Tab::ALL.into_iter().filter(|&t| t != Tab::Dashboard) {
             let state = state_on(tab);
-            for width in (0..=200).step_by(9) {
-                for height in (0..=60).step_by(4) {
-                    screen(width, height, &state);
-                }
+            for (width, height) in crate::test_util::sizes() {
+                screen(width, height, &state);
             }
         }
     }

@@ -35,3 +35,15 @@ impl Drop for TempDir {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+/// Terminal sizes for the tests that only check that drawing never panics:
+/// empty and tiny screens, the smallest one drawn (40x13) and its neighbours,
+/// common terminals and the largest tried. Fewer than a full sweep, so those
+/// tests stay fast.
+pub fn sizes() -> impl Iterator<Item = (u16, u16)> {
+    const WIDTHS: [u16; 9] = [0, 1, 3, 39, 40, 41, 80, 100, 200];
+    const HEIGHTS: [u16; 8] = [0, 2, 12, 13, 14, 24, 37, 60];
+    WIDTHS
+        .into_iter()
+        .flat_map(|w| HEIGHTS.into_iter().map(move |h| (w, h)))
+}
