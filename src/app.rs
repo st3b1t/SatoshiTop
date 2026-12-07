@@ -475,32 +475,35 @@ mod tests {
     }
 
     #[test]
-    fn quit_keys() {
-        assert_eq!(
-            action_for(&key(KeyCode::Char('q'), KeyModifiers::NONE)),
-            Action::Quit
-        );
-        // Esc does not quit: it goes back.
-        assert_eq!(
-            action_for(&key(KeyCode::Esc, KeyModifiers::NONE)),
-            Action::Back
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Enter, KeyModifiers::NONE)),
-            Action::Zoom
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Char('c'), KeyModifiers::CONTROL)),
-            Action::Quit
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Char('c'), KeyModifiers::NONE)),
-            Action::Nothing
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Char('x'), KeyModifiers::NONE)),
-            Action::Nothing
-        );
+    fn every_key_and_its_action() {
+        let ctrl = KeyModifiers::CONTROL;
+        let none = KeyModifiers::NONE;
+        for (code, modifiers, action) in [
+            (KeyCode::Char('q'), none, Action::Quit),
+            (KeyCode::Char('c'), ctrl, Action::Quit),
+            // Esc does not quit: it goes back.
+            (KeyCode::Esc, none, Action::Back),
+            (KeyCode::Enter, none, Action::Zoom),
+            (KeyCode::Char('l'), ctrl, Action::Redraw),
+            (KeyCode::Left, none, Action::PrevTab),
+            (KeyCode::Right, none, Action::NextTab),
+            (KeyCode::Up, none, Action::PrevFrame),
+            (KeyCode::Down, none, Action::NextFrame),
+            // Without Ctrl, or other keys: nothing.
+            (KeyCode::Char('c'), none, Action::Nothing),
+            (KeyCode::Char('l'), none, Action::Nothing),
+            (KeyCode::Char('x'), none, Action::Nothing),
+        ] {
+            assert_eq!(
+                action_for(&key(code, modifiers)),
+                action,
+                "{code:?} {modifiers:?}"
+            );
+        }
+        // Only presses count.
+        let mut release = key(KeyCode::Char('q'), none);
+        release.kind = KeyEventKind::Release;
+        assert_eq!(action_for(&release), Action::Nothing);
     }
 
     #[test]
@@ -523,38 +526,6 @@ mod tests {
         terminal
             .backend()
             .assert_buffer_lines(["satop     ", "          "]);
-    }
-
-    #[test]
-    fn ctrl_l_redraws_the_screen() {
-        assert_eq!(
-            action_for(&key(KeyCode::Char('l'), KeyModifiers::CONTROL)),
-            Action::Redraw
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Char('l'), KeyModifiers::NONE)),
-            Action::Nothing
-        );
-    }
-
-    #[test]
-    fn arrows_move_between_the_tabs() {
-        assert_eq!(
-            action_for(&key(KeyCode::Left, KeyModifiers::NONE)),
-            Action::PrevTab
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Right, KeyModifiers::NONE)),
-            Action::NextTab
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Up, KeyModifiers::NONE)),
-            Action::PrevFrame
-        );
-        assert_eq!(
-            action_for(&key(KeyCode::Down, KeyModifiers::NONE)),
-            Action::NextFrame
-        );
     }
 
     #[test]
@@ -591,6 +562,10 @@ mod tests {
         state.zoom();
         state.move_tab(true);
         assert_eq!((state.focus, state.zoomed), (None, false));
+        // About and the pages not written yet have no frames.
+        state.tab = Tab::About;
+        state.move_focus(true);
+        assert_eq!(state.focus, None);
     }
 
     #[test]
@@ -641,27 +616,6 @@ mod tests {
         let frames = crate::ui::dashboard::frames(page, &state.layout);
         assert_eq!(frames[1].0, "Disks");
         assert_eq!(ui::frame_count(Tab::Dashboard, &state.layout), 11);
-    }
-
-    #[test]
-    fn a_new_tab_has_no_frame_highlighted() {
-        let mut state = AppState::for_tests();
-        state.move_focus(true);
-        state.move_focus(true);
-        assert_eq!(state.focus, Some(1));
-        state.move_tab(true);
-        assert_eq!(state.focus, None);
-        // About and the pages not written yet have no frames.
-        state.tab = Tab::About;
-        state.move_focus(true);
-        assert_eq!(state.focus, None);
-    }
-
-    #[test]
-    fn key_releases_are_ignored() {
-        let mut release = key(KeyCode::Char('q'), KeyModifiers::NONE);
-        release.kind = KeyEventKind::Release;
-        assert_eq!(action_for(&release), Action::Nothing);
     }
 
     /// A snapshot of the fake node `blocks_mined` blocks after its start.
