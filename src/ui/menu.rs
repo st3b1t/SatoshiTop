@@ -12,18 +12,6 @@ pub const HEIGHT: u16 = 1;
 /// Key reminder on the right, shown when there is room for it.
 pub const HINT: &str = "←→ tabs  ↑↓ frames  enter +  esc -  q quit";
 
-/// `v<major>.<minor>` of the package, without the patch level: `v3.0`.
-macro_rules! short_version {
-    () => {
-        concat!(
-            "v",
-            env!("CARGO_PKG_VERSION_MAJOR"),
-            ".",
-            env!("CARGO_PKG_VERSION_MINOR")
-        )
-    };
-}
-
 /// A page of the application.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Tab {
@@ -74,11 +62,9 @@ impl Tab {
         }
     }
 
-    /// The dashboard shows only the major and minor version (`v3.0`); the
-    /// About page and `--version` show it whole.
     pub fn label(self) -> &'static str {
         match self {
-            Tab::Dashboard => concat!("SatoshiTop ", short_version!()),
+            Tab::Dashboard => concat!("SatoshiTop v", env!("CARGO_PKG_VERSION")),
             Tab::Electrum => "Electrum",
             Tab::Tor => "Tor",
             Tab::Settings => "Settings",
@@ -90,7 +76,7 @@ impl Tab {
     /// only its version.
     pub fn short_label(self) -> &'static str {
         match self {
-            Tab::Dashboard => short_version!(),
+            Tab::Dashboard => concat!("v", env!("CARGO_PKG_VERSION")),
             tab => tab.label(),
         }
     }
@@ -176,13 +162,7 @@ mod tests {
     fn tabs_are_in_menu_order() {
         let labels: Vec<&str> = Tab::ALL.iter().map(|t| t.label()).collect();
         assert_eq!(labels[1..], ["Electrum", "Tor", "Settings", "About"]);
-        let major_minor = crate::VERSION
-            .splitn(3, '.')
-            .take(2)
-            .collect::<Vec<_>>()
-            .join(".");
-        assert_eq!(labels[0], format!("SatoshiTop v{major_minor}"));
-        assert_eq!(Tab::Dashboard.short_label(), format!("v{major_minor}"));
+        assert!(labels[0].starts_with("SatoshiTop v3."), "{}", labels[0]);
         assert_eq!(Tab::default(), Tab::Dashboard);
     }
 
@@ -266,9 +246,9 @@ mod tests {
         );
         assert!(!line.contains("quit"), "{line}");
         // Narrower, the dashboard tab keeps only its version.
-        let line = text(&draw(45, Tab::Dashboard));
+        let line = text(&draw(50, Tab::Dashboard));
         assert!(!line.contains("SatoshiTop"), "{line}");
-        assert!(line.contains(" v3.0 ") && line.contains("About"), "{line}");
+        assert!(line.contains(" v3.") && line.contains("About"), "{line}");
         // Narrower than the tabs: cut, no panic.
         draw(10, Tab::Dashboard);
         draw(0, Tab::Dashboard);

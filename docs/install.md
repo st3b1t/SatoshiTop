@@ -17,7 +17,7 @@ binary:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-tar xzf satop-3.0.5-x86_64-linux-gnu.tar.gz
+tar xzf satop-3.0.0-x86_64-linux-gnu.tar.gz
 sudo install -m 0755 satop /usr/local/bin/satop
 satop --version
 ```

@@ -48,7 +48,7 @@ cargo dev
 
 The panels adapt to the size of the terminal:
 
-![Screenshot](docs/satoshitop-v3.0.gif)
+![Screenshot](docs/satoshitop-v3.gif)
 
 The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a frame of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
 
@@ -57,7 +57,7 @@ The menu on the first row has one tab per page: move between them with the `←`
 Download and run the precompiled binary, here for x86_64:
 
 ```sh
-curl -fL https://github.com/st3b1t/SatoshiTop/releases/download/v3.0.5/satop-3.0.5-x86_64-linux-gnu.tar.gz | tar xz
+curl -fL https://github.com/st3b1t/SatoshiTop/releases/download/v3.0.0/satop-3.0.0-x86_64-linux-gnu.tar.gz | tar xz
 ./satop
 ```
 
