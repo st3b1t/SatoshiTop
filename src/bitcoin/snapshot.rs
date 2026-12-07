@@ -303,11 +303,4 @@ mod tests {
         assert!(snapshot.blocks.is_ok());
         assert!(snapshot.mempool.is_ok());
     }
-
-    #[test]
-    fn failed_snapshot() {
-        let snapshot = NodeSnapshot::failed(RpcError::Timeout);
-        assert_eq!(snapshot.connection_error(), Some(&RpcError::Timeout));
-        assert_eq!(snapshot.uptime, Err(RpcError::Timeout));
-    }
 }

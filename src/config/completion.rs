@@ -50,7 +50,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_script_completes_every_option() {
+    fn the_script_completes_every_option_and_the_values_of_show() {
         let script = bash();
         assert!(script.contains("_satop()"), "{script}");
         assert!(script.contains("complete -F _satop"), "{script}");
@@ -66,11 +66,7 @@ mod tests {
         ] {
             assert!(script.contains(option), "missing {option}");
         }
-    }
-
-    #[test]
-    fn the_script_completes_the_values_of_show() {
-        let script = bash();
+        // And the values of `--show`.
         let names = show::NAMES.join(" ");
         let branch = format!("--show)\n                    COMPREPLY=($(compgen -W \"{names}\"");
         assert!(script.contains(&branch), "{script}");

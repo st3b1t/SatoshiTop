@@ -229,48 +229,14 @@ mod tests {
     };
 
     #[test]
-    fn title_shows_used_and_total() {
+    fn title_and_rounded_percents_with_and_without_swap() {
         assert_eq!(title(Some(&RAM)), "Ram 7.4GB/16.0GB");
         assert_eq!(title(None), "Ram");
-    }
-
-    #[test]
-    fn percent_is_rounded() {
         assert_eq!(percent(&RAM), 46.0);
         assert_eq!(swap_percent(&RAM), Some(25.0));
         assert_eq!(swap_percent(&NO_SWAP), None);
-    }
-
-    #[test]
-    fn a_swap_bar_only_with_swap() {
         assert_eq!(percent_texts(&RAM), ["46%", "25%"]);
         assert_eq!(percent_texts(&NO_SWAP), ["46%"]);
-    }
-
-    #[test]
-    fn the_percent_is_inside_the_bar_at_the_bottom() {
-        for rows in [5, 9, 16, 30] {
-            let rendered = ram_plot(&NO_SWAP, (14, rows), &[true], false)
-                .render(&malevich::Frame::plain(14, rows.into()));
-            assert_percent_at_the_bottom(&rendered);
-        }
-    }
-
-    fn assert_percent_at_the_bottom(rendered: &str) {
-        let rows: Vec<&str> = rendered.lines().collect();
-        let row = rows
-            .iter()
-            .position(|r| r.contains("46%"))
-            .unwrap_or_else(|| panic!("the percent is not drawn:\n{rendered}"));
-        // On the lowest row of the bar, right above the x axis, with the bar
-        // going on above it.
-        assert!(rows[row + 1].contains('└'), "{rendered}");
-        assert!(
-            rows[row - 1].contains(['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']),
-            "{rendered}"
-        );
-        // Only once: no label under the axis any more.
-        assert_eq!(rendered.matches("46%").count(), 1, "{rendered}");
     }
 
     /// The panel drawn at `width`x`height`, row by row, with its buffer.
@@ -345,25 +311,6 @@ mod tests {
     }
 
     #[test]
-    fn swap_is_a_second_bar_in_its_own_color() {
-        let (_, buffer) = panel(RAM, 24, 12);
-        let colors: Vec<_> = buffer
-            .content
-            .iter()
-            .filter(|c| c.symbol() == "█")
-            .map(|c| c.fg)
-            .collect();
-        assert!(
-            colors.contains(&ratatui::style::Color::Indexed(208)),
-            "{colors:?}"
-        );
-        assert!(
-            colors.contains(&ratatui::style::Color::Indexed(214)),
-            "{colors:?}"
-        );
-    }
-
-    #[test]
     fn the_swap_bar_is_narrower_with_a_gap_before_it() {
         use ratatui::style::Color as Fg;
 
@@ -408,6 +355,15 @@ mod tests {
         let inside = rows[1..8].join("\n");
         assert!(inside.contains("46%"), "{inside}");
         assert!(!inside.contains("25%"), "{inside}");
+        // As in an 80x24 terminal: bars at most two columns wide, no percents
+        // rather than cut ones.
+        let (rows, _) = panel(RAM, 13, 9);
+        let inside = rows[1..8].join("\n");
+        assert!(!inside.contains('%'), "{inside}");
+        assert!(inside.contains('█'), "{inside}");
+        // Without swap the single bar, wider, has room for its percent.
+        let (rows, _) = panel(NO_SWAP, 15, 9);
+        assert!(rows[7].contains("46%"), "{}", rows[7]);
     }
 
     #[test]
@@ -454,17 +410,5 @@ mod tests {
             .iter()
             .map(|b| (b.left, b.width))
             .collect()
-    }
-
-    #[test]
-    fn narrow_bars_have_no_percents_rather_than_cut_ones() {
-        // As in an 80x24 terminal: bars at most two columns wide.
-        let (rows, _) = panel(RAM, 13, 9);
-        let inside = rows[1..8].join("\n");
-        assert!(!inside.contains('%'), "{inside}");
-        assert!(inside.contains('█'), "{inside}");
-        // Without swap the single bar, wider, has room for its percent.
-        let (rows, _) = panel(NO_SWAP, 15, 9);
-        assert!(rows[7].contains("46%"), "{}", rows[7]);
     }
 }

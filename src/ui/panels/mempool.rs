@@ -140,12 +140,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_percent_is_inside_the_bar() {
-        let rendered = usage_plot(26.27, false, 30).render(&malevich::Frame::plain(30, 1));
-        assert!(rendered.starts_with("26%"), "{rendered}");
-    }
-
-    #[test]
     fn labels_are_cyan_and_values_plain() {
         let mempool = crate::bitcoin::types::MempoolInfo {
             size: 70_853,
@@ -230,6 +224,9 @@ mod tests {
             let text = format!("{percent:.0}%");
             let bar: ratatui::style::Color =
                 crate::ui::colors::chart_color(usage_color(percent, false));
+            // The percent first, inside the bar.
+            let row: String = (0..width).map(|x| buffer[(x, 0)].symbol()).collect();
+            assert!(row.starts_with(&text), "{row:?}");
             for x in 0..text.len() as u16 {
                 assert_eq!(
                     buffer[(x, 0)].bg,

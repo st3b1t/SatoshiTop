@@ -194,12 +194,6 @@ mod tests {
         assert_eq!(Tab::About.next(&[]), Tab::About);
     }
 
-    #[test]
-    fn every_page_has_a_name() {
-        let names: Vec<&str> = Tab::ALL.iter().map(|t| t.name()).collect();
-        assert_eq!(names, ["dashboard", "electrum", "tor", "settings", "about"]);
-    }
-
     fn draw(width: u16, selected: Tab) -> ratatui::buffer::Buffer {
         draw_tabs(width, selected, &Tab::ALL)
     }

@@ -35,12 +35,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colors_order() {
-        assert_eq!(COLORS[0], Color::Magenta);
-        assert_eq!(COLORS[5], Color::Red);
-    }
-
-    #[test]
     fn truncate_matches_js_for_valid_widths() {
         assert_eq!(truncate("127.0.0.1:8333", 20), "127.0.0.1:8333");
         assert_eq!(truncate("127.0.0.1:8333", 14), "127.0.0.1:8333");

@@ -58,14 +58,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_title_names_the_network() {
+    fn the_title_names_the_network_then_the_traffic() {
         assert_eq!(title(Some(AddressKind::Tor), None), "Node Address (tor)");
         assert_eq!(title(Some(AddressKind::Ipv6), None), "Node Address (ipv6)");
         assert_eq!(title(None, None), "Node Address");
-    }
-
-    #[test]
-    fn the_title_ends_with_the_traffic() {
         let traffic = NetTotals {
             totalbytesrecv: 12_300_000_000,
             totalbytessent: 45_600_000_000,

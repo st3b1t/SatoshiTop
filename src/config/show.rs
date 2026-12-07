@@ -137,14 +137,10 @@ mod tests {
     }
 
     #[test]
-    fn the_completion_offers_every_name() {
-        let names: Vec<String> = all().iter().map(ToString::to_string).collect();
-        assert_eq!(names, NAMES);
-    }
-
-    #[test]
     fn every_frame_has_a_unique_name() {
         let mut names: Vec<String> = all().iter().map(ToString::to_string).collect();
+        // The names the completion offers.
+        assert_eq!(names, NAMES);
         let count = names.len();
         names.sort();
         names.dedup();

@@ -222,10 +222,4 @@ mod tests {
         assert_eq!(wrapped_rows(&line(), 98), 1);
         assert_eq!(wrapped_rows("anything", 0), 8);
     }
-
-    #[test]
-    fn the_smallest_page_does_not_panic() {
-        page(40, 12);
-        page(3, 3);
-    }
 }

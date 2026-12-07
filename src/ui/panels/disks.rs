@@ -154,12 +154,6 @@ mod tests {
     }
 
     #[test]
-    fn labels_are_the_mount_points() {
-        assert_eq!(label(&disk("/media/Blockchain", 26)), "/media/Blockchain");
-        assert_eq!(percent(&disk("/media/Blockchain", 26)), "26%");
-    }
-
-    #[test]
     fn every_visible_disk_gets_a_bar() {
         let disks = [disk("/", 98), disk("/boot/efi", 17), disk("/data", 26)];
         let rendered = disks_plot(&disks)

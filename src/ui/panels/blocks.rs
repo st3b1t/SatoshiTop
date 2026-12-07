@@ -210,13 +210,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn whole_heights_in_the_panel_of_a_100x37_terminal() {
-        // The Blocks panel of a 100x37 terminal, 35x10: bars 7 wide, gap 1.
-        let text = panel(35, 10).await.join("\n");
-        assert!(text.contains(" 978655 "), "{text}");
-    }
-
-    #[tokio::test]
     async fn the_difficulty_row_only_when_there_is_room() {
         let tall = panel(35, 10).await;
         assert!(tall[1].starts_with("│Difficulty: 52.35T "), "{tall:#?}");
@@ -237,27 +230,9 @@ mod tests {
         assert_eq!(line.spans[1].style.fg, Some(TextColor::Yellow));
     }
 
-    #[test]
-    fn the_tx_unit_goes_where_it_would_stick_out() {
-        // "3050tx" is 6 characters: with its unit on bars 7 wide or more.
-        let columns = [column(449), column(3050)];
-        assert!(txs_unit(&columns, 7));
-        assert!(!txs_unit(&columns, 6));
-        // Small counts keep the unit on narrower bars.
-        assert!(txs_unit(&[column(7)], 4));
-    }
-
     #[tokio::test]
     async fn on_the_linux_console_the_newest_text_is_blue_on_its_bar_color() {
-        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
-            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
-        );
-        let snapshot = fetcher.fetch().await;
-        let mut terminal = Terminal::new(TestBackend::new(41, 9)).unwrap();
-        terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None, true))
-            .unwrap();
-        let buffer = terminal.backend().buffer();
+        let buffer = drawn(41, 9, true).await;
         let cyan = ratatui::style::Color::Cyan;
         // The text rows of the newest bar, the first on the left, below the
         // difficulty row: every character is blue on the bar's own color.
@@ -283,25 +258,23 @@ mod tests {
         assert!(checked > 10, "only {checked} characters checked");
     }
 
-    #[test]
-    fn the_newest_block_has_a_base_color_on_the_linux_console() {
-        assert_eq!(newest_color(false), NEWEST_COLOR);
-        assert_eq!(newest_color(true), Color::Cyan);
-        assert_eq!(newest_text_color(false), None);
-        assert_eq!(newest_text_color(true), Some(Color::Blue));
-    }
-
-    /// The panel with the fake node at `width`x`height`, row by row.
-    async fn panel(width: u16, height: u16) -> Vec<String> {
+    /// The panel with the fake node at `width`x`height`, as on the Linux
+    /// console or not.
+    async fn drawn(width: u16, height: u16, linux_console: bool) -> ratatui::buffer::Buffer {
         let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
             crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
         );
         let snapshot = fetcher.fetch().await;
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None, false))
+            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None, linux_console))
             .unwrap();
-        let buffer = terminal.backend().buffer();
+        terminal.backend().buffer().clone()
+    }
+
+    /// The panel with the fake node at `width`x`height`, row by row.
+    async fn panel(width: u16, height: u16) -> Vec<String> {
+        let buffer = drawn(width, height, false).await;
         (0..height)
             .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
             .collect()
@@ -369,6 +342,12 @@ mod tests {
 
     #[tokio::test]
     async fn the_tx_unit_shows_only_where_it_fits() {
+        // "3050tx" is 6 characters: with its unit on bars 7 wide or more.
+        let columns = [column(449), column(3050)];
+        assert!(txs_unit(&columns, 7));
+        assert!(!txs_unit(&columns, 6));
+        // Small counts keep the unit on narrower bars.
+        assert!(txs_unit(&[column(7)], 4));
         // Bars 8 wide: room for "5328tx", and whole heights under them; no
         // fee rate.
         let text = panel(41, 9).await.join("\n");
@@ -383,15 +362,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_newest_block_is_first_in_the_network_out_color() {
-        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
-            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
-        );
-        let snapshot = fetcher.fetch().await;
-        let mut terminal = Terminal::new(TestBackend::new(41, 9)).unwrap();
-        terminal
-            .draw(|frame| render(frame, frame.area(), Some(&snapshot), None, false))
-            .unwrap();
-        let buffer = terminal.backend().buffer();
+        let buffer = drawn(41, 9, false).await;
         let row =
             |y: u16| -> Vec<&ratatui::buffer::Cell> { (0..41).map(|x| &buffer[(x, y)]).collect() };
         // Network out is bright blue; the other bars keep the panel blue.

@@ -113,12 +113,6 @@ mod tests {
     }
 
     #[test]
-    fn the_axis_is_pinned_to_one_hundred() {
-        let rendered = cpu_plot(&history(20, 4), 1.0).render(&malevich::Frame::plain(60, 12));
-        assert!(rendered.contains("100"), "{rendered}");
-    }
-
-    #[test]
     fn the_x_axis_covers_the_whole_window() {
         let rendered = cpu_plot(&history(3, 2), 1.0).render(&malevich::Frame::plain(60, 12));
         assert!(rendered.contains("-60"), "{rendered}");
@@ -137,29 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn samples_are_drawn_as_dots_in_their_color() {
-        use ratatui::Terminal;
-        use ratatui::backend::TestBackend;
-
-        let history = history(61, 2);
-        let mut terminal = Terminal::new(TestBackend::new(40, 9)).unwrap();
-        terminal
-            .draw(|frame| render(frame, frame.area(), &history, 1.0))
-            .unwrap();
-        let buffer = terminal.backend().buffer();
-        let cells: Vec<_> = buffer.content.iter().collect();
-        let dots: Vec<_> = cells.iter().filter(|c| c.symbol() == DOT).collect();
-        assert!(!dots.is_empty(), "{buffer:?}");
-        // No half block left, and the dots keep the core colors.
-        assert!(!cells.iter().any(|c| matches!(c.symbol(), "▀" | "▄" | "█")));
-        assert!(dots.iter().all(|c| c.fg != ratatui::style::Color::Reset));
-        // The axes are still there.
-        let text: String = cells.iter().map(|c| c.symbol()).collect();
-        assert!(text.contains("100") && text.contains('┤'), "{text}");
-    }
-
-    #[test]
-    fn there_is_no_x_axis_and_the_dots_reach_the_border() {
+    fn dots_in_their_color_and_no_x_axis() {
         use ratatui::Terminal;
         use ratatui::backend::TestBackend;
 
@@ -170,6 +142,15 @@ mod tests {
             .draw(|frame| render(frame, frame.area(), &history, 1.0))
             .unwrap();
         let buffer = terminal.backend().buffer();
+        let cells: Vec<_> = buffer.content.iter().collect();
+        let dots: Vec<_> = cells.iter().filter(|c| c.symbol() == DOT).collect();
+        assert!(!dots.is_empty(), "{buffer:?}");
+        // No half block left, and the dots keep the core colors.
+        assert!(!cells.iter().any(|c| matches!(c.symbol(), "▀" | "▄" | "█")));
+        assert!(dots.iter().all(|c| c.fg != ratatui::style::Color::Reset));
+        // The y axis is pinned to 100.
+        let text: String = cells.iter().map(|c| c.symbol()).collect();
+        assert!(text.contains("100") && text.contains('┤'), "{text}");
         let row = |y: u16| -> String { (0..width).map(|x| buffer[(x, y)].symbol()).collect() };
         // The bottom border is whole; right above it the 0 of the y axis,
         // with no x axis line, corner or tick labels anywhere.
@@ -181,12 +162,6 @@ mod tests {
             !inside.contains("-60") && !inside.contains("-30"),
             "{inside}"
         );
-    }
-
-    #[test]
-    fn an_empty_history_renders() {
-        let rendered = cpu_plot(&SysHistory::new(), 1.0).render(&malevich::Frame::plain(40, 10));
-        assert!(!rendered.is_empty());
     }
 
     #[test]

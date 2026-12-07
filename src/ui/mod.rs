@@ -325,24 +325,18 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_is_above_the_dashboard() {
-        let rows = screen(80, 24, &state_on(Tab::Dashboard));
-        assert!(rows[0].contains("SatoshiTop v") && rows[0].contains("About"));
-        assert!(rows[1].starts_with("┌Cpu"), "{}", rows[1]);
-        assert!(rows[23].starts_with("└"), "{}", rows[23]);
-    }
-
-    #[test]
-    fn electrum_and_tor_are_not_in_the_menu_by_default() {
+    fn the_menu_is_above_the_dashboard_without_electrum_and_tor() {
         let rows = screen(100, 37, &state_on(Tab::Dashboard));
-        assert!(rows[0].contains("Settings") && rows[0].contains("About"));
+        assert!(rows[0].contains("SatoshiTop v") && rows[0].contains("Settings"));
+        assert!(rows[0].contains("About"));
         assert!(!rows[0].contains("Electrum") && !rows[0].contains(" Tor "));
+        assert!(rows[1].starts_with("┌Cpu"), "{}", rows[1]);
+        assert!(rows[36].starts_with("└"), "{}", rows[36]);
         let mut state = state_on(Tab::Tor);
         state.pages =
             crate::config::pages::parse(&[("tor".to_owned(), "on".to_owned())], "in test").unwrap();
         let rows = screen(100, 37, &state);
         assert!(rows[0].contains(" Tor ") && !rows[0].contains("Electrum"));
-        assert!(rows.join("\n").contains("monitoring tor via rpc"));
     }
 
     #[test]

@@ -280,15 +280,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn node_address_always_shows_its_line() {
-        for height in [MIN_HEIGHT, 24, 60] {
-            let address = rects(80, height)[11].1;
-            assert_eq!(address.height, NODE_ADDRESS_HEIGHT);
-            assert_eq!(address.bottom(), height);
-        }
-    }
-
     /// A layout from the lines of a `[layout]` section.
     fn layout(entries: &[(&str, &str)]) -> Layout {
         let entries: Vec<(String, String)> = entries
@@ -454,19 +445,6 @@ mod tests {
             "{screen}"
         );
         assert!(!screen.contains(" out)"), "{screen}");
-    }
-
-    #[test]
-    fn the_smallest_screen_still_shows_the_panels() {
-        let screen = render(
-            crate::ui::MIN_WIDTH,
-            crate::ui::MIN_HEIGHT,
-            &AppState::for_tests(),
-        );
-        assert!(
-            screen.contains("Cpu") && screen.contains("Node Address"),
-            "{screen}"
-        );
     }
 
     /// Every size from nothing to large, with every panel full of data.

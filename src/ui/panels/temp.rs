@@ -48,14 +48,9 @@ mod tests {
     use crate::system::TempSample;
 
     #[test]
-    fn before_the_first_reading() {
-        let history = SysHistory::new();
-        assert_eq!(title(&history), "Temperature");
-    }
-
-    #[test]
-    fn with_sensors() {
+    fn title_and_display_with_and_without_sensors() {
         let mut history = SysHistory::new();
+        assert_eq!(title(&history), "Temperature");
         history.push_temperature(TempSample {
             main: Some(64.4),
             max: Some(70.0),
@@ -66,10 +61,6 @@ mod tests {
         });
         assert_eq!(title(&history), "Temp (max 70C)");
         assert_eq!(display(&history), "45C");
-    }
-
-    #[test]
-    fn without_sensors() {
         let mut history = SysHistory::new();
         history.push_temperature(TempSample::default());
         assert_eq!(title(&history), "Temp (max --C)");

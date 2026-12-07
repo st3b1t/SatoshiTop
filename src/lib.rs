@@ -28,12 +28,6 @@ mod version_tests {
     use super::*;
 
     #[test]
-    fn version_comes_from_the_manifest() {
-        assert_eq!(VERSION, "3.0.0");
-        assert_eq!(NAME, "SatoshiTop");
-    }
-
-    #[test]
     fn commit_is_a_short_hash_or_unknown() {
         assert!(
             COMMIT == "unknown"

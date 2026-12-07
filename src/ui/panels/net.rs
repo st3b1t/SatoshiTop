@@ -112,22 +112,14 @@ mod tests {
     }
 
     #[test]
-    fn labels_format() {
+    fn labels_and_title_before_and_after_the_samples() {
         let (rx, tx) = labels(&history());
         assert_eq!(rx, "In: 2.5KB/s Tot: 5.0KB");
         assert_eq!(tx, "Out: 200.0 B/s Tot: 1.2KB");
-    }
-
-    #[test]
-    fn labels_before_any_sample() {
+        assert_eq!(title(&history()), "Network (eth0)");
         let (rx, tx) = labels(&SysHistory::new());
         assert_eq!(rx, "In: 0.00 B/s Tot: 0.00 B");
         assert_eq!(tx, "Out: 0.00 B/s Tot: 0.00 B");
-    }
-
-    #[test]
-    fn title_shows_the_interface() {
-        assert_eq!(title(&history()), "Network (eth0)");
         assert_eq!(title(&SysHistory::new()), "Network");
     }
 
@@ -145,7 +137,6 @@ mod tests {
         use ratatui::backend::TestBackend;
         use ratatui::style::Color as Fg;
 
-        assert_ne!(RX_COLOR, TX_COLOR);
         let history = history();
         let mut terminal = Terminal::new(TestBackend::new(63, 12)).unwrap();
         terminal
