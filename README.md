@@ -14,7 +14,8 @@ low-resolution, low-refresh displays.
 
 ## Features
 
-- **System resources:** cpu, memory, disks, network, processes, temperature
+- **System resources:** cpu, memory, disks, network, processes, temperature,
+  kernel, last apt upgrade, Tor, SSH and glibc versions
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, node address
 - **Fault tolerant:** if the node cannot be reached, the Bitcoin Node panel

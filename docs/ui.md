@@ -1,7 +1,7 @@
 # Using the interface
 
-The pages of `satop`, the keys that move between them, and highlighting and
-zooming the frames of a page.
+The pages of `satop`, the keys that move between them, highlighting and
+zooming the frames of a page, and what each panel of the dashboard shows.
 
 ## Pages
 
@@ -88,10 +88,120 @@ gives its page:
 
 | name | page |
 |---|---|
-| `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `blocks`, `peers`, `nodeaddress` | dashboard |
+| `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress` | dashboard |
 | `options`, `pages`, `layout` | Settings |
 | `about` | About |
 
 Names are not case sensitive. Any other value, another page name included, stops
 `satop` with an error that lists the valid ones (see [Options](config.md#options)).
 So does a frame of a page that is off, or a panel that is off in `[layout]`.
+
+## Panels
+
+Each panel as drawn in a 100x37 terminal on simulated data, in reading order,
+under its name for `--show` and `[layout]`.
+
+### cpu
+
+![Cpu](images/cpu.png)
+
+The load of every core over the last 60 samples, one dot per sample in the
+color of its core, on an axis from 0 to 100%. The title counts the cores.
+
+### ram
+
+![Ram](images/ram.png)
+
+Memory in use as a vertical bar from 0 to 100%, with its percent at the
+bottom; the swap, when there is one, as a second, narrower bar. The title
+gives the memory in use and the total.
+
+### disks
+
+![Disks](images/disks.png)
+
+One bar per mounted disk, labelled with its mount point and as long as the
+space in use, in gigabytes; the percent starts the bar. Boot partitions are
+left out. The title gives the free space and the total of the disks shown.
+
+### network
+
+![Network](images/network.png)
+
+The receive and send rates of the default interface, each with its total
+since boot and a sparkline of the last samples. The title names the
+interface.
+
+### temperature
+
+![Temperature](images/temperature.png)
+
+The CPU temperature on a seven-segment display; `--C` without sensors. The
+title gives the highest temperature seen since `satop` started.
+
+### processes
+
+![Processes](images/processes.png)
+
+The busiest processes, by CPU: CPU and memory share, user and command. A row
+turns yellow above 20% of CPU and red above 40%. The title counts the
+processes and their users.
+
+### nodeinfo
+
+![Node Info](images/nodeinfo.png)
+
+The state of the node: sync status, red while syncing or behind; uptime and
+the day it started; user agent; the relay policy, `minrelaytxfee` and
+`mempoolfullrbf`; on the right, whether the node is pruned. If the node cannot
+be reached, the connection error in red.
+
+### fees
+
+![Fees](images/fees.png)
+
+The fee rates of the node as columns, in sat/vB: Slow, in gray, the lower of
+twice the minimum mempool fee and the estimate for 6 blocks; then the
+estimates for 6, 3 and 1 blocks, under the time they take to confirm. Above
+them, when there is room, the Priority row: Low, Medium, High.
+
+### peers
+
+![Peers](images/peers.png)
+
+The connected peers, outbound first, then inbound, then the other kinds, most
+recently active first: type, user agent and address. The title counts them,
+inbound and outbound.
+
+### mempool
+
+![Mempool](images/mempool.png)
+
+Transactions waiting, those not broadcast yet, the minimum fee rate and the
+total fees, and the average fee rate; then the memory in use as a bar, green, yellow and red as it
+fills, over an axis up to the limit. The title gives the memory in use and the
+limit.
+
+### blocks
+
+![Blocks](images/blocks.png)
+
+The last four blocks as columns as tall as their size, the newest on the
+left: size, transactions, time since the previous block and height. The
+current difficulty is on top. A new block slides in from the left. The title
+gives the size of the chain on disk.
+
+### systeminfo
+
+![System Info](images/systeminfo.png)
+
+The kernel, the installed versions of Tor, SSH and glibc and the day of the
+last apt upgrade, read from the package database of Debian-based systems;
+`--` for a package that is not installed. The title names the architecture.
+
+### nodeaddress
+
+![Node Address](images/nodeaddress.png)
+
+The address the node is reachable at, the onion one first. The title names
+its network and the bytes received and sent to peers since the node started.

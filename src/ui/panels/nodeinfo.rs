@@ -40,7 +40,8 @@ fn styled(line: &NodeLine) -> Line<'static> {
 }
 
 /// Adds to `line`, aligned on the right of `width` columns, whether the node
-/// is pruned, in the longest form that fits after one space.
+/// is pruned, in the longest form that fits after one space. The short form,
+/// a word without label, is yellow like the labels.
 fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) -> Line<'static> {
     let Ok(info) = &snapshot.blockchain else {
         return line;
@@ -52,12 +53,16 @@ fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) ->
     let right = label.map_or(0, str::len) + value.len();
     let gap = usize::from(width) - line.width() - right;
     line.spans.push(Span::raw(" ".repeat(gap)));
-    if let Some(label) = label {
-        line.spans
-            .push(Span::styled(label, Style::default().fg(Color::Yellow)));
-    }
+    let value_color = match label {
+        Some(label) => {
+            line.spans
+                .push(Span::styled(label, Style::default().fg(Color::Yellow)));
+            Color::Green
+        }
+        None => Color::Yellow,
+    };
     line.spans
-        .push(Span::styled(value, Style::default().fg(Color::Green)));
+        .push(Span::styled(value, Style::default().fg(value_color)));
     line
 }
 
@@ -165,5 +170,13 @@ mod tests {
         assert!(wide.ends_with(" Pruned: no"), "{wide:?}");
         // No room for it.
         assert!(fullrbf(20).trim_end().ends_with(['n', 'f']));
+        // The short form yellow like the labels, the long one's value green.
+        let last_color = |width: u16| {
+            let lines = text(Some(&snapshot), "h:1", width);
+            let line = lines.iter().find(|l| l.to_string().starts_with(FULLRBF));
+            line.unwrap().spans.last().unwrap().style.fg
+        };
+        assert_eq!(last_color(28), Some(Color::Yellow));
+        assert_eq!(last_color(40), Some(Color::Green));
     }
 }

@@ -99,7 +99,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
    `src/tests/sys_fake.rs`.
 2. Store it in `SysHistory` (`src/system/history.rs`) and sample it in
    `src/app.rs` at the right cadence: `intervalsys/3` for fast values,
-   `intervalsys` for processes and temperature, `intervalsys*5` for disks.
+   `intervalsys` for processes and temperature, `intervalsys*5` for disks and the system versions.
 
 ### A new panel
 
@@ -145,7 +145,8 @@ full glyphs of your terminal, run the same command without it.
 
 The fake node starts at height 978655, mines new blocks and is syncing; its
 peers, mempool and first blocks come from the fixtures. The fake system has 4
-cores, 16 GiB of memory, `eth0`, three disks and seventeen processes.
+cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
+versions of a Debian 12 machine.
 
 ## Test environment
 

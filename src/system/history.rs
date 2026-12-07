@@ -6,6 +6,7 @@
 
 use malevich::stream::{Rate, Ring};
 
+use super::info::SysInfo;
 use super::{CpuSample, DiskSample, NetSample, ProcSample, RamSample, TempSample};
 
 /// Samples kept per chart: 61 (x from 60 down to 0).
@@ -29,6 +30,8 @@ pub struct SysHistory {
     pub temperature: Option<TempSample>,
     /// Hottest CPU temperature seen since start.
     pub max_temperature: Option<f64>,
+    /// Latest versions of the system; `None` until the first reading.
+    pub info: Option<SysInfo>,
     rx_rate: Rate,
     tx_rate: Rate,
 }
@@ -51,6 +54,7 @@ impl SysHistory {
             processes: Vec::new(),
             temperature: None,
             max_temperature: None,
+            info: None,
             rx_rate: Rate::new(),
             tx_rate: Rate::new(),
         }

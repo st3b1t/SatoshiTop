@@ -9,7 +9,9 @@
 //!
 //! Each key is the name of a frame, as `--show` takes it; its value is `on`
 //! or `off`, then row, column, height and width on the grid of the dashboard
-//! (see [`dashboard`]). Frames not written keep their default, on. The place
+//! (see [`dashboard`]). Frames not written keep their default, on, unless
+//! a frame written in the file covers part of it: then they are off, so a
+//! layout written before a frame was added stays valid. The place
 //! of a frame that is off, and any cell no frame covers, stays empty; frames
 //! that are on must not overlap.
 
@@ -109,6 +111,7 @@ impl Serialize for Layout {
 /// `source` says where they come from, such as `in /home/u/.satoprc`.
 pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, ConfigError> {
     let mut layout = Layout::default();
+    let mut written = Vec::new();
     for (key, value) in entries {
         let name = key.trim().to_lowercase();
         let Some(slot) = layout
@@ -125,6 +128,20 @@ pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, Confi
             ));
         };
         *slot = parse_slot(slot.cell.title, &name, value, source)?;
+        written.push(slot.cell.title);
+    }
+    let written_on: Vec<Cell> = layout
+        .slots
+        .iter()
+        .filter(|s| s.on && written.contains(&s.cell.title))
+        .map(|s| s.cell)
+        .collect();
+    for slot in &mut layout.slots {
+        if !written.contains(&slot.cell.title)
+            && written_on.iter().any(|w| overlap(w, &slot.cell).is_some())
+        {
+            slot.on = false;
+        }
     }
     check_overlaps(&layout, source)?;
     Ok(layout)
@@ -185,11 +202,7 @@ fn check_overlaps(layout: &Layout, source: &str) -> Result<(), ConfigError> {
     let cells = layout.on_cells();
     for (i, a) in cells.iter().enumerate() {
         for b in &cells[i + 1..] {
-            let row = a.row.max(b.row);
-            let col = a.col.max(b.col);
-            if row < (a.row + a.rows).min(b.row + b.rows)
-                && col < (a.col + a.cols).min(b.col + b.cols)
-            {
+            if let Some((row, col)) = overlap(a, b) {
                 return Err(ConfigError::new(format!(
                     "invalid layout {source}: {} and {} overlap at row {row} column {col}",
                     frame_name(a.title),
@@ -199,6 +212,14 @@ fn check_overlaps(layout: &Layout, source: &str) -> Result<(), ConfigError> {
         }
     }
     Ok(())
+}
+
+/// The first cell, row and column, that `a` and `b` share.
+fn overlap(a: &Cell, b: &Cell) -> Option<(u16, u16)> {
+    let row = a.row.max(b.row);
+    let col = a.col.max(b.col);
+    (row < (a.row + a.rows).min(b.row + b.rows) && col < (a.col + a.cols).min(b.col + b.cols))
+        .then_some((row, col))
 }
 
 #[cfg(test)]
@@ -259,7 +280,18 @@ mod tests {
         assert!(!layout.is_default());
         assert!(!layout.is_on("Ram") && layout.is_on("Cpu"));
         assert_eq!(&names(&layout)[..3], ["disks", "cpu", "network"]);
-        assert_eq!(names(&layout).len(), 11);
+        assert_eq!(names(&layout).len(), PANELS.len() - 1);
+    }
+
+    #[test]
+    fn frames_not_written_give_way_to_written_ones() {
+        // A layout written before System Info took the bottom of Mempool.
+        let layout = parse_ok(&[("mempool", "on 14 0 6 6")]);
+        assert!(layout.is_on("Mempool") && !layout.is_on("System Info"));
+        // Cpu taller, over the default place of Network.
+        let layout = parse_ok(&[("cpu", "on 0 0 7 8")]);
+        assert!(layout.is_on("Cpu") && !layout.is_on("Network"));
+        assert!(layout.is_on("Ram"));
     }
 
     #[test]
@@ -309,7 +341,8 @@ mod tests {
         assert_eq!(
             err(&[("cpuu", "on 0 0 6 8")]),
             "invalid [layout] key 'cpuu' in f: expected one of cpu, network, ram, disks, \
-             processes, temperature, nodeinfo, fees, mempool, blocks, peers, nodeaddress"
+             processes, temperature, nodeinfo, fees, mempool, systeminfo, blocks, peers, \
+             nodeaddress"
         );
     }
 
@@ -341,11 +374,11 @@ mod tests {
     #[test]
     fn frames_that_are_on_must_not_overlap() {
         assert_eq!(
-            err(&[("cpu", "on 0 0 7 8")]),
+            err(&[("cpu", "on 0 0 7 8"), ("network", "on 6 0 4 8")]),
             "invalid layout in f: cpu and network overlap at row 6 column 0"
         );
         assert_eq!(
-            err(&[("cpu", "on 0 0 6 9")]),
+            err(&[("cpu", "on 0 0 6 9"), ("ram", "on 0 8 6 4")]),
             "invalid layout in f: cpu and ram overlap at row 0 column 8"
         );
     }
@@ -355,6 +388,6 @@ mod tests {
         let json = serde_json::to_value(Layout::default()).unwrap();
         assert_eq!(json["cpu"], "on 0 0 6 8");
         assert_eq!(json["nodeaddress"], "on 20 6 1 14");
-        assert_eq!(json.as_object().unwrap().len(), 12);
+        assert_eq!(json.as_object().unwrap().len(), PANELS.len());
     }
 }

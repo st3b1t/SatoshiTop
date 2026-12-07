@@ -438,6 +438,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             }
             _ = disks.tick() => {
                 state.sys.push_disks(sys.disks());
+                state.sys.info = Some(sys.info());
             }
             _ = redraw.tick(), if cadence.redraw.is_some() => redraw_all(terminal)?,
             _ = frames.tick(), if state.block_slide.is_some() => {
@@ -615,7 +616,10 @@ mod tests {
         let page = ratatui::layout::Rect::new(0, 1, 100, 36);
         let frames = crate::ui::dashboard::frames(page, &state.layout);
         assert_eq!(frames[1].0, "Disks");
-        assert_eq!(ui::frame_count(Tab::Dashboard, &state.layout), 11);
+        assert_eq!(
+            ui::frame_count(Tab::Dashboard, &state.layout),
+            crate::ui::dashboard::PANELS.len() - 1
+        );
     }
 
     /// A snapshot of the fake node `blocks_mined` blocks after its start.

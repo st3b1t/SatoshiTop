@@ -30,7 +30,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
+| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen` | — | — | — | write an example configuration file and exit |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -148,13 +148,15 @@ processes   = on 6  13 6 7
 temperature = on 6  8  4 5
 nodeinfo    = on 10 0  4 6
 fees        = on 10 6  4 7
-mempool     = on 14 0  6 6
+mempool     = on 14 0  5 6
+systeminfo  = on 19 0  1 6
 blocks      = on 14 6  6 7
 peers       = on 12 13 8 7
 nodeaddress = on 20 6  1 14
 ```
 
-- Only the panels to change need a line; the others keep their place.
+- Only the panels to change need a line; the others keep their place, or
+  are off when a panel written in the section covers part of it.
 - A panel that is off keeps the numbers written after `off`: `on` brings it
   back there. Its place, and any cell no panel covers, stays empty.
 - Panels that are on must not overlap.

@@ -50,7 +50,7 @@ pub const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16)
 const NODE_ADDRESS: Cell = cell(panels::nodeaddress::TITLE, GRID_ROWS, 6, 1, 14);
 
 /// Every panel at its default place, in drawing order.
-pub const PANELS: [Cell; 12] = [
+pub const PANELS: [Cell; 13] = [
     cell(panels::cpu::TITLE, 0, 0, 6, 8),
     cell(panels::net::TITLE, 6, 0, 4, 8),
     cell(panels::ram::TITLE, 0, 8, 6, 4),
@@ -59,7 +59,8 @@ pub const PANELS: [Cell; 12] = [
     cell(panels::temp::TITLE, 6, 8, 4, 5),
     cell(panels::nodeinfo::TITLE, 10, 0, 4, 6),
     cell(panels::fees::TITLE, 10, 6, 4, 7),
-    cell(panels::mempool::TITLE, 14, 0, 6, 6),
+    cell(panels::mempool::TITLE, 14, 0, 5, 6),
+    cell(panels::sysinfo::TITLE, 19, 0, 1, 6),
     cell(panels::blocks::TITLE, 14, 6, 6, 7),
     cell(panels::peers::TITLE, 12, 13, 8, 7),
     NODE_ADDRESS,
@@ -115,6 +116,7 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
         panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
         panels::procs::TITLE => panels::procs::render(frame, rect, &state.sys),
         panels::temp::TITLE => panels::temp::render(frame, rect, &state.sys),
+        panels::sysinfo::TITLE => panels::sysinfo::render(frame, rect, &state.sys),
         panels::nodeinfo::TITLE => {
             panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
         }
@@ -179,7 +181,8 @@ mod tests {
                 ("Temperature", r(40, 9, 25, 7)),
                 ("Node Info", r(0, 16, 30, 7)),
                 ("Fees", r(30, 16, 35, 7)),
-                ("Mempool", r(0, 23, 30, 13)),
+                ("Mempool", r(0, 23, 30, 8)),
+                ("System Info", r(0, 31, 30, 5)),
                 ("Blocks", r(30, 23, 35, 10)),
                 ("Peers", r(65, 19, 35, 14)),
                 ("Node Address", r(30, 33, 70, 3)),
@@ -208,6 +211,7 @@ mod tests {
                 "Peers",
                 "Mempool",
                 "Blocks",
+                "System Info",
                 "Node Address",
             ]
         );
@@ -227,7 +231,8 @@ mod tests {
                 ("Temperature", r(32, 6, 20, 4)),
                 ("Node Info", r(0, 10, 24, 4)),
                 ("Fees", r(24, 10, 28, 4)),
-                ("Mempool", r(0, 14, 24, 10)),
+                ("Mempool", r(0, 14, 24, 5)),
+                ("System Info", r(0, 19, 24, 5)),
                 ("Blocks", r(24, 14, 28, 7)),
                 ("Peers", r(52, 12, 28, 9)),
                 ("Node Address", r(24, 21, 56, 3)),
@@ -249,7 +254,8 @@ mod tests {
                 ("Temperature", r(16, 3, 10, 3)),
                 ("Node Info", r(0, 6, 12, 2)),
                 ("Fees", r(12, 6, 14, 2)),
-                ("Mempool", r(0, 8, 12, 7)),
+                ("Mempool", r(0, 8, 12, 3)),
+                ("System Info", r(0, 11, 12, 4)),
                 ("Blocks", r(12, 8, 14, 4)),
                 ("Peers", r(26, 7, 14, 5)),
                 ("Node Address", r(12, 12, 28, 3)),
@@ -294,11 +300,13 @@ mod tests {
         let area = Rect::new(0, 0, 100, 36);
         let layout = layout(&[("nodeaddress", "off 20 6 1 14")]);
         let rects = frames(area, &layout);
-        assert_eq!(rects.len(), 11);
+        assert_eq!(rects.len(), PANELS.len() - 1);
         assert!(rects.iter().all(|(t, _)| *t != "Node Address"));
         // The last row of the grid reaches the bottom, under its whole width.
-        for (title, rect) in &rects[8..] {
-            assert_eq!(rect.bottom(), 36, "{title}");
+        for (title, rect) in &rects {
+            if ["Peers", "Blocks", "System Info"].contains(title) {
+                assert_eq!(rect.bottom(), 36, "{title}");
+            }
         }
         let covered: u32 = rects
             .iter()

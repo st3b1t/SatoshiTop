@@ -3,10 +3,11 @@
 //! A [`SysSource`] reads one metric at a time, so that the app can sample
 //! each one at its own cadence (cpu, network and ram every `intervalsys/3`,
 //! processes and temperature every `intervalsys`, disks every
-//! `intervalsys*5`). [`real::RealSys`] reads the machine with `sysinfo`;
+//! `intervalsys*5`, with the system versions). [`real::RealSys`] reads the machine with `sysinfo`;
 //! [`crate::tests::sys_fake::FakeSys`] simulates it (`FAKESYS`).
 
 pub mod history;
+pub mod info;
 pub mod real;
 
 use crate::tests::sys_fake::FakeSys;
@@ -112,6 +113,8 @@ pub trait SysSource {
     fn disks(&mut self) -> Vec<DiskSample>;
     fn processes(&mut self) -> Vec<ProcSample>;
     fn temperature(&mut self) -> TempSample;
+    /// Versions of the system, read at the disks cadence.
+    fn info(&mut self) -> info::SysInfo;
 }
 
 /// The source chosen at runtime.
@@ -158,6 +161,10 @@ impl SysSource for AnySys {
     }
     fn temperature(&mut self) -> TempSample {
         self.source().temperature()
+    }
+
+    fn info(&mut self) -> info::SysInfo {
+        self.source().info()
     }
 }
 

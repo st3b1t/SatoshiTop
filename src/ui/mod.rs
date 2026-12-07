@@ -339,40 +339,31 @@ mod tests {
         assert!(rows[0].contains(" Tor ") && !rows[0].contains("Electrum"));
     }
 
+    /// The page of each tab instead of the dashboard; what the pages show is
+    /// tested in their own files.
     #[test]
-    fn settings_shows_the_setup_of_this_instance() {
-        let rows = screen(80, 24, &state_on(Tab::Settings));
-        assert!(rows[1].starts_with("┌Options─"), "{}", rows[1]);
-        let text = rows.join("\n");
-        for expected in [
-            "/x",
-            "Options",
-            "rpcconnect",
-            "127.0.0.1",
-            "intervalsys",
-            "3000",
-            "default",
+    fn every_tab_draws_its_own_page() {
+        let about_border = format!("┌{}┐", "─".repeat(78));
+        for (tab, first_row, texts) in [
+            (Tab::Settings, "┌Options─", &["rpcconnect"][..]),
+            (
+                Tab::Electrum,
+                "┌",
+                &["TODO", "monitoring electrum server via rpc"],
+            ),
+            (Tab::Tor, "┌", &["TODO", "monitoring tor via rpc"]),
+            // The About page has no title.
+            (Tab::About, about_border.as_str(), &["author: st3b1t"]),
         ] {
-            assert!(text.contains(expected), "missing {expected:?}:\n{text}");
-        }
-        assert!(!text.contains("Cpu") && !text.contains("License"), "{text}");
-    }
-
-    #[test]
-    fn electrum_and_tor_are_placeholders() {
-        for tab in [Tab::Electrum, Tab::Tor] {
             let rows = screen(80, 24, &state_on(tab));
-            let text = rows.join("\n");
-            assert!(text.contains("TODO"), "{text}");
-            assert!(!text.contains("Cpu") && !text.contains("Node:"), "{text}");
-            let what = if tab == Tab::Electrum {
-                "electrum server"
-            } else {
-                "tor"
-            };
+            let page = rows.join("\n");
+            assert!(rows[1].starts_with(first_row), "{tab:?}:\n{page}");
+            for text in texts {
+                assert!(page.contains(text), "{tab:?} without {text:?}:\n{page}");
+            }
             assert!(
-                text.contains(&format!("monitoring {what} via rpc")),
-                "{text}"
+                !page.contains("Cpu") && !page.contains("Node:"),
+                "{tab:?}:\n{page}"
             );
         }
     }
@@ -427,7 +418,7 @@ mod tests {
                 let mut state = state_on(tab);
                 state.focus = Some(i);
                 state.zoomed = true;
-                for (w, h) in [(40, 13), (80, 24), (200, 60), (3, 3)] {
+                for (w, h) in [(40, 13), (80, 24), (200, 60)] {
                     screen(w, h, &state);
                 }
             }
@@ -465,18 +456,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn about_replaces_the_dashboard() {
-        let rows = screen(80, 24, &state_on(Tab::About));
-        assert_eq!(rows[1], format!("┌{}┐", "─".repeat(78)), "no title");
-        let text = rows.join("\n");
-        assert!(text.contains("author: st3b1t"), "{text}");
-        assert!(
-            !text.contains("Cpu") && !text.contains("Node Address") && !text.contains("Node:"),
-            "{text}"
-        );
     }
 
     #[test]

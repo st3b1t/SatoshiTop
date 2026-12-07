@@ -6,6 +6,7 @@
 use serde::Deserialize;
 
 use super::Rng;
+use crate::system::info::SysInfo;
 use crate::system::{
     CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample,
 };
@@ -158,6 +159,18 @@ impl SysSource for FakeSys {
         TempSample {
             main: Some(self.temperature.round()),
             max: Some(hottest.round()),
+        }
+    }
+
+    /// A Debian 12 node.
+    fn info(&mut self) -> SysInfo {
+        SysInfo {
+            arch: "x86_64".into(),
+            kernel: "6.1.0-18-amd64".into(),
+            upgraded: Some("28/11/26".into()),
+            tor: Some(Some("0.4.8.10".into())),
+            ssh: Some(Some("9.2p1".into())),
+            glibc: Some(Some("2.36".into())),
         }
     }
 }

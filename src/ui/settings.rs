@@ -391,7 +391,7 @@ mod tests {
             .map(|r| r.map(str::to_owned))
         );
         let layout = layout_rows(&state.layout);
-        assert_eq!(layout.len(), 12);
+        assert_eq!(layout.len(), 13);
         assert_eq!(
             layout[0],
             ["cpu", "on", "0", "0", "6", "8"].map(str::to_owned)
@@ -400,7 +400,7 @@ mod tests {
             layout[2],
             ["ram", "off", "0", "8", "6", "4"].map(str::to_owned)
         );
-        assert_eq!(layout[11][0], "nodeaddress");
+        assert_eq!(layout[12][0], "nodeaddress");
         assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
         assert_eq!(
             title(LAYOUT_TITLE, AppState::for_tests().layout_source),
@@ -416,8 +416,8 @@ mod tests {
         assert_eq!((options.x, options.y), (0, 1));
         assert_eq!((layout.x, layout.y), (0, options.bottom()));
         assert_eq!((pages.x, pages.y), (layout.right(), options.bottom()));
-        // Borders, header and the rows: 4 pages, 12 panels.
-        assert_eq!((pages.height, layout.height), (7, 15));
+        // Borders, header and the rows: 4 pages, 13 panels.
+        assert_eq!((pages.height, layout.height), (7, 16));
         assert!(!options.intersects(pages) && !pages.intersects(layout));
         let lines = page(&state);
         let text = lines.join("\n");

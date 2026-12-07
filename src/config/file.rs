@@ -212,7 +212,11 @@ mod tests {
         for block in blocks {
             let text = format!("[layout]\n{}", uncomment(block));
             // Every panel written, so none stays on at its default place.
-            assert_eq!(text.lines().count(), 1 + 12, "{text}");
+            assert_eq!(
+                text.lines().count(),
+                1 + crate::ui::dashboard::PANELS.len(),
+                "{text}"
+            );
             let layout = parse(&text, Path::new("f"))
                 .unwrap_or_else(|e| panic!("{e}\n{text}"))
                 .layout
@@ -330,7 +334,7 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "invalid show 'settings' in f: expected a frame or about: cpu, network, ram, \
-             disks, processes, temperature, nodeinfo, fees, mempool, blocks, peers, \
+             disks, processes, temperature, nodeinfo, fees, mempool, systeminfo, blocks, peers, \
              nodeaddress, options, pages, layout, about"
         );
     }

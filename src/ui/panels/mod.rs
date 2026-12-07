@@ -12,4 +12,5 @@ pub mod nodeinfo;
 pub mod peers;
 pub mod procs;
 pub mod ram;
+pub mod sysinfo;
 pub mod temp;

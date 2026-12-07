@@ -6,6 +6,7 @@ use sysinfo::{
     Components, Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind, Users,
 };
 
+use super::info::{PackageReader, SysInfo};
 use super::{CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample};
 
 /// File systems that are not real storage: snap images, memory, containers.
@@ -24,6 +25,7 @@ pub struct RealSys {
     disks: Disks,
     components: Components,
     users: Users,
+    packages: PackageReader,
 }
 
 impl RealSys {
@@ -34,6 +36,7 @@ impl RealSys {
             disks: Disks::new_with_refreshed_list(),
             components: Components::new_with_refreshed_list(),
             users: Users::new_with_refreshed_list(),
+            packages: PackageReader::default(),
         }
     }
 }
@@ -141,6 +144,18 @@ impl SysSource for RealSys {
             .iter()
             .filter_map(|c| Some((c.label().to_owned(), f64::from(c.temperature()?))));
         cpu_temperature(sensors)
+    }
+
+    fn info(&mut self) -> SysInfo {
+        let (upgraded, tor, ssh, glibc) = self.packages.read();
+        SysInfo {
+            arch: System::cpu_arch(),
+            kernel: System::kernel_version().unwrap_or_default(),
+            upgraded,
+            tor,
+            ssh,
+            glibc,
+        }
     }
 }
 
@@ -327,6 +342,7 @@ docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
         }
         let _ = sys.disks();
         let _ = sys.temperature();
+        assert!(!sys.info().arch.is_empty());
         let processes = sys.processes();
         let me = std::process::id();
         assert!(processes.iter().any(|p| p.pid == me), "own process listed");

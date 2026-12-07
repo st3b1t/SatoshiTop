@@ -37,7 +37,7 @@ pub fn frame_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell
 /// completion; a test keeps them equal to the names of [`all`].
-pub const NAMES: [&str; 16] = [
+pub const NAMES: [&str; 17] = [
     "cpu",
     "network",
     "ram",
@@ -47,6 +47,7 @@ pub const NAMES: [&str; 16] = [
     "nodeinfo",
     "fees",
     "mempool",
+    "systeminfo",
     "blocks",
     "peers",
     "nodeaddress",
