@@ -83,6 +83,13 @@ satop --show mempool               # the dashboard, Mempool filling it
 SHOW=blocks satop                  # with the environment variable: Blocks filling the dashboard
 ```
 
+To start on the same frame every time, set it in `~/.satoprc`, before the
+`[pages]` and `[layout]` sections:
+
+```ini
+show=fees                          # the dashboard, Fees filling it
+```
+
 A frame is named by its title in lowercase, without spaces, and the name
 gives its page:
 
@@ -98,8 +105,7 @@ So does a frame of a page that is off, or a panel that is off in `[layout]`.
 
 ## Panels
 
-Each panel as drawn in a 100x37 terminal on simulated data, in reading order,
-under its name for `--show` and `[layout]`.
+Each panel as drawn in a 100x37 terminal:
 
 ### cpu
 
