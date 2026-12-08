@@ -104,9 +104,9 @@ pub struct Cli {
     pub show: Option<Show>,
 
     /// Generate new configuration file (.satoprc) in your own $HOME directory,
-    /// or at the path given by --conf
-    #[arg(long)]
-    pub confgen: bool,
+    /// or at FILE, or at the path given by --conf
+    #[arg(long, value_name = "FILE", num_args = 0..=1)]
+    pub confgen: Option<Option<PathBuf>>,
 
     /// Print the bash completion script and exit
     #[arg(long)]
@@ -224,6 +224,15 @@ mod tests {
     }
 
     #[test]
+    fn confgen_takes_an_optional_path() {
+        assert_eq!(parse(&[]).unwrap().confgen, None);
+        assert_eq!(parse(&["--confgen"]).unwrap().confgen, Some(None));
+        let file = Some(Some(PathBuf::from("satop.ini")));
+        assert_eq!(parse(&["--confgen", "satop.ini"]).unwrap().confgen, file);
+        assert_eq!(parse(&["--confgen=satop.ini"]).unwrap().confgen, file);
+    }
+
+    #[test]
     fn dev_colors_takes_an_optional_device() {
         assert_eq!(parse(&[]).unwrap().dev_colors, None);
         assert_eq!(parse(&["--dev-colors"]).unwrap().dev_colors, Some(None));
@@ -297,7 +306,7 @@ mod tests {
             ErrorKind::DisplayHelp
         );
         assert!(parse(&["-V"]).unwrap().version);
-        assert!(parse(&["--confgen"]).unwrap().confgen);
+        assert_eq!(parse(&["--confgen"]).unwrap().confgen, Some(None));
         // `-h` is not an option: help is `-?`.
         assert!(parse(&["-h"]).is_err());
     }
@@ -347,7 +356,7 @@ mod tests {
             "--intervalredraw",
             "--tty",
             "--show <FRAME>",
-            "--confgen",
+            "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
             "-v, --verbose",
             "-?, --help",

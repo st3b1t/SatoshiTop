@@ -32,7 +32,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
 | `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
-| `--confgen` | — | — | — | write an example configuration file and exit |
+| `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
 | `--dev-colors [DEVICE]` | — | — | — | show the colors a terminal can draw, and those of `satop`, on the current terminal or on `DEVICE` (such as `/dev/tty1`), and exit (see [Colors on other terminals](console.md#colors-on-other-terminals)) |
 | `-?`, `--help` | — | — | — | print help and exit |
@@ -107,11 +107,12 @@ CONF=/etc/satoprc satop                 # absolute path
 ### Generating it
 
 ```sh
-satop --confgen
+satop --confgen                     # $HOME/.satoprc, or the path given by --conf/CONF
+satop --confgen satop.ini           # ./satop.ini
 ```
 
-writes the commented example [src/config/dot.satoprc.example](../src/config/dot.satoprc.example) to the
-configuration file path (`$HOME/.satoprc`, or the path given by `--conf`/`CONF`) with permissions `0600`, since it may hold a
+writes the commented example [src/config/dot.satoprc.example](../src/config/dot.satoprc.example) to `FILE`, relative
+to the current directory unless absolute, or else to the configuration file path, with permissions `0600`, since it may hold a
 password. If the file already exists, `satop` asks before overwriting it; only the answer `y` overwrites.
 
 ## Pages

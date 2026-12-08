@@ -43,7 +43,7 @@ uncomment `Environment=CONF=/etc/satoprc` in the unit and create the file,
 readable by the user of `User=` (here `bitcoin`), since it may hold a password:
 
 ```sh
-sudo satop --confgen --conf /etc/satoprc     # written with mode 0600, owned by root
+sudo satop --confgen /etc/satoprc            # written with mode 0600, owned by root
 sudo chown root:bitcoin /etc/satoprc
 sudo chmod 0640 /etc/satoprc
 ```

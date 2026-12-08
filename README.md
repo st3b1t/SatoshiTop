@@ -76,7 +76,8 @@ For user name and password instead of the cookie, see [Authentication](docs/conf
 To keep the settings in a configuration file:
 
 ```sh
-satop --confgen      # create a commented ~/.satoprc, readable only by you
+satop --confgen                  # create a commented ~/.satoprc, readable only by you
+satop --confgen ./satop.ini      # or at the path you give
 ```
 
 To show the dashboard on the screen attached to the machine, from an SSH session, give the console device; `satop` takes its size and draws there:

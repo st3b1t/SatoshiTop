@@ -31,22 +31,22 @@ fn main() -> ExitCode {
         };
     }
 
-    let config = match config::home_dir().and_then(|home| Config::load(&cli, &home)) {
-        Ok(config) => config,
-        Err(e) => {
-            eprintln!("satop: {e}");
-            return ExitCode::from(2);
-        }
-    };
-
-    if config.verbose {
-        eprintln!("{}", config.verbose_json());
-    }
-
-    if cli.confgen {
+    // Before reading the configuration, which may be the file to write again.
+    if let Some(file) = &cli.confgen {
+        let path = match file {
+            // Relative to the current directory, unlike `--conf`.
+            Some(file) => file.clone(),
+            None => match config::home_dir() {
+                Ok(home) => config::conf_path(&cli, &home),
+                Err(e) => {
+                    eprintln!("satop: {e}");
+                    return ExitCode::from(2);
+                }
+            },
+        };
         let (stdin, stdout, stderr) = (std::io::stdin(), std::io::stdout(), std::io::stderr());
         return match config::confgen(
-            &config.conf,
+            &path,
             &mut stdin.lock(),
             &mut stdout.lock(),
             &mut stderr.lock(),
@@ -57,6 +57,18 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+
+    let config = match config::home_dir().and_then(|home| Config::load(&cli, &home)) {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("satop: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    if config.verbose {
+        eprintln!("{}", config.verbose_json());
     }
 
     if let Err(e) = app::run(config) {
