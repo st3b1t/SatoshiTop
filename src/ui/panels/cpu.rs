@@ -11,7 +11,6 @@ use crate::system::history::{HISTORY_LEN, SysHistory};
 use crate::ui::{draw_without_x_axis, panel_block};
 use crate::util::COLORS;
 
-/// Panel title.
 pub const TITLE: &str = "Cpu";
 
 /// The glyph of every sample.
@@ -78,7 +77,6 @@ fn dots_to_glyph(buf: &mut Buffer, area: Rect) {
     }
 }
 
-/// Draws the panel: a ratatui border with the title, the chart inside.
 pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory, interval: f64) {
     let block = panel_block(title(history));
     let inner = block.inner(area);

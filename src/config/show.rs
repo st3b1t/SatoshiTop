@@ -21,7 +21,6 @@ pub struct Show {
     pub frame: &'static str,
 }
 
-/// The titles of the frames of `tab`.
 pub fn frame_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),

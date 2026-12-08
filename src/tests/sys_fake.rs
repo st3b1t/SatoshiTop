@@ -13,11 +13,8 @@ use crate::system::{
 
 const PROCESSES: &str = include_str!("fixtures/sys-processes.json");
 
-/// Simulated cores.
 const CORES: usize = 4;
-/// Simulated memory: 16 GiB.
 const RAM_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
-/// Simulated swap size.
 const SWAP_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
 /// Highest CPU load of a quiet simulated process.
 const PROCESS_CPU_MAX: f64 = 30.0;

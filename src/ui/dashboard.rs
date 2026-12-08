@@ -15,7 +15,6 @@ use crate::config::layout::Layout;
 use crate::ui::panel_block;
 use crate::ui::panels;
 
-/// Columns of the grid.
 pub const GRID_COLS: u16 = 20;
 /// Rows of the grid above the Node Address panel.
 pub const GRID_ROWS: u16 = 20;
@@ -102,7 +101,6 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     }
 }
 
-/// Draws the panel called `title` in `rect`.
 pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
     if rect.width == 0 || rect.height == 0 {
         return;

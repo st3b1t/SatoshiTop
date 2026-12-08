@@ -11,7 +11,6 @@ use crate::ui::panel_block;
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Network";
-/// Color of the received traffic.
 pub const RX_COLOR: Color = Color::Blue;
 /// Color of the transmitted traffic: a lighter shade, to tell the two
 /// sparklines apart. A named color, so it also works on a 16-color console.

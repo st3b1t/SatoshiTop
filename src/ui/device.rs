@@ -19,7 +19,6 @@ use ratatui::layout::{Position, Size};
 /// Size used when a terminal does not report one (a serial line reports 0x0).
 pub const FALLBACK_SIZE: (u16, u16) = (80, 24);
 
-/// An open terminal device.
 #[derive(Debug)]
 pub struct Tty {
     pub file: File,

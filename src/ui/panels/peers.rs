@@ -14,7 +14,6 @@ pub const TITLE: &str = "Peers";
 pub const HEADERS: [&str; 3] = ["Type", "UserAgent", "Address"];
 /// Width of the type column: its longest word and a space.
 const TYPE_WIDTH: u16 = TYPE_LEN as u16 + 1;
-/// Width of the user agent column.
 const AGENT_WIDTH: u16 = 15;
 
 /// Color of the row of a peer: green for inbound connections, yellow for

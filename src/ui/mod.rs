@@ -26,7 +26,7 @@ use menu::Tab;
 pub const MIN_WIDTH: u16 = dashboard::MIN_WIDTH;
 pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 
-/// Border color of every panel: `#06989a`.
+/// Border color of every panel.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
 
 /// Border and title color of the frame highlighted with the up and down
@@ -116,7 +116,6 @@ pub fn render_centered(frame: &mut Frame, area: Rect, lines: &[String]) {
     frame.render_widget(text, text_area);
 }
 
-/// Whether the application fits in `area`.
 pub fn fits(area: Rect) -> bool {
     area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
 }

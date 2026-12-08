@@ -36,7 +36,6 @@ impl NodeStatus {
         }
     }
 
-    /// Whether the node has caught up with the network.
     pub fn is_synched(self) -> bool {
         self == Self::Synched
     }

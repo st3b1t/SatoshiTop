@@ -74,7 +74,6 @@ impl Layout {
         cells
     }
 
-    /// Whether the frame titled `title` is shown.
     pub fn is_on(&self, title: &str) -> bool {
         self.slots.iter().any(|s| s.on && s.cell.title == title)
     }

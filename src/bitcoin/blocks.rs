@@ -14,7 +14,6 @@ pub struct BlockColumn {
     pub height: u64,
     /// Block size in bytes.
     pub size: u64,
-    /// Number of transactions.
     pub txs: u64,
     /// Seconds since the previous block (negative if timestamps disagree).
     pub interval: i64,

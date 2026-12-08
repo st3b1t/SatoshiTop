@@ -14,7 +14,6 @@ pub mod util;
 #[cfg(test)]
 mod test_util;
 
-/// Program name.
 pub const NAME: &str = "SatoshiTop";
 
 /// Crate version, from `Cargo.toml`.

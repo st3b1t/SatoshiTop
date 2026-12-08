@@ -18,9 +18,7 @@ use crate::util::human::human_count;
 pub const TITLE: &str = "Blocks";
 /// Label of the row above the bars.
 const DIFFICULTY: &str = "Difficulty: ";
-/// Color of [`DIFFICULTY`].
 const DIFFICULTY_COLOR: TextColor = TextColor::Red;
-/// Color of the difficulty value.
 const DIFFICULTY_VALUE_COLOR: TextColor = TextColor::Yellow;
 /// Fewest inner rows that leave room for the difficulty row: it, two rows
 /// of bars and the heights.
@@ -50,7 +48,6 @@ const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
 /// bars.
 const NEWEST_CONSOLE_TEXT_COLOR: Color = Color::Blue;
 
-/// Color of the newest block.
 fn newest_color(linux_console: bool) -> Color {
     if linux_console {
         NEWEST_CONSOLE_COLOR

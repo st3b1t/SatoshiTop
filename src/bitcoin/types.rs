@@ -19,7 +19,6 @@ pub struct BlockchainInfo {
     pub size_on_disk: u64,
     #[serde(default)]
     pub mediantime: i64,
-    /// Current mining difficulty.
     #[serde(default)]
     pub difficulty: f64,
     /// True if the node deletes old blocks.
@@ -119,7 +118,6 @@ pub struct BlockStats {
     pub height: u64,
     pub time: i64,
     pub total_size: u64,
-    /// Number of transactions.
     #[serde(default)]
     pub txs: u64,
 }

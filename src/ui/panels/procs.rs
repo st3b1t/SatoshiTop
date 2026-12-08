@@ -10,11 +10,9 @@ use crate::system::history::SysHistory;
 use crate::ui::panel_block;
 
 pub const TITLE: &str = "Processes";
-/// Column headers.
 pub const HEADERS: [&str; 4] = ["%CPU", "%Ram", "User", "Command"];
 /// Width of the %CPU and %Ram columns.
 const NUMBER_WIDTH: u16 = 4;
-/// Spacing between columns.
 const SPACING: u16 = 1;
 
 /// Width of the user column: the longest user of `rows`, never narrower

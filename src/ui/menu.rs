@@ -7,7 +7,6 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-/// Rows taken by the menu.
 pub const HEIGHT: u16 = 1;
 /// Key reminder on the right, shown when there is room for it.
 pub const HINT: &str = "←→ tabs  ↑↓ frames  enter +  esc -  q quit";
@@ -127,7 +126,6 @@ pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Draws the menu with the tabs of the pages `tabs`, `selected` highlighted.
 pub fn render(frame: &mut Frame, area: Rect, selected: Tab, tabs: &[Tab]) {
     if area.is_empty() {
         return;
