@@ -1,12 +1,42 @@
 # Using the interface
 
-The pages of `satop`, the keys that move between them, highlighting and
-zooming the panels of a page, and what each panel of the dashboard shows.
+The elements of the screen and their names, the pages of `satop`, the keys
+that move between them, highlighting and zooming the panels of a page, and
+what each panel of the dashboard shows.
+
+## Name of Elements
+
+```
+ tab 1 │ tab 2 │ tab 3                                                      ← menu
+╭ page 1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆┌panel 1───────────────────────────┐┌panel 2─────────┐┌panel 3─────────┐┆
+┆│                                  ││                ││                │┆
+┆│          layout config           ││ layout config  ││ layout config  │┆
+┆│            0,0,10,10             ││   0,10,10,5    ││   0,15,10,5    │┆
+┆│                                  ││                ││                │┆
+┆└──────────────────────────────────┘└────────────────┘└────────────────┘┆
+┆┌panel 4─────────────────────────────────────────────┐┌panel 5─────────┐┆
+┆│                                                    ││                │┆
+┆│                   layout config                    ││ layout config  │┆
+┆│                     10,0,10,15                     ││   10,15,10,5   │┆
+┆│                                                    ││                │┆
+┆└────────────────────────────────────────────────────┘└────────────────┘┆
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+```
+
+| element | what it is |
+|---|---|
+| menu | the first row: one tab per page
+| tab | an entry of the menu; `←` `→` move between tabs |
+| page | what is below the menu: the dashboard, Settings, About |
+| panel | a box with a border and a title: Cpu, Fees, `↑` `↓` move between panels |
+
+The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 20x20 grid (see [Dashboard layout](config.md#dashboard-layout)).
 
 ## Pages
 
-The first row is the menu, one tab per page; the selected one is in reverse
-video. On the right, when there is room, a reminder of the keys.
+The tab of the selected page is in reverse video. On the right of the menu,
+when there is room, a reminder of the keys.
 
 | tab | page |
 |---|---|
@@ -125,11 +155,11 @@ gives the memory in use and the total.
 
 ![Disks](images/disks.png)
 
-One bar per mounted disk, labelled with its mount point and as long as the
-space in use, on its own axis in gigabytes up to the size of the disk, so a
-small disk stays readable next to a large one; the percent starts the bar.
-Boot partitions are left out. The title gives the free space and the total
-of the disks shown.
+One gray bar per mounted disk, as long as the space in use, on its own axis
+in gigabytes up to the size of the disk, so a small disk stays readable next
+to a large one; the percent starts the bar. The device, in yellow, is left of
+the bar and the mount point left of its axis. Boot partitions are left out.
+The title gives the free space and the total of the disks shown.
 
 ### network
 
@@ -150,9 +180,9 @@ title gives the highest temperature seen since `satop` started.
 
 ![Processes](images/processes.png)
 
-The busiest processes, by CPU: CPU and memory share, user and command. A row
-turns yellow above 20% of CPU and red above 40%. The title counts the
-processes and their users.
+The busiest processes, by CPU: CPU and memory share, user (cut to 11
+characters) and command. A row turns yellow above 20% of CPU and red above
+40%. The title counts the processes and their users.
 
 ### nodeinfo
 
@@ -187,9 +217,9 @@ inbound and outbound.
 ![Mempool](images/mempool.png)
 
 Transactions waiting, those not broadcast yet, the minimum fee rate and the
-total fees, and the average fee rate; then the memory in use as a bar, green, yellow and red as it
-fills, over an axis up to the limit. The title gives the memory in use and the
-limit.
+total fees, and the average fee rate; then the memory in use as a purple bar,
+lighter from 50% and from 80% (magenta on the Linux console), over an axis up
+to the limit. The title gives the memory in use and the limit.
 
 ### blocks
 
@@ -204,10 +234,12 @@ gives the size of the chain on disk.
 
 ![SysInfo](images/sysinfo.png)
 
-The kernel and the installed versions of Tor, SSH, glibc and OpenSSL, read
-from the package database of Debian-based systems; `--` for a package that is
-not installed. Top right, the day of the last apt upgrade. The title names the operating
-system, `ID`, `VERSION_ID` and `VERSION_CODENAME` of `/etc/os-release`: `SysInfo (Debian 12 Bookworm)`.
+The kernel version, numbers only (`6.1.0-18` of `6.1.0-18-amd64`), and the
+installed versions of Tor, SSH, glibc and OpenSSL, read from the package
+database of Debian-based systems; `--` for a package that is not installed.
+Top right, the day of the last apt upgrade, `DD/MM/YYYY`. The title names the
+operating system, `ID`, `VERSION_ID` and `VERSION_CODENAME` of
+`/etc/os-release`: `SysInfo (Debian 12 Bookworm)`.
 
 ### nodeaddress
 

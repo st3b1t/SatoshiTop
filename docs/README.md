@@ -22,6 +22,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 
 ## [Using the interface](ui.md)
 
+- [Elements](ui.md#name-of-elements): the names of the menu, tabs, pages and panels
 - [Pages](ui.md#pages): dashboard, Settings, About
 - [Keys](ui.md#keys)
 - [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)
