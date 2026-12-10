@@ -18,7 +18,7 @@ low-resolution, low-refresh displays.
   kernel, last apt upgrade, Tor, SSH, glibc and OpenSSL versions
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, node address
-- **Fault tolerant:** if the node cannot be reached, the Bitcoin Node panel
+- **Fault tolerant:** if the node cannot be reached, the NodeInfo panel
   shows the error and `satop` keeps retrying, while the system panels keep
   working
 
@@ -88,7 +88,7 @@ satop --tty /dev/tty1
 
 See [Showing satop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
 
-To start with a single panel filling the screen, such as the mempool on a small display, give its name:
+To start with a single panel filling its page, such as the mempool on a small display, give its name:
 
 ```sh
 satop --show mempool
@@ -108,7 +108,7 @@ Released under the [MIT License](LICENSE).
 
 ## Donate
 
-Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes. The About tab of `satop` shows the same offer: as a QR code on terminals of at least 63x37 characters, as a link to the picture and as text on smaller ones.
+Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes. The About page of `satop` shows the same offer: as a QR code on terminals of at least 63x37 characters, as a link to the picture and as text on smaller ones.
 
 ![donate](https://github.com/st3b1t/st3b1t/raw/main/donate_bolt12.png)
 

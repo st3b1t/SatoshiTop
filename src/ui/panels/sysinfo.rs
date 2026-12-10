@@ -1,4 +1,4 @@
-//! System Info panel: the operating system in the title, the day of the last
+//! SysInfo panel: the operating system in the title, the day of the last
 //! apt upgrade top right, then the kernel and the versions of Tor, SSH, glibc
 //! and OpenSSL, two to a line.
 
@@ -12,21 +12,17 @@ use crate::system::history::SysHistory;
 use crate::system::info::{Package, SysInfo};
 use crate::ui::panel_block;
 
-/// The name of the panel for `--show` and `[layout]` (`systeminfo`), not
-/// the title shown, which starts with [`LABEL`].
-pub const TITLE: &str = "System Info";
-/// The title shown on the border.
-pub const LABEL: &str = "System";
+pub const TITLE: &str = "SysInfo";
 
 /// Space between two values on the same line.
 const GAP: &str = "  ";
 
-/// `System (Debian 12 Bookworm)`; [`LABEL`] until the operating system
+/// `SysInfo (Debian 12 Bookworm)`; [`TITLE`] until the operating system
 /// is known.
 pub fn title(history: &SysHistory) -> String {
     match history.info.as_ref().filter(|i| !i.os.is_empty()) {
-        Some(info) => format!("{LABEL} ({})", info.os),
-        None => LABEL.to_owned(),
+        Some(info) => format!("{TITLE} ({})", info.os),
+        None => TITLE.to_owned(),
     }
 }
 
@@ -45,7 +41,7 @@ pub fn lines(info: &SysInfo) -> [Vec<(&'static str, Option<String>)>; 3] {
     ]
 }
 
-/// Yellow labels, green values, white `unknown`, as in Node Info.
+/// Yellow labels, green values, white `unknown`, as in NodeInfo.
 fn styled(parts: Vec<(&'static str, Option<String>)>) -> Line<'static> {
     let mut spans = Vec::new();
     for (i, (label, value)) in parts.into_iter().enumerate() {
@@ -102,7 +98,7 @@ mod tests {
     #[test]
     fn the_operating_system_in_the_title_then_two_values_a_line() {
         let mut history = SysHistory::new();
-        assert_eq!(title(&history), "System");
+        assert_eq!(title(&history), "SysInfo");
         let info = SysInfo {
             os: "Debian 12 Bookworm".into(),
             kernel: "6.8.0-151".into(),
@@ -114,7 +110,7 @@ mod tests {
             openssl: Some(Some("3.0.13".into())),
         };
         history.info = Some(info.clone());
-        assert_eq!(title(&history), "System (Debian 12 Bookworm)");
+        assert_eq!(title(&history), "SysInfo (Debian 12 Bookworm)");
         // An unknown operating system leaves the label alone.
         let unknown = SysInfo {
             os: String::new(),
@@ -122,7 +118,7 @@ mod tests {
         };
         let mut without = SysHistory::new();
         without.info = Some(unknown);
-        assert_eq!(title(&without), "System");
+        assert_eq!(title(&without), "SysInfo");
         let text: Vec<String> = lines(&info)
             .into_iter()
             .map(|l| styled(l).to_string())

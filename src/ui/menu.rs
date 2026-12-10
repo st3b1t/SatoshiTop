@@ -9,7 +9,7 @@ use ratatui::widgets::Paragraph;
 
 pub const HEIGHT: u16 = 1;
 /// Key reminder on the right, shown when there is room for it.
-pub const HINT: &str = "←→ tabs  ↑↓ frames  enter +  esc -  q quit";
+pub const HINT: &str = "←→ tabs  ↑↓ panels  enter +  esc -  q quit";
 
 /// A page of the application.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

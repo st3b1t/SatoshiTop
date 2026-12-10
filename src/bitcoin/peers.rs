@@ -4,12 +4,12 @@ use super::types::PeerInfo;
 use crate::util::human::human_subver;
 use crate::util::truncate;
 
-/// Panel title: `Peers N connected (I in / O out)`, the total with the
-/// inbound and outbound connections.
-pub fn title(peers: &[PeerInfo]) -> String {
+/// `N connected, I in O out`: the total with the inbound and outbound
+/// connections, for the title.
+pub fn connections(peers: &[PeerInfo]) -> String {
     let inbound = peers.iter().filter(|p| p.inbound).count();
     format!(
-        "Peers {} connected ({inbound} in / {} out)",
+        "{} connected, {inbound} in {} out",
         peers.len(),
         peers.len() - inbound
     )
@@ -197,15 +197,15 @@ mod tests {
     }
 
     #[test]
-    fn title_counts_inbound_and_outbound_peers() {
-        assert_eq!(title(&[]), "Peers 0 connected (0 in / 0 out)");
+    fn connections_count_inbound_and_outbound_peers() {
+        assert_eq!(connections(&[]), "0 connected, 0 in 0 out");
         assert_eq!(
-            title(&[peer("a", "", 0, 0), peer("b", "", 0, 0)]),
-            "Peers 2 connected (0 in / 2 out)"
+            connections(&[peer("a", "", 0, 0), peer("b", "", 0, 0)]),
+            "2 connected, 0 in 2 out"
         );
         assert_eq!(
-            title(&[inbound("a"), peer("b", "", 0, 0), inbound("c")]),
-            "Peers 3 connected (2 in / 1 out)"
+            connections(&[inbound("a"), peer("b", "", 0, 0), inbound("c")]),
+            "3 connected, 2 in 1 out"
         );
     }
 

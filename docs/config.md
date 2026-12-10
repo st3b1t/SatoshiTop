@@ -30,7 +30,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -150,7 +150,7 @@ temperature = on 6  8  4 5
 nodeinfo    = on 10 0  4 6
 fees        = on 10 6  4 7
 mempool     = on 14 0  5 6
-systeminfo  = on 19 0  1 6
+sysinfo     = on 19 0  1 6
 blocks      = on 14 6  6 7
 peers       = on 12 13 8 7
 nodeaddress = on 20 6  1 14

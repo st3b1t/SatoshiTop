@@ -3,10 +3,10 @@
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Style};
 use ratatui::widgets::{Paragraph, Row, Table};
 
-use crate::bitcoin::peers::{PeerType, TYPE_LEN, peer_rows, title};
+use crate::bitcoin::peers::{PeerType, TYPE_LEN, connections, peer_rows};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -58,10 +58,10 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
         Constraint::Fill(1),
     ];
     let table = Table::new(rows, widths)
-        // The column names in bold, in the text color, as in Processes.
-        .header(Row::new(HEADERS).style(Style::default().add_modifier(Modifier::BOLD)))
+        // The column names in the text color, as in Processes.
+        .header(Row::new(HEADERS))
         .column_spacing(0)
-        .block(panel_block(title(peers)));
+        .block(panel_block(format!("{TITLE} ({})", connections(peers))));
     frame.render_widget(table, area);
 }
 
@@ -69,11 +69,12 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
 mod tests {
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
+    use ratatui::style::Modifier;
 
     use super::*;
 
     #[tokio::test]
-    async fn bold_column_names_and_rows_by_type() {
+    async fn plain_column_names_and_rows_by_type() {
         let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
             crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
         );
@@ -88,7 +89,7 @@ mod tests {
         // Inside the border: the column names, then the peers.
         let name = &buffer[(1, 1)];
         assert_eq!(name.symbol(), "T");
-        assert!(name.modifier.contains(Modifier::BOLD));
+        assert!(!name.modifier.contains(Modifier::BOLD));
         assert_eq!(name.fg, Color::Reset, "the text color");
         // The type of each row and the color of the row.
         let mut seen = Vec::new();

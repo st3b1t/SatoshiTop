@@ -290,7 +290,7 @@ impl Config {
             let expected = format!("the {} page is off in [pages]", show.tab.name());
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
-        if show.tab == crate::ui::menu::Tab::Dashboard && !self.layout.is_on(show.frame) {
+        if show.tab == crate::ui::menu::Tab::Dashboard && !self.layout.is_on(show.panel) {
             let expected = format!("{show} is off in [layout]");
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }

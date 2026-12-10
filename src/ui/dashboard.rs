@@ -1,6 +1,6 @@
 //! The dashboard layout: a grid of 20 rows by 20 columns.
 //!
-//! The Node Address panel, the last grid row, gets a fixed height at the
+//! The NodeAddress panel, the last grid row, gets a fixed height at the
 //! bottom so that its line of text is always visible, under the grid columns
 //! of its cell; the other panels share the rest on a 20-row by 20-column
 //! grid, and those on the last row beside it reach down to the bottom.
@@ -16,9 +16,9 @@ use crate::ui::panel_block;
 use crate::ui::panels;
 
 pub const GRID_COLS: u16 = 20;
-/// Rows of the grid above the Node Address panel.
+/// Rows of the grid above the NodeAddress panel.
 pub const GRID_ROWS: u16 = 20;
-/// Height of the Node Address panel: border and one line of text.
+/// Height of the NodeAddress panel: border and one line of text.
 pub const NODE_ADDRESS_HEIGHT: u16 = 3;
 /// Smallest area the dashboard is drawn in.
 pub const MIN_WIDTH: u16 = 40;
@@ -44,18 +44,18 @@ pub const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16)
     }
 }
 
-/// The Node Address panel: grid row 20, below the grid, at a fixed height
+/// The NodeAddress panel: grid row 20, below the grid, at a fixed height
 /// (see [`panel_rect`]); the 14 columns on the right, under Blocks and Peers.
 const NODE_ADDRESS: Cell = cell(panels::nodeaddress::TITLE, GRID_ROWS, 6, 1, 14);
 
 /// Every panel at its default place, in drawing order.
 pub const PANELS: [Cell; 13] = [
     cell(panels::cpu::TITLE, 0, 0, 6, 8),
-    cell(panels::net::TITLE, 6, 0, 4, 8),
+    cell(panels::network::TITLE, 6, 0, 4, 8),
     cell(panels::ram::TITLE, 0, 8, 6, 4),
     cell(panels::disks::TITLE, 0, 12, 6, 8),
-    cell(panels::procs::TITLE, 6, 13, 6, 7),
-    cell(panels::temp::TITLE, 6, 8, 4, 5),
+    cell(panels::processes::TITLE, 6, 13, 6, 7),
+    cell(panels::temperature::TITLE, 6, 8, 4, 5),
     cell(panels::nodeinfo::TITLE, 10, 0, 4, 6),
     cell(panels::fees::TITLE, 10, 6, 4, 7),
     cell(panels::mempool::TITLE, 14, 0, 5, 6),
@@ -66,10 +66,10 @@ pub const PANELS: [Cell; 13] = [
 ];
 
 /// The screen area of a panel. Grid edges are computed from cumulative
-/// positions, so adjacent panels never overlap or leave gaps. Node Address,
+/// positions, so adjacent panels never overlap or leave gaps. NodeAddress,
 /// at `address` when it is on, sits below the grid, under its columns; a
 /// panel on the last grid row that it does not cover reaches down to the
-/// bottom. With Node Address off the grid takes the whole height.
+/// bottom. With NodeAddress off the grid takes the whole height.
 pub fn panel_rect(area: Rect, cell: &Cell, address: Option<Cell>) -> Rect {
     let address_height = address.map_or(0, |_| NODE_ADDRESS_HEIGHT.min(area.height));
     let grid = Rect::new(area.x, area.y, area.width, area.height - address_height);
@@ -96,7 +96,7 @@ pub fn panel_rect(area: Rect, cell: &Cell, address: Option<Cell>) -> Rect {
 /// Draws every panel that is on inside `area`; the places of the others stay
 /// empty.
 pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
-    for (title, rect) in frames(area, &state.layout) {
+    for (title, rect) in panel_rects(area, &state.layout) {
         draw_panel(frame, title, rect, state);
     }
 }
@@ -109,11 +109,11 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
         panels::cpu::TITLE => {
             panels::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
         }
-        panels::net::TITLE => panels::net::render(frame, rect, &state.sys),
+        panels::network::TITLE => panels::network::render(frame, rect, &state.sys),
         panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys, state.linux_console),
         panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
-        panels::procs::TITLE => panels::procs::render(frame, rect, &state.sys),
-        panels::temp::TITLE => panels::temp::render(frame, rect, &state.sys),
+        panels::processes::TITLE => panels::processes::render(frame, rect, &state.sys),
+        panels::temperature::TITLE => panels::temperature::render(frame, rect, &state.sys),
         panels::sysinfo::TITLE => panels::sysinfo::render(frame, rect, &state.sys),
         panels::nodeinfo::TITLE => {
             panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
@@ -138,7 +138,7 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
 /// The panels of `layout` that are on, title and place in `area`, in reading
 /// order of the grid: top to bottom, then left to right. The order is the
 /// same at every size.
-pub fn frames(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
+pub fn panel_rects(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
     let address = layout.address();
     layout
         .on_cells()
@@ -177,21 +177,21 @@ mod tests {
                 ("Disks", r(60, 0, 40, 9)),
                 ("Processes", r(65, 9, 35, 10)),
                 ("Temperature", r(40, 9, 25, 7)),
-                ("Node Info", r(0, 16, 30, 7)),
+                ("NodeInfo", r(0, 16, 30, 7)),
                 ("Fees", r(30, 16, 35, 7)),
                 ("Mempool", r(0, 23, 30, 8)),
-                ("System Info", r(0, 31, 30, 5)),
+                ("SysInfo", r(0, 31, 30, 5)),
                 ("Blocks", r(30, 23, 35, 10)),
                 ("Peers", r(65, 19, 35, 14)),
-                ("Node Address", r(30, 33, 70, 3)),
+                ("NodeAddress", r(30, 33, 70, 3)),
             ]
         );
     }
 
     #[test]
-    fn frames_in_reading_order() {
+    fn panels_in_reading_order() {
         let area = Rect::new(0, 0, 100, 37 - crate::ui::menu::HEIGHT);
-        let titles: Vec<&str> = frames(area, &Layout::default())
+        let titles: Vec<&str> = panel_rects(area, &Layout::default())
             .iter()
             .map(|(t, _)| *t)
             .collect();
@@ -204,13 +204,13 @@ mod tests {
                 "Network",
                 "Temperature",
                 "Processes",
-                "Node Info",
+                "NodeInfo",
                 "Fees",
                 "Peers",
                 "Mempool",
                 "Blocks",
-                "System Info",
-                "Node Address",
+                "SysInfo",
+                "NodeAddress",
             ]
         );
     }
@@ -227,13 +227,13 @@ mod tests {
                 ("Disks", r(48, 0, 32, 6)),
                 ("Processes", r(52, 6, 28, 6)),
                 ("Temperature", r(32, 6, 20, 4)),
-                ("Node Info", r(0, 10, 24, 4)),
+                ("NodeInfo", r(0, 10, 24, 4)),
                 ("Fees", r(24, 10, 28, 4)),
                 ("Mempool", r(0, 14, 24, 5)),
-                ("System Info", r(0, 19, 24, 5)),
+                ("SysInfo", r(0, 19, 24, 5)),
                 ("Blocks", r(24, 14, 28, 7)),
                 ("Peers", r(52, 12, 28, 9)),
-                ("Node Address", r(24, 21, 56, 3)),
+                ("NodeAddress", r(24, 21, 56, 3)),
             ]
         );
     }
@@ -250,13 +250,13 @@ mod tests {
                 ("Disks", r(24, 0, 16, 3)),
                 ("Processes", r(26, 3, 14, 4)),
                 ("Temperature", r(16, 3, 10, 3)),
-                ("Node Info", r(0, 6, 12, 2)),
+                ("NodeInfo", r(0, 6, 12, 2)),
                 ("Fees", r(12, 6, 14, 2)),
                 ("Mempool", r(0, 8, 12, 3)),
-                ("System Info", r(0, 11, 12, 4)),
+                ("SysInfo", r(0, 11, 12, 4)),
                 ("Blocks", r(12, 8, 14, 4)),
                 ("Peers", r(26, 7, 14, 5)),
-                ("Node Address", r(12, 12, 28, 3)),
+                ("NodeAddress", r(12, 12, 28, 3)),
             ]
         );
     }
@@ -297,12 +297,12 @@ mod tests {
     fn without_node_address_the_grid_takes_the_whole_height() {
         let area = Rect::new(0, 0, 100, 36);
         let layout = layout(&[("nodeaddress", "off 20 6 1 14")]);
-        let rects = frames(area, &layout);
+        let rects = panel_rects(area, &layout);
         assert_eq!(rects.len(), PANELS.len() - 1);
-        assert!(rects.iter().all(|(t, _)| *t != "Node Address"));
+        assert!(rects.iter().all(|(t, _)| *t != "NodeAddress"));
         // The last row of the grid reaches the bottom, under its whole width.
         for (title, rect) in &rects {
-            if ["Peers", "Blocks", "System Info"].contains(title) {
+            if ["Peers", "Blocks", "SysInfo"].contains(title) {
                 assert_eq!(rect.bottom(), 36, "{title}");
             }
         }
@@ -314,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn frames_that_are_off_leave_their_place_empty() {
+    fn panels_that_are_off_leave_their_place_empty() {
         // Ram off, Cpu and Disks swapped.
         let layout = layout(&[
             ("ram", "off 0 8 6 4"),
@@ -322,7 +322,7 @@ mod tests {
             ("disks", "on 0 0 6 8"),
         ]);
         let area = Rect::new(0, 0, 100, 36);
-        let rects = frames(area, &layout);
+        let rects = panel_rects(area, &layout);
         let titles: Vec<&str> = rects.iter().map(|(t, _)| *t).collect();
         assert_eq!(&titles[..3], ["Disks", "Cpu", "Network"]);
         assert_eq!(rects[0].1, Rect::new(0, 0, 40, 9));
@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn panels_never_overlap_with_frames_off_and_gaps() {
+    fn panels_never_overlap_with_panels_off_and_gaps() {
         let layouts = [
             layout(&[("cpu", "on 0 0 6 12"), ("ram", "off 0 8 6 4")]),
             layout(&[("mempool", "off 13 0 7 6"), ("nodeaddress", "on 20 0 1 20")]),
@@ -353,7 +353,7 @@ mod tests {
         for layout in &layouts {
             for width in (MIN_WIDTH..=200).step_by(13) {
                 for height in (MIN_HEIGHT..=60).step_by(7) {
-                    let rects = frames(Rect::new(0, 0, width, height), layout);
+                    let rects = panel_rects(Rect::new(0, 0, width, height), layout);
                     for (i, (_, a)) in rects.iter().enumerate() {
                         assert!(a.bottom() <= height && a.right() <= width);
                         for (_, b) in &rects[i + 1..] {
@@ -391,13 +391,8 @@ mod tests {
         }
         let screen = render(120, 40, &state);
         for cell in &PANELS {
-            // System Info shows a shorter title than its name.
-            let shown = if cell.title == panels::sysinfo::TITLE {
-                panels::sysinfo::LABEL
-            } else {
-                cell.title
-            };
-            assert!(screen.contains(shown), "missing {shown}:\n{screen}");
+            let title = cell.title;
+            assert!(screen.contains(title), "missing {title}:\n{screen}");
         }
         assert!(screen.contains("100"), "cpu axis:\n{screen}");
     }
@@ -419,19 +414,19 @@ mod tests {
         for text in [
             "Status: Syncing 7%",
             "UserAgent: Satoshi:22.0.0",
-            " connected (",
-            " in / ",
+            " connected, ",
+            " in ",
             " out)",
             "UserAgent",
             "satoshitopm72cepqoa2l54adxtg3qwdd7ci6oddzcco5yjqd7mrdwqk.onion:8333",
-            "Estimate Smart Fees",
-            "Priority",
+            "Fees (Estimate Priority)",
+            "Medium",
             "SvB",
-            "Mempool (295.7MB / 300.0MB)",
+            "Mempool (295.7MB/300.0MB)",
             "Unconfirmed: 70853 TXs",
             "Unbroadcast: 0 TXs",
             "Avg: 10 SvB",
-            "Blocks (tot 556.7GB)",
+            "Blocks (size on disk: 556.7GB)",
             "978655",
             "9m29s",
         ] {
@@ -477,7 +472,7 @@ mod tests {
         let off: Vec<(String, String)> = PANELS
             .iter()
             .map(|c| {
-                let name = crate::config::show::frame_name(c.title);
+                let name = crate::config::show::panel_name(c.title);
                 let value = format!("off {} {} {} {}", c.row, c.col, c.rows, c.cols);
                 (name, value)
             })

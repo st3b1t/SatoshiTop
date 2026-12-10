@@ -90,12 +90,11 @@ To start on the same panel every time, set it in `~/.satoprc`, before the
 show=fees                          # the dashboard, Fees filling it
 ```
 
-A panel is named by its title in lowercase, without spaces, and the name
-gives its page:
+A panel is named by its title, and the name gives its page:
 
 | name | page |
 |---|---|
-| `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress` | dashboard |
+| `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` | dashboard |
 | `options`, `pages`, `layout` | Settings |
 | `about` | About |
 
@@ -138,7 +137,7 @@ of the disks shown.
 
 The receive and send rates of the default interface, each with its total
 since boot and a sparkline of the last samples. The title names the
-interface and the host, `Network (eth0) hostname: minibolt`.
+interface and the host, `Network (eth0, hostname: minibolt)`.
 
 ### temperature
 
@@ -157,12 +156,13 @@ processes and their users.
 
 ### nodeinfo
 
-![Node Info](images/nodeinfo.png)
+![NodeInfo](images/nodeinfo.png)
 
 The state of the node: sync status, red while syncing or behind; uptime and
 the day it started; user agent; the relay policy, `minrelaytxfee` and
 `mempoolfullrbf`; on the right, whether the node is pruned. If the node cannot
-be reached, the connection error in red.
+be reached, the connection error in red. The title names the chain,
+`NodeInfo (chain: main)`.
 
 ### fees
 
@@ -171,7 +171,8 @@ be reached, the connection error in red.
 The fee rates of the node as columns, in sat/vB: Slow, in gray, the lower of
 twice the minimum mempool fee and the estimate for 6 blocks; then the
 estimates for 6, 3 and 1 blocks, under the time they take to confirm. Above
-them, when there is room, the Priority row: Low, Medium, High.
+them, when there is room, their priority: Low, Medium, High. The title is
+`Fees`, then `Fees (Estimate Priority)` once the estimates arrive.
 
 ### peers
 
@@ -199,18 +200,18 @@ left: size, transactions, time since the previous block and height. The
 current difficulty is on top. A new block slides in from the left. The title
 gives the size of the chain on disk.
 
-### systeminfo
+### sysinfo
 
-![System Info](images/systeminfo.png)
+![SysInfo](images/sysinfo.png)
 
 The kernel and the installed versions of Tor, SSH, glibc and OpenSSL, read
 from the package database of Debian-based systems; `--` for a package that is
 not installed. Top right, the day of the last apt upgrade. The title names the operating
-system, `ID`, `VERSION_ID` and `VERSION_CODENAME` of `/etc/os-release`: `System (Debian 12 Bookworm)`.
+system, `ID`, `VERSION_ID` and `VERSION_CODENAME` of `/etc/os-release`: `SysInfo (Debian 12 Bookworm)`.
 
 ### nodeaddress
 
-![Node Address](images/nodeaddress.png)
+![NodeAddress](images/nodeaddress.png)
 
 The address the node is reachable at, the onion one first. The title names
 its network and the bytes received and sent to peers since the node started.

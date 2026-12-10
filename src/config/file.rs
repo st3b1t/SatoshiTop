@@ -333,8 +333,8 @@ mod tests {
         let err = parse("show=settings\n", Path::new("f")).unwrap_err();
         assert_eq!(
             err.to_string(),
-            "invalid show 'settings' in f: expected a frame or about: cpu, network, ram, \
-             disks, processes, temperature, nodeinfo, fees, mempool, systeminfo, blocks, peers, \
+            "invalid show 'settings' in f: expected a panel or a page: cpu, network, ram, \
+             disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, \
              nodeaddress, options, pages, layout, about"
         );
     }

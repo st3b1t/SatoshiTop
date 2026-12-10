@@ -17,16 +17,20 @@ pub const RX_COLOR: Color = Color::Blue;
 pub const TX_COLOR: Color = Color::BrightBlue;
 
 /// Panel title, with the interface and the host name when known:
-/// `Network (enp2s0) hostname: minibolt`.
+/// `Network (enp2s0, hostname: minibolt)`.
 pub fn title(history: &SysHistory) -> String {
-    let mut title = TITLE.to_owned();
+    let mut parts = Vec::new();
     if let Some(iface) = history.net.as_ref().and_then(|n| n.iface.as_deref()) {
-        title.push_str(&format!(" ({iface})"));
+        parts.push(iface.to_owned());
     }
     if let Some(info) = history.info.as_ref().filter(|i| !i.hostname.is_empty()) {
-        title.push_str(&format!(" hostname: {}", info.hostname));
+        parts.push(format!("hostname: {}", info.hostname));
     }
-    title
+    if parts.is_empty() {
+        TITLE.to_owned()
+    } else {
+        format!("{TITLE} ({})", parts.join(", "))
+    }
 }
 
 /// The two labels: `In: …/s Tot: …` and `Out: …/s Tot: …`.
@@ -136,14 +140,14 @@ mod tests {
         };
         let mut history = history();
         history.info = Some(host("minibolt"));
-        assert_eq!(title(&history), "Network (eth0) hostname: minibolt");
+        assert_eq!(title(&history), "Network (eth0, hostname: minibolt)");
         // An unknown host name is left out.
         history.info = Some(host(""));
         assert_eq!(title(&history), "Network (eth0)");
         // The host name without the interface.
         let mut history = SysHistory::new();
         history.info = Some(host("minibolt"));
-        assert_eq!(title(&history), "Network hostname: minibolt");
+        assert_eq!(title(&history), "Network (hostname: minibolt)");
     }
 
     #[test]

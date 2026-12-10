@@ -109,11 +109,11 @@ impl AppState {
             tab: config.show.map_or(Tab::default(), |s| s.tab),
             focus: config
                 .show
-                .and_then(|s| ui::frame_index(s.tab, s.frame, &config.layout)),
+                .and_then(|s| ui::panel_index(s.tab, s.panel, &config.layout)),
             // The About page is shown whole: it has no panel to fill it.
             zoomed: config
                 .show
-                .is_some_and(|s| ui::frame_index(s.tab, s.frame, &config.layout).is_some()),
+                .is_some_and(|s| ui::panel_index(s.tab, s.panel, &config.layout).is_some()),
             linux_console: false,
         }
     }
@@ -180,7 +180,7 @@ impl AppState {
 
     /// Highlights the next panel of the page (`forward`) or the previous one.
     pub fn move_focus(&mut self, forward: bool) {
-        self.focus = next_focus(self.focus, ui::frame_count(self.tab, &self.layout), forward);
+        self.focus = next_focus(self.focus, ui::panel_count(self.tab, &self.layout), forward);
     }
 
     /// A state with the default cadences, for view tests.
@@ -530,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn the_focus_goes_round_the_frames() {
+    fn the_focus_goes_round_the_panels() {
         assert_eq!(next_focus(None, 3, true), Some(0));
         assert_eq!(next_focus(None, 3, false), Some(2));
         assert_eq!(next_focus(Some(0), 3, true), Some(1));
@@ -570,7 +570,7 @@ mod tests {
     }
 
     #[test]
-    fn show_starts_with_its_frame_filling_the_page() {
+    fn show_starts_with_its_panel_filling_the_page() {
         let start = |show: &str| {
             let cli = crate::config::Cli {
                 show: Some(crate::config::show::parse(show).unwrap()),
@@ -614,10 +614,10 @@ mod tests {
         // Cpu, then Disks: Ram is off.
         assert_eq!(state.focus, Some(1));
         let page = ratatui::layout::Rect::new(0, 1, 100, 36);
-        let frames = crate::ui::dashboard::frames(page, &state.layout);
-        assert_eq!(frames[1].0, "Disks");
+        let rects = crate::ui::dashboard::panel_rects(page, &state.layout);
+        assert_eq!(rects[1].0, "Disks");
         assert_eq!(
-            ui::frame_count(Tab::Dashboard, &state.layout),
+            ui::panel_count(Tab::Dashboard, &state.layout),
             crate::ui::dashboard::PANELS.len() - 1
         );
     }

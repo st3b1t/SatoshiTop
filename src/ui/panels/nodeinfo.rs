@@ -1,4 +1,4 @@
-//! Node Info panel: the state of the node, or the connection error.
+//! NodeInfo panel: the state of the node, or the connection error.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -10,7 +10,7 @@ use crate::bitcoin::nodeinfo::{FULLRBF, NodeLine, node_lines, pruning};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
-pub const TITLE: &str = "Node Info";
+pub const TITLE: &str = "NodeInfo";
 
 /// `Connection error: host:port message`.
 pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String> {
@@ -84,11 +84,20 @@ pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<L
         .collect()
 }
 
+/// `NodeInfo (chain: main)`, with the chain of `getblockchaininfo`; just
+/// [`TITLE`] until it is known.
+pub fn title(snapshot: Option<&NodeSnapshot>) -> String {
+    match snapshot.and_then(|s| s.blockchain.as_ref().ok()) {
+        Some(info) => format!("{TITLE} (chain: {})", info.chain),
+        None => TITLE.to_owned(),
+    }
+}
+
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, address: &str) {
     let width = area.width.saturating_sub(2);
     let paragraph = Paragraph::new(text(snapshot, address, width))
         .wrap(Wrap { trim: true })
-        .block(panel_block(TITLE));
+        .block(panel_block(title(snapshot)));
     frame.render_widget(paragraph, area);
 }
 
@@ -104,6 +113,18 @@ mod tests {
     #[test]
     fn empty_before_the_first_snapshot() {
         assert!(text(None, "127.0.0.1:8332", 28).is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_chain_in_the_title_once_known() {
+        assert_eq!(title(None), "NodeInfo");
+        let failed = NodeSnapshot::failed(RpcError::Connection("refused".into()));
+        assert_eq!(title(Some(&failed)), "NodeInfo");
+        let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
+            crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
+        );
+        let snapshot = fetcher.fetch().await;
+        assert_eq!(title(Some(&snapshot)), "NodeInfo (chain: main)");
     }
 
     #[test]
@@ -161,7 +182,7 @@ mod tests {
             let lines = plain(&text(Some(&snapshot), "h:1", width));
             lines.into_iter().find(|l| l.starts_with(FULLRBF)).unwrap()
         };
-        // The Node Info panel of a 100x37 terminal: 28 inner columns.
+        // The NodeInfo panel of a 100x37 terminal: 28 inner columns.
         let narrow = fullrbf(28);
         assert_eq!(narrow.chars().count(), 28, "{narrow:?}");
         assert!(narrow.ends_with(" unpruned"), "{narrow:?}");

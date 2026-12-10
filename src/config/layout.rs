@@ -18,7 +18,7 @@
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
-use super::show::frame_name;
+use super::show::panel_name;
 use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::{self, Cell, GRID_COLS, GRID_ROWS, PANELS};
 use crate::ui::panels;
@@ -67,7 +67,7 @@ impl Layout {
     }
 
     /// The panels that are on, in reading order of the grid: by row, then
-    /// by column. Node Address, below the grid, comes last.
+    /// by column. NodeAddress, below the grid, comes last.
     pub fn on_cells(&self) -> Vec<Cell> {
         let mut cells: Vec<Cell> = self.slots.iter().filter(|s| s.on).map(|s| s.cell).collect();
         cells.sort_by_key(|c| (c.row, c.col));
@@ -78,7 +78,7 @@ impl Layout {
         self.slots.iter().any(|s| s.on && s.cell.title == title)
     }
 
-    /// The cell of Node Address when it is on: it then takes its fixed
+    /// The cell of NodeAddress when it is on: it then takes its fixed
     /// height below the grid.
     pub fn address(&self) -> Option<Cell> {
         self.slots
@@ -99,7 +99,7 @@ impl Serialize for Layout {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(self.slots.len()))?;
         for slot in &self.slots {
-            map.serialize_entry(&frame_name(slot.cell.title), &slot.value())?;
+            map.serialize_entry(&panel_name(slot.cell.title), &slot.value())?;
         }
         map.end()
     }
@@ -116,9 +116,9 @@ pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, Confi
         let Some(slot) = layout
             .slots
             .iter_mut()
-            .find(|s| frame_name(s.cell.title) == name)
+            .find(|s| panel_name(s.cell.title) == name)
         else {
-            let names: Vec<String> = PANELS.iter().map(|c| frame_name(c.title)).collect();
+            let names: Vec<String> = PANELS.iter().map(|c| panel_name(c.title)).collect();
             return Err(invalid(
                 "[layout] key",
                 key,
@@ -204,8 +204,8 @@ fn check_overlaps(layout: &Layout, source: &str) -> Result<(), ConfigError> {
             if let Some((row, col)) = overlap(a, b) {
                 return Err(ConfigError::new(format!(
                     "invalid layout {source}: {} and {} overlap at row {row} column {col}",
-                    frame_name(a.title),
-                    frame_name(b.title)
+                    panel_name(a.title),
+                    panel_name(b.title)
                 )));
             }
         }
@@ -244,7 +244,7 @@ mod tests {
         layout
             .on_cells()
             .iter()
-            .map(|c| frame_name(c.title))
+            .map(|c| panel_name(c.title))
             .collect()
     }
 
@@ -263,13 +263,13 @@ mod tests {
         let entries: Vec<(String, String)> = Layout::default()
             .slots
             .iter()
-            .map(|s| (frame_name(s.cell.title), s.value()))
+            .map(|s| (panel_name(s.cell.title), s.value()))
             .collect();
         assert_eq!(parse(&entries, "in f").unwrap(), Layout::default());
     }
 
     #[test]
-    fn frames_not_written_keep_their_place() {
+    fn panels_not_written_keep_their_place() {
         // Cpu and Disks swapped, Ram off.
         let layout = parse_ok(&[
             ("CPU", "on 0 12 6 8"),
@@ -283,10 +283,10 @@ mod tests {
     }
 
     #[test]
-    fn frames_not_written_give_way_to_written_ones() {
-        // A layout written before System Info took the bottom of Mempool.
+    fn panels_not_written_give_way_to_written_ones() {
+        // A layout written before SysInfo took the bottom of Mempool.
         let layout = parse_ok(&[("mempool", "on 14 0 6 6")]);
-        assert!(layout.is_on("Mempool") && !layout.is_on("System Info"));
+        assert!(layout.is_on("Mempool") && !layout.is_on("SysInfo"));
         // Cpu taller, over the default place of Network.
         let layout = parse_ok(&[("cpu", "on 0 0 7 8")]);
         assert!(layout.is_on("Cpu") && !layout.is_on("Network"));
@@ -294,14 +294,14 @@ mod tests {
     }
 
     #[test]
-    fn frames_that_are_off_may_overlap() {
+    fn panels_that_are_off_may_overlap() {
         // Cpu over the place of Ram, which is off.
         let layout = parse_ok(&[("cpu", "on 0 0 6 12"), ("ram", "off 0 8 6 4")]);
         assert!(layout.is_on("Cpu"));
     }
 
     #[test]
-    fn every_frame_may_be_off() {
+    fn every_panel_may_be_off() {
         let entries: Vec<(String, String)> = PANELS
             .iter()
             .map(|c| {
@@ -309,7 +309,7 @@ mod tests {
                     cell: *c,
                     on: false,
                 };
-                (frame_name(c.title), on.value())
+                (panel_name(c.title), on.value())
             })
             .collect();
         let layout = parse(&entries, "in f").unwrap();
@@ -336,17 +336,17 @@ mod tests {
     }
 
     #[test]
-    fn unknown_frames_are_errors() {
+    fn unknown_panels_are_errors() {
         assert_eq!(
             err(&[("cpuu", "on 0 0 6 8")]),
             "invalid [layout] key 'cpuu' in f: expected one of cpu, network, ram, disks, \
-             processes, temperature, nodeinfo, fees, mempool, systeminfo, blocks, peers, \
+             processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, \
              nodeaddress"
         );
     }
 
     #[test]
-    fn frames_stay_inside_the_grid() {
+    fn panels_stay_inside_the_grid() {
         assert_eq!(
             err(&[("cpu", "on 0 0 0 8")]),
             "invalid layout cpu 'on 0 0 0 8' in f: height and width must be at least 1"
@@ -371,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn frames_that_are_on_must_not_overlap() {
+    fn panels_that_are_on_must_not_overlap() {
         assert_eq!(
             err(&[("cpu", "on 0 0 7 8"), ("network", "on 6 0 4 8")]),
             "invalid layout in f: cpu and network overlap at row 6 column 0"

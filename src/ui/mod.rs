@@ -143,7 +143,7 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
 
 /// How many panels the up and down arrows go through on `tab`: on the
 /// dashboard, the panels of `layout` that are on.
-pub fn frame_count(tab: Tab, layout: &Layout) -> usize {
+pub fn panel_count(tab: Tab, layout: &Layout) -> usize {
     match tab {
         Tab::Dashboard => layout.on_cells().len(),
         Tab::Settings => settings::TITLES.len(),
@@ -152,14 +152,14 @@ pub fn frame_count(tab: Tab, layout: &Layout) -> usize {
 }
 
 /// The panels of the page of `tab` drawn in `page`, in the order the up and
-/// down arrows go through them: [`frame_count`] of them.
-pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
+/// down arrows go through them: [`panel_count`] of them.
+pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
-        Tab::Dashboard => dashboard::frames(page, &state.layout)
+        Tab::Dashboard => dashboard::panel_rects(page, &state.layout)
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
-        Tab::Settings => settings::frame_rects(page, state).to_vec(),
+        Tab::Settings => settings::panel_rects(page, state).to_vec(),
         Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
     }
 }
@@ -167,7 +167,7 @@ pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
 /// The position of the panel titled `title` among the [`panels`] of `tab`,
 /// whose order does not depend on the size; `None` for a panel that is off
 /// in `layout`.
-pub fn frame_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
+pub fn panel_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
     match tab {
         Tab::Dashboard => layout.on_cells().iter().position(|c| c.title == title),
         Tab::Settings => settings::TITLES.iter().position(|&t| t == title),
@@ -199,11 +199,11 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
 fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
     match state.tab {
         Tab::Dashboard => {
-            if let Some((title, _)) = dashboard::frames(page, &state.layout).get(i) {
+            if let Some((title, _)) = dashboard::panel_rects(page, &state.layout).get(i) {
                 dashboard::draw_panel(frame, title, page, state);
             }
         }
-        Tab::Settings => settings::render_frame(frame, page, i, state),
+        Tab::Settings => settings::render_panel(frame, page, i, state),
         Tab::Electrum | Tab::Tor | Tab::About => {}
     }
 }
@@ -255,7 +255,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     }
     if let Some(rect) = state
         .focus
-        .and_then(|i| frames(state.tab, page, state).get(i).copied())
+        .and_then(|i| panel_rects(state.tab, page, state).get(i).copied())
     {
         highlight(frame.buffer_mut(), rect);
     }
@@ -368,23 +368,23 @@ mod tests {
     }
 
     #[test]
-    fn every_page_has_as_many_frames_as_the_arrows_count() {
+    fn every_page_has_as_many_panels_as_the_arrows_count() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         for tab in Tab::ALL {
             let state = state_on(tab);
             assert_eq!(
-                frames(tab, page, &state).len(),
-                frame_count(tab, &state.layout),
+                panel_rects(tab, page, &state).len(),
+                panel_count(tab, &state.layout),
                 "{tab:?}"
             );
         }
     }
 
     #[test]
-    fn a_zoomed_frame_fills_the_page_alone() {
+    fn a_zoomed_panel_fills_the_page_alone() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         let mut state = state_on(Tab::Dashboard);
-        let titles = dashboard::frames(page, &state.layout);
+        let titles = dashboard::panel_rects(page, &state.layout);
         state.focus = Some(9);
         state.zoomed = true;
         assert_eq!(titles[9].0, "Mempool");
@@ -411,9 +411,9 @@ mod tests {
     }
 
     #[test]
-    fn every_frame_zoomed_at_any_size_does_not_panic() {
+    fn every_panel_zoomed_at_any_size_does_not_panic() {
         for tab in [Tab::Dashboard, Tab::Settings] {
-            for i in 0..frame_count(tab, &Layout::default()) {
+            for i in 0..panel_count(tab, &Layout::default()) {
                 let mut state = state_on(tab);
                 state.focus = Some(i);
                 state.zoomed = true;
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn the_focused_frame_has_a_white_border() {
+    fn the_focused_panel_has_a_white_border() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         for tab in [Tab::Dashboard, Tab::Settings] {
             let mut state = state_on(tab);
@@ -433,8 +433,8 @@ mod tests {
             let mut terminal = Terminal::new(TestBackend::new(100, 37)).unwrap();
             terminal.draw(|frame| draw(frame, &state)).unwrap();
             let buffer = terminal.backend().buffer();
-            let frames = frames(tab, page, &state);
-            for (i, f) in frames.iter().enumerate() {
+            let rects = panel_rects(tab, page, &state);
+            for (i, f) in rects.iter().enumerate() {
                 let (expected, bold) = if i == 1 {
                     (FOCUS_COLOR, true)
                 } else {
@@ -446,11 +446,11 @@ mod tests {
                     (f.left(), f.bottom() - 1),
                 ] {
                     let cell = &buffer[(x, y)];
-                    assert_eq!(cell.fg, expected, "{tab:?} frame {i} at {x},{y}");
+                    assert_eq!(cell.fg, expected, "{tab:?} panel {i} at {x},{y}");
                     assert_eq!(
                         cell.modifier.contains(Modifier::BOLD),
                         bold,
-                        "{tab:?} frame {i} at {x},{y}"
+                        "{tab:?} panel {i} at {x},{y}"
                     );
                 }
             }

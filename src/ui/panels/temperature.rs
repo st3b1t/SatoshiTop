@@ -11,12 +11,12 @@ use crate::ui::widgets::lcd::Lcd;
 
 pub const TITLE: &str = "Temperature";
 
-/// `Temperature` before the first reading, then `Temp (max 64C)`; `--`
+/// `Temperature` before the first reading, then `Temperature (max: 64C)`; `--`
 /// without sensors.
 pub fn title(history: &SysHistory) -> String {
     match history.temperature {
         None => TITLE.to_owned(),
-        Some(_) => format!("Temp (max {}C)", degrees(history.max_temperature)),
+        Some(_) => format!("{TITLE} (max: {}C)", degrees(history.max_temperature)),
     }
 }
 
@@ -59,11 +59,11 @@ mod tests {
             main: Some(45.2),
             max: Some(50.0),
         });
-        assert_eq!(title(&history), "Temp (max 70C)");
+        assert_eq!(title(&history), "Temperature (max: 70C)");
         assert_eq!(display(&history), "45C");
         let mut history = SysHistory::new();
         history.push_temperature(TempSample::default());
-        assert_eq!(title(&history), "Temp (max --C)");
+        assert_eq!(title(&history), "Temperature (max: --C)");
         assert_eq!(display(&history), "--C");
     }
 }

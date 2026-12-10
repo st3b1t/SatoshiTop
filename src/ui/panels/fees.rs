@@ -6,17 +6,15 @@ use ratatui::layout::{Constraint, Layout as RowLayout, Rect};
 use ratatui::style::{Color as TextColor, Style};
 use ratatui::widgets::Paragraph;
 
-use super::columns::{Column, ColumnStyle, Layout, column_plot};
 use crate::bitcoin::fees::fee_columns;
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
+use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, column_plot};
 
 /// Title before the first data; then [`DATA_TITLE`].
 pub const TITLE: &str = "Fees";
-pub const DATA_TITLE: &str = "Estimate Smart Fees";
+pub const DATA_TITLE: &str = "Fees (Estimate Priority)";
 
-/// Word at the start of the row above the bars, over the Slow column.
-const PRIORITY: &str = "Priority";
 /// Priority of the estimates for 6, 3 and 1 blocks, over the last three
 /// columns.
 const LEVELS: [&str; 3] = ["Low", "Medium", "High"];
@@ -26,19 +24,18 @@ const PRIORITY_COLOR: TextColor = TextColor::Green;
 /// bars and the titles.
 const PRIORITY_MIN_ROWS: u16 = 3;
 
-/// The row above the four bars of an area `width` columns wide: `Priority`
-/// from the start of the first bar, then each level ending on the last column
-/// of its bar. `None` when a word does not fit or would touch the one before.
+/// The row above the four bars of an area `width` columns wide: each level
+/// from the first column of its bar, nothing over the first one. `None` when
+/// a word does not fit or would touch the one before.
 pub fn priority_row(width: u16) -> Option<String> {
     let layout = Layout::new(width, 4);
     if layout.bar == 0 {
         return None;
     }
     let bar_start = |i: u16| layout.left + i * (layout.bar + layout.gap);
-    let mut words = vec![(usize::from(bar_start(0)), PRIORITY)];
+    let mut words = Vec::new();
     for (i, level) in (1..).zip(LEVELS) {
-        let end = usize::from(bar_start(i) + layout.bar);
-        words.push((end.checked_sub(level.len())?, level));
+        words.push((usize::from(bar_start(i)), level));
     }
     let mut row = String::new();
     for (start, word) in words {
@@ -55,7 +52,7 @@ pub fn priority_row(width: u16) -> Option<String> {
 /// The first bar on the left and its title under it: the gray of the
 /// Disks panel, set apart from the green of the others, on the Linux
 /// console too.
-const FIRST_COLOR: Color = super::disks::BAR_COLORS[1];
+const FIRST_COLOR: Color = super::disks::BAR_COLOR;
 
 const STYLE: ColumnStyle = ColumnStyle {
     bar: Color::Green,
@@ -176,22 +173,17 @@ mod tests {
         // The Fees panel of a 100x37 terminal: 33 inner columns.
         assert_eq!(
             priority_row(33).as_deref(),
-            Some(" Priority    Low  Medium    High ")
+            Some("         Low     Medium  High    ")
         );
         for width in 30..120 {
             let row = priority_row(width).unwrap();
             assert_eq!(row.len(), usize::from(width), "{width}");
             let layout = Layout::new(width, 4);
-            assert_eq!(
-                row.find(PRIORITY),
-                Some(usize::from(layout.left)),
-                "{width}"
-            );
-            // Each level ends on the last column of its bar.
+            // Each level starts on the first column of its bar.
             for (i, level) in (1..).zip(LEVELS) {
-                let end = layout.left + i * (layout.bar + layout.gap) + layout.bar;
-                let found = row.rfind(level).unwrap() + level.len();
-                assert_eq!(found, usize::from(end), "{width} {level}: {row:?}");
+                let start = layout.left + i * (layout.bar + layout.gap);
+                let found = row.rfind(level).unwrap();
+                assert_eq!(found, usize::from(start), "{width} {level}: {row:?}");
             }
         }
         // Too narrow for the words.
@@ -218,11 +210,11 @@ mod tests {
         let tall = rows(7);
         assert!(tall[0].contains(DATA_TITLE), "{tall:#?}");
         assert!(
-            tall[1].contains("Priority") && tall[1].contains("High"),
+            tall[1].contains("Medium") && tall[1].contains("High"),
             "{tall:#?}"
         );
         // Two inner rows: only the bars and their titles.
         let short = rows(4);
-        assert!(short.iter().all(|r| !r.contains("Priority")), "{short:#?}");
+        assert!(short.iter().all(|r| !r.contains("Medium")), "{short:#?}");
     }
 }

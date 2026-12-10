@@ -27,8 +27,8 @@ The screen is drawn by two libraries with separate jobs.
 
 | library | repository | used for |
 |---|---|---|
-| ratatui | [ratatui/ratatui](https://github.com/ratatui/ratatui) | the terminal, the layout of menu, pages and panels, borders, tables, text and our own widgets (`src/ui/widgets/`) |
-| malevich | [shergin/malevich](https://github.com/shergin/malevich) | the charts inside the panels: lines, bars, sparklines |
+| ratatui | [ratatui/ratatui](https://github.com/ratatui/ratatui) | the terminal, the layout of menu, pages and panels, borders, tables, text and our own widgets (`lcd.rs`, `qr.rs` in `src/ui/widgets/`) |
+| malevich | [shergin/malevich](https://github.com/shergin/malevich) | the charts inside the panels: lines, bars, sparklines, and our column chart with text of Fees and Blocks (`columns.rs` in `src/ui/widgets/`) |
 
 How they differ:
 
@@ -63,7 +63,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 | `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, `--show` (`show.rs`), bash completion (`completion.rs`) |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `COLORS`, `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -99,7 +99,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 
 1. Create `src/ui/panels/<name>.rs` with `TITLE` and `render(frame, area, …)`,
    and declare it in `src/ui/panels/mod.rs`.
-2. Register it: its default cell in `PANELS` (`src/ui/dashboard.rs`, 20x20
+2. Register it: its default place in `PANELS` (`src/ui/dashboard.rs`, 20x20
    grid), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`
    and its name in `NAMES` (`src/config/show.rs`). The dashboard tests check
    that the default layout has no gaps or overlaps. Arrows and `Enter` reach it

@@ -1,6 +1,6 @@
-//! Node Address panel: the address the node is reachable at, with its
+//! NodeAddress panel: the address the node is reachable at, with its
 //! network and the P2P traffic of the node in the title
-//! (`Node Address (tor) ↓12.3GB ↑45.6GB`).
+//! (`NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`).
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -13,24 +13,28 @@ use crate::bitcoin::types::NetTotals;
 use crate::ui::panel_block;
 use crate::util::human::human_bytes;
 
-pub const TITLE: &str = "Node Address";
+pub const TITLE: &str = "NodeAddress";
 
-/// `Node Address (tor)`, or just `Node Address` when the network is not known,
-/// then the bytes received (`↓`) and sent (`↑`) since the node started, when
-/// known: `Node Address (tor) ↓12.3GB ↑45.6GB`.
+/// The network, then the bytes received (`↓`) and sent (`↑`) since the node
+/// started, each when known: `NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`; just
+/// `NodeAddress` without either.
 pub fn title(kind: Option<AddressKind>, traffic: Option<&NetTotals>) -> String {
-    let mut title = match kind {
-        Some(kind) => format!("{TITLE} ({})", kind.name()),
-        None => TITLE.to_owned(),
-    };
+    let mut parts = Vec::new();
+    if let Some(kind) = kind {
+        parts.push(kind.name().to_owned());
+    }
     if let Some(t) = traffic {
-        title.push_str(&format!(
-            " ↓{} ↑{}",
+        parts.push(format!(
+            "total: ↓{} ↑{}",
             human_bytes(t.totalbytesrecv as f64),
             human_bytes(t.totalbytessent as f64)
         ));
     }
-    title
+    if parts.is_empty() {
+        TITLE.to_owned()
+    } else {
+        format!("{TITLE} ({})", parts.join(", "))
+    }
 }
 
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
@@ -59,17 +63,20 @@ mod tests {
 
     #[test]
     fn the_title_names_the_network_then_the_traffic() {
-        assert_eq!(title(Some(AddressKind::Tor), None), "Node Address (tor)");
-        assert_eq!(title(Some(AddressKind::Ipv6), None), "Node Address (ipv6)");
-        assert_eq!(title(None, None), "Node Address");
+        assert_eq!(title(Some(AddressKind::Tor), None), "NodeAddress (tor)");
+        assert_eq!(title(Some(AddressKind::Ipv6), None), "NodeAddress (ipv6)");
+        assert_eq!(title(None, None), "NodeAddress");
         let traffic = NetTotals {
             totalbytesrecv: 12_300_000_000,
             totalbytessent: 45_600_000_000,
         };
         assert_eq!(
             title(Some(AddressKind::Tor), Some(&traffic)),
-            "Node Address (tor) ↓12.3GB ↑45.6GB"
+            "NodeAddress (tor, total: ↓12.3GB ↑45.6GB)"
         );
-        assert_eq!(title(None, Some(&traffic)), "Node Address ↓12.3GB ↑45.6GB");
+        assert_eq!(
+            title(None, Some(&traffic)),
+            "NodeAddress (total: ↓12.3GB ↑45.6GB)"
+        );
     }
 }

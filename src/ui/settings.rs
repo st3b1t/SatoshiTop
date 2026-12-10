@@ -6,7 +6,7 @@
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Style};
 use ratatui::text::Text;
 use ratatui::widgets::{Row, Table};
 
@@ -79,7 +79,7 @@ pub fn layout_rows(layout: &Layout) -> Vec<[String; 6]> {
         .map(|slot| {
             let c = slot.cell;
             [
-                crate::config::show::frame_name(c.title),
+                crate::config::show::panel_name(c.title),
                 on_off(slot.on),
                 c.row.to_string(),
                 c.col.to_string(),
@@ -136,11 +136,11 @@ impl Sheet {
         (width, self.rows.len() as u16 + 1 + 2)
     }
 
-    /// The table in its panel: the header in bold, then one row per entry,
+    /// The table in its panel: the header, then one row per entry,
     /// its name colored, or the whole row dimmed when it is off.
     fn table(self) -> Table<'static> {
         let widths = self.widths();
-        let header = Row::new(self.header).style(Style::default().add_modifier(Modifier::BOLD));
+        let header = Row::new(self.header);
         let dims_off = self.dims_off;
         let body = self.rows.into_iter().map(move |cells| {
             if dims_off && cells.get(1).is_some_and(|c| c == "off") {
@@ -199,7 +199,7 @@ fn sheets(state: &AppState) -> [Sheet; 3] {
 /// The places of the three panels in `area`, in the order of [`TITLES`]:
 /// Options at the top left, Layout below it and Pages at its right, each as
 /// large as its table and cut to `area`; empty when there is no room left.
-pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
+pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 3] {
     let [options, pages, layout] = sheets(state).map(|s| s.size());
     let options = Rect::new(
         area.x,
@@ -216,7 +216,7 @@ pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
-    let rects = frame_rects(area, state);
+    let rects = panel_rects(area, state);
     for (sheet, rect) in sheets(state).into_iter().zip(rects) {
         if !rect.is_empty() {
             frame.render_widget(sheet.table(), rect);
@@ -225,7 +225,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
 }
 
 /// Draws panel `i` of the page (in the order of [`TITLES`]) in `rect`.
-pub fn render_frame(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
+pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
     if let Some(sheet) = sheets(state).into_iter().nth(i) {
         frame.render_widget(sheet.table(), rect);
     }
@@ -350,7 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn one_frame_at_the_top_left() {
+    fn one_panel_at_the_top_left() {
         let lines = page(&state(Some("rpcport = 18332\n")));
         let text = lines.join("\n");
         assert!(lines[0].starts_with("┌Options─"), "{text}");
@@ -412,7 +412,7 @@ mod tests {
     fn layout_and_pages_side_by_side_below_the_options() {
         let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
         let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout] = frame_rects(area, &state);
+        let [options, pages, layout] = panel_rects(area, &state);
         assert_eq!((options.x, options.y), (0, 1));
         assert_eq!((layout.x, layout.y), (0, options.bottom()));
         assert_eq!((pages.x, pages.y), (layout.right(), options.bottom()));
@@ -432,7 +432,7 @@ mod tests {
         // Small: what does not fit is cut, never past the area.
         for (w, h) in [(40, 12), (80, 23), (10, 3), (0, 0)] {
             let area = Rect::new(0, 0, w, h);
-            for rect in frame_rects(area, &state) {
+            for rect in panel_rects(area, &state) {
                 assert!(rect.right() <= w && rect.bottom() <= h, "{w}x{h} {rect:?}");
             }
         }
@@ -446,7 +446,7 @@ mod tests {
             .draw(|frame| render(frame, frame.area(), &state))
             .unwrap();
         let buffer = terminal.backend().buffer();
-        let [_, _, layout] = frame_rects(Rect::new(0, 0, 100, 36), &state);
+        let [_, _, layout] = panel_rects(Rect::new(0, 0, 100, 36), &state);
         // Header, then cpu, network, ram.
         let (cpu, ram) = (layout.y + 2, layout.y + 4);
         assert_eq!(buffer[(layout.x + 1, ram)].symbol(), "r");

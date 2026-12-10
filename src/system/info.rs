@@ -84,7 +84,7 @@ pub const OPENSSL: [&str; 3] = ["libssl3t64", "libssl3", "openssl"];
 /// Debian-based system), `Some(None)` when it is not installed.
 pub type Package = Option<Option<String>>;
 
-/// What the System Info panel shows.
+/// What the SysInfo panel shows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SysInfo {
     /// `ID VERSION_ID VERSION_CODENAME` from os-release, like

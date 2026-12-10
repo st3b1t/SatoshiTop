@@ -74,14 +74,6 @@ pub fn y_max(columns: &[BlockColumn]) -> f64 {
         .fold(MIN_Y_MAX, f64::max)
 }
 
-/// `Blocks (tot 556.7GB)`: the size of the chain on disk.
-pub fn title(size_on_disk: Option<u64>) -> String {
-    match size_on_disk {
-        Some(size) => format!("Blocks (tot {})", human_bytes(size as f64)),
-        None => "Blocks".to_owned(),
-    }
-}
-
 /// How long the shown blocks take to slide right by one place when a new
 /// block arrives.
 pub const SLIDE_TIME: Duration = Duration::from_millis(300);
@@ -302,11 +294,5 @@ mod tests {
     fn fewer_than_two_blocks_give_no_columns() {
         assert!(block_columns(&fake()[..1]).is_empty());
         assert!(block_columns(&[]).is_empty());
-    }
-
-    #[test]
-    fn title_shows_the_chain_size() {
-        assert_eq!(title(Some(556_672_030_542)), "Blocks (tot 556.7GB)");
-        assert_eq!(title(None), "Blocks");
     }
 }

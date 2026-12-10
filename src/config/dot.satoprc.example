@@ -35,7 +35,7 @@
 #
 ## Start with one panel filling its page, or on the About page with about (SHOW).
 ## Possible values: cpu, network, ram, disks, processes, temperature, nodeinfo,
-## fees, mempool, systeminfo, blocks, peers, nodeaddress, options, pages,
+## fees, mempool, sysinfo, blocks, peers, nodeaddress, options, pages,
 ## layout, about
 #show=mempool
 #
@@ -68,7 +68,7 @@
 #nodeinfo    = on 10 0  4 6
 #fees        = on 10 6  4 7
 #mempool     = on 14 0  5 6
-#systeminfo  = on 19 0  1 6
+#sysinfo     = on 19 0  1 6
 #blocks      = on 14 6  6 7
 #peers       = on 12 13 8 7
 #nodeaddress = on 20 6  1 14
@@ -77,7 +77,7 @@
 ## has only one [layout] section. Beside each one, after #, a preview of the
 ## dashboard, two characters per column.
 #
-## System only: no Bitcoin panels, no Node Address.
+## System only: no Bitcoin panels, no NodeAddress.
 #[layout]
 #cpu         = on  0  0  10 10      # ┌cpu───────────────┐┌ram───┐┌disks─────┐
 #ram         = on  0  10 10 4       # │                  ││      ││          │
@@ -91,9 +91,9 @@
 #blocks      = off 14 6  6  7       # │                  ││      ││          │
 #peers       = off 12 13 8  7       # │                  ││      ││          │
 #nodeaddress = off 20 6  1  14      # └──────────────────┘└──────┘└──────────┘
-#systeminfo  = off 19 0  1  6
+#sysinfo     = off 19 0  1  6
 #
-## Node only: no system panels, Node Address across the whole width.
+## Node only: no system panels, NodeAddress across the whole width.
 #[layout]
 #nodeinfo    = on  0  0  4  6       # ┌nodeinfo──┐┌fees──────────────────────┐
 #fees        = on  0  6  4  14      # └──────────┘└──────────────────────────┘
@@ -107,7 +107,7 @@
 #disks       = off 0  12 6  8       # └──────────┘└──────────────────────────┘
 #processes   = off 6  13 6  7       # ┌nodeaddress───────────────────────────┐
 #temperature = off 6  8  4  5       # └──────────────────────────────────────┘
-#systeminfo  = off 19 0  1  6
+#sysinfo     = off 19 0  1  6
 #
 ## Bitcoin on top, system below.
 #[layout]
@@ -123,7 +123,7 @@
 #temperature = on  16 8  4  5       # └──────────────┘└────────┘└────────────┘
 #processes   = on  16 13 4  7       #             ┌nodeaddress───────────────┐
 #nodeaddress = on  20 6  1  14      #             └──────────────────────────┘
-#systeminfo  = off 19 0  1  6
+#sysinfo     = off 19 0  1  6
 #
 ## Essentials: Cpu, Mempool and Blocks, the others off.
 #[layout]
@@ -139,5 +139,5 @@
 #fees        = off 10 6  4  7       # │                                      │
 #peers       = off 12 13 8  7       # │                                      │
 #nodeaddress = off 20 6  1  14      # └──────────────────────────────────────┘
-#systeminfo  = off 19 0  1  6
+#sysinfo     = off 19 0  1  6
 #

@@ -99,8 +99,8 @@ pub struct Cli {
     #[arg(long, env = "TTY", value_name = "DEVICE")]
     pub tty: Option<PathBuf>,
 
-    /// Start with FRAME filling its page, or on the About page with about
-    #[arg(long, env = "SHOW", value_name = "FRAME", value_parser = ShowValues)]
+    /// Start with PANEL filling its page, or on the About page with about
+    #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
     /// Generate new configuration file (.satoprc) in your own $HOME directory,
@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn show_takes_the_name_of_a_frame() {
+    fn show_takes_the_name_of_a_panel() {
         let show = |args: &[&str]| parse(args).map(|cli| cli.show.map(|s| s.to_string()));
         assert_eq!(
             show(&["--show", "Mempool"]).unwrap().as_deref(),
@@ -212,7 +212,8 @@ mod tests {
         let err = show(&["--show", "settings"]).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(
-            err.to_string().contains("expected a frame or about: cpu, "),
+            err.to_string()
+                .contains("expected a panel or a page: cpu, "),
             "{err}"
         );
     }
@@ -332,7 +333,7 @@ mod tests {
         let values = format!("[possible values: {names}]");
         let line = help
             .lines()
-            .find(|l| l.contains("--show <FRAME>"))
+            .find(|l| l.contains("--show <PANEL>"))
             .expect("--show in the help");
         assert!(line.ends_with(&values), "{line}");
         // --verbose says true|false in its own words.
@@ -355,7 +356,7 @@ mod tests {
             "--intervalrpc",
             "--intervalredraw",
             "--tty",
-            "--show <FRAME>",
+            "--show <PANEL>",
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
             "-v, --verbose",

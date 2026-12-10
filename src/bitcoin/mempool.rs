@@ -3,10 +3,10 @@
 use super::types::MempoolInfo;
 use crate::util::human::{human_bytes, virtual_bytes};
 
-/// `Mempool (295.7MB / 300.0MB)`: the memory used against its limit.
-pub fn title(mempool: &MempoolInfo) -> String {
+/// `295.7MB/300.0MB`: the memory used against its limit, for the title.
+pub fn memory(mempool: &MempoolInfo) -> String {
     format!(
-        "Mempool ({} / {})",
+        "{}/{}",
         human_bytes(mempool.usage as f64),
         human_bytes(mempool.maxmempool as f64)
     )
@@ -131,8 +131,8 @@ mod tests {
     }
 
     #[test]
-    fn title_and_usage() {
-        assert_eq!(title(&fake()), "Mempool (295.7MB / 300.0MB)");
+    fn memory_and_usage() {
+        assert_eq!(memory(&fake()), "295.7MB/300.0MB");
         assert!((usage_percent(&fake()) - 98.56).abs() < 0.01);
     }
 

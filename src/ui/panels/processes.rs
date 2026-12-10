@@ -2,7 +2,7 @@
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Style};
 use ratatui::widgets::{Row, Table};
 
 use crate::system::ProcSample;
@@ -38,7 +38,7 @@ pub fn title(processes: &[ProcSample]) -> String {
     let users: std::collections::BTreeSet<&str> =
         processes.iter().map(|p| p.user.as_str()).collect();
     let noun = if users.len() == 1 { "user" } else { "users" };
-    format!("{TITLE} {} ({} {noun})", processes.len(), users.len())
+    format!("{TITLE} ({}, {} {noun})", processes.len(), users.len())
 }
 
 /// Above this %CPU a process is shown in yellow, above [`RED_CPU`] in red.
@@ -92,7 +92,7 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
         .into_iter()
         .map(|(cells, color)| Row::new(cells).style(Style::default().fg(color)));
     let table = Table::new(rows, widths)
-        .header(Row::new(HEADERS).style(Style::default().add_modifier(Modifier::BOLD)))
+        .header(Row::new(HEADERS))
         .column_spacing(SPACING)
         .block(panel_block(title(&history.processes)));
     frame.render_widget(table, area);
@@ -116,12 +116,12 @@ mod tests {
     fn title_counts_processes_and_users() {
         assert_eq!(title(&[]), "Processes");
         let mut processes = vec![process(1.0, "bitcoind"), process(2.0, "tor")];
-        assert_eq!(title(&processes), "Processes 2 (1 user)");
+        assert_eq!(title(&processes), "Processes (2, 1 user)");
         processes.push(ProcSample {
             user: "root".into(),
             ..process(0.5, "init")
         });
-        assert_eq!(title(&processes), "Processes 3 (2 users)");
+        assert_eq!(title(&processes), "Processes (3, 2 users)");
     }
 
     #[test]

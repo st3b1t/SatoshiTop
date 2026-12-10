@@ -24,8 +24,8 @@ pub fn visible(disks: &[DiskSample]) -> Vec<&DiskSample> {
         .collect()
 }
 
-/// `Disks free FREE/TOTAL`, summed over the disks shown, e.g.
-/// `Disks free 1.2TB/4.0TB`; just `Disks` without disks.
+/// `Disks (free/total)`, summed over the disks shown, e.g.
+/// `Disks (1.2TB/4.0TB)`; just `Disks` without disks.
 pub fn title(disks: &[DiskSample]) -> String {
     let disks = visible(disks);
     if disks.is_empty() {
@@ -34,7 +34,7 @@ pub fn title(disks: &[DiskSample]) -> String {
     let total: u64 = disks.iter().map(|d| d.total).sum();
     let used: u64 = disks.iter().map(|d| d.used).sum();
     format!(
-        "{TITLE} {}/{}",
+        "{TITLE} ({}/{})",
         human_bytes(total.saturating_sub(used) as f64),
         human_bytes(total as f64)
     )
@@ -51,9 +51,9 @@ pub fn percent(disk: &DiskSample) -> String {
     format!("{:.0}%", disk.use_percent())
 }
 
-/// Colors of the bars, alternating from disk to disk: white, then a mid gray
-/// from the 256-color palette (`#8a8a8a`), light enough for the black percent.
-pub const BAR_COLORS: [Color; 2] = [Color::BrightWhite, Color::Ansi256(245)];
+/// Color of every bar: a mid gray from the 256-color palette (`#8a8a8a`),
+/// light enough for the black percent.
+pub const BAR_COLOR: Color = Color::Ansi256(245);
 
 /// Color of the percent: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
@@ -160,8 +160,8 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     let labels = labels(&disks, inner.width);
     let bands = bands(inner, disks.len());
     let buf = frame.buffer_mut();
-    for (i, ((disk, labels), band)) in disks.iter().zip(labels).zip(bands).enumerate() {
-        let color = BAR_COLORS[i % BAR_COLORS.len()];
+    for ((disk, labels), band) in disks.iter().zip(labels).zip(bands) {
+        let color = BAR_COLOR;
         if band.is_empty() {
             continue;
         }
@@ -293,7 +293,7 @@ mod tests {
                 ..disk("/data", 0)
             },
         ];
-        assert_eq!(title(&disks), "Disks 1.5TB/2.5TB");
+        assert_eq!(title(&disks), "Disks (1.5TB/2.5TB)");
         assert_eq!(title(&[]), "Disks");
         assert_eq!(title(&[disk("/boot", 10)]), "Disks");
     }
@@ -463,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn bars_alternate_white_and_gray() {
+    fn every_bar_is_gray() {
         use ratatui::style::Color as Fg;
         let disks = [disk("/", 80), disk("/data", 60), disk("/srv", 40)];
         let (_, buf) = drawn(&disks, 50, 14);
@@ -482,7 +482,7 @@ mod tests {
             })
             .collect();
         rows.dedup();
-        assert_eq!(rows, [Fg::White, Fg::Indexed(245), Fg::White]);
+        assert_eq!(rows, [Fg::Indexed(245)]);
     }
 
     #[test]

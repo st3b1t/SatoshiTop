@@ -9,13 +9,21 @@ use ratatui::style::{Color as TextColor, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use super::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
-use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, title, y_max};
+use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
-use crate::util::human::human_count;
+use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
+use crate::util::human::{human_bytes, human_count};
 
 pub const TITLE: &str = "Blocks";
+
+/// `Blocks (size on disk: 556.7GB)`: the size of the chain on disk.
+pub fn title(size_on_disk: Option<u64>) -> String {
+    match size_on_disk {
+        Some(size) => format!("{TITLE} (size on disk: {})", human_bytes(size as f64)),
+        None => TITLE.to_owned(),
+    }
+}
 /// Label of the row above the bars.
 const DIFFICULTY: &str = "Difficulty: ";
 const DIFFICULTY_COLOR: TextColor = TextColor::Red;
@@ -40,7 +48,7 @@ fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
 
 /// The newest block, first on the left, and its height under it: the color
 /// of the outgoing traffic in the Network panel.
-const NEWEST_COLOR: Color = super::net::TX_COLOR;
+const NEWEST_COLOR: Color = super::network::TX_COLOR;
 /// The newest block on the Linux console, which has no bright backgrounds:
 /// the text over a bright bar would sit on a darker blue than the bar.
 const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
@@ -180,6 +188,15 @@ mod tests {
     use ratatui::backend::TestBackend;
 
     use super::*;
+
+    #[test]
+    fn title_shows_the_chain_size() {
+        assert_eq!(
+            title(Some(556_672_030_542)),
+            "Blocks (size on disk: 556.7GB)"
+        );
+        assert_eq!(title(None), "Blocks");
+    }
 
     fn column(txs: u64) -> BlockColumn {
         BlockColumn {

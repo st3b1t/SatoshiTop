@@ -7,7 +7,7 @@ use ratatui::style::{Color as TextColor, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use crate::bitcoin::mempool::{axis, lines, title, usage_percent};
+use crate::bitcoin::mempool::{axis, lines, memory, usage_percent};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::panel_block;
 
@@ -109,7 +109,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
             return;
         }
     };
-    let block = panel_block(title(mempool));
+    let block = panel_block(format!("{TITLE} ({})", memory(mempool)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.height == 0 || inner.width == 0 {

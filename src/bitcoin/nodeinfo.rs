@@ -1,4 +1,4 @@
-//! Node info: the lines of the Bitcoin Node panel and the sync status.
+//! Node info: the lines of the NodeInfo panel and the sync status.
 
 use super::snapshot::NodeSnapshot;
 use super::types::BlockchainInfo;

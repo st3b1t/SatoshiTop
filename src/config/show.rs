@@ -1,5 +1,5 @@
 //! The panel `satop` starts on, filling its page, or the About page:
-//! `--show FRAME`.
+//! `--show PANEL`.
 //!
 //! Panels are named by their title in lowercase without spaces (`mempool`,
 //! `nodeinfo`, `options`); each name is unique, and gives its page too.
@@ -18,10 +18,10 @@ use crate::ui::{dashboard, settings};
 pub struct Show {
     pub tab: Tab,
     /// The title of the panel, as it draws it, or `About`.
-    pub frame: &'static str,
+    pub panel: &'static str,
 }
 
-pub fn frame_titles(tab: Tab) -> Vec<&'static str> {
+pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
         Tab::Settings => settings::TITLES.to_vec(),
@@ -30,7 +30,7 @@ pub fn frame_titles(tab: Tab) -> Vec<&'static str> {
 }
 
 /// The name of a panel: its title in lowercase, without spaces.
-pub fn frame_name(title: &str) -> String {
+pub fn panel_name(title: &str) -> String {
     title.to_lowercase().replace(' ', "")
 }
 
@@ -46,7 +46,7 @@ pub const NAMES: [&str; 17] = [
     "nodeinfo",
     "fees",
     "mempool",
-    "systeminfo",
+    "sysinfo",
     "blocks",
     "peers",
     "nodeaddress",
@@ -60,7 +60,7 @@ pub const NAMES: [&str; 17] = [
 fn shown_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::About => vec![tab.label()],
-        tab => frame_titles(tab),
+        tab => panel_titles(tab),
     }
 }
 
@@ -71,7 +71,7 @@ pub fn all() -> Vec<Show> {
         .flat_map(|tab| {
             shown_titles(tab)
                 .into_iter()
-                .map(move |frame| Show { tab, frame })
+                .map(move |panel| Show { tab, panel })
         })
         .collect()
 }
@@ -81,17 +81,17 @@ pub fn parse(value: &str) -> Result<Show, String> {
     let name = value.trim().to_lowercase();
     all()
         .into_iter()
-        .find(|show| frame_name(show.frame) == name)
+        .find(|show| panel_name(show.panel) == name)
         .ok_or_else(|| {
             let names: Vec<String> = all().iter().map(ToString::to_string).collect();
-            format!("expected a frame or about: {}", names.join(", "))
+            format!("expected a panel or a page: {}", names.join(", "))
         })
 }
 
 /// The name of the panel.
 impl fmt::Display for Show {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&frame_name(self.frame))
+        f.write_str(&panel_name(self.panel))
     }
 }
 
@@ -107,10 +107,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_frame_gives_its_page() {
-        let show = |tab, frame| Ok(Show { tab, frame });
+    fn a_panel_gives_its_page() {
+        let show = |tab, panel| Ok(Show { tab, panel });
         assert_eq!(parse("mempool"), show(Tab::Dashboard, "Mempool"));
-        assert_eq!(parse(" NodeInfo "), show(Tab::Dashboard, "Node Info"));
+        assert_eq!(parse(" NodeInfo "), show(Tab::Dashboard, "NodeInfo"));
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
         // The About page has no panels: it is shown whole.
         assert_eq!(parse("About"), show(Tab::About, "About"));
@@ -126,7 +126,10 @@ mod tests {
     #[test]
     fn pages_and_wrong_names_are_errors() {
         let err = parse("mempol").unwrap_err();
-        assert!(err.starts_with("expected a frame or about: cpu, "), "{err}");
+        assert!(
+            err.starts_with("expected a panel or a page: cpu, "),
+            "{err}"
+        );
         assert!(
             err.contains("nodeinfo") && err.ends_with("options, pages, layout, about"),
             "{err}"
@@ -137,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn every_frame_has_a_unique_name() {
+    fn every_panel_has_a_unique_name() {
         let mut names: Vec<String> = all().iter().map(ToString::to_string).collect();
         // The names the completion offers.
         assert_eq!(names, NAMES);
@@ -147,8 +150,8 @@ mod tests {
         assert_eq!(names.len(), count);
         for tab in Tab::ALL {
             assert_eq!(
-                frame_titles(tab).len(),
-                crate::ui::frame_count(tab, &crate::config::layout::Layout::default()),
+                panel_titles(tab).len(),
+                crate::ui::panel_count(tab, &crate::config::layout::Layout::default()),
                 "{tab:?}"
             );
         }

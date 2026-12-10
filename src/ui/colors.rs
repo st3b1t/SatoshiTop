@@ -17,7 +17,7 @@ use ratatui::backend::IntoCrossterm;
 use ratatui::style::Color as TextColor;
 
 use crate::ui::BORDER_COLOR;
-use crate::ui::panels::{disks, net, ram};
+use crate::ui::panels::{disks, network, ram};
 use crate::util::COLORS;
 
 /// The environment shown in the first line.
@@ -57,7 +57,7 @@ const BORDERS: [(&str, Option<Ansi>, &str); 3] = [
 /// The panel colors of [`satop_colors`] before the palette of the Cpu lines,
 /// which repeats the 16 basic colors and is the first to go when the height is
 /// not enough.
-const PANEL_COLORS: usize = 6;
+const PANEL_COLORS: usize = 5;
 
 /// How the screen is laid out for a terminal `cols` by `rows`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,10 +141,9 @@ pub fn satop_colors() -> Vec<(String, TextColor)> {
     let mut colors = vec![
         ("ram".to_owned(), chart_color(ram::RAM_COLOR)),
         ("swap".to_owned(), chart_color(ram::SWAP_COLOR)),
-        ("disk".to_owned(), chart_color(disks::BAR_COLORS[0])),
-        ("disk".to_owned(), chart_color(disks::BAR_COLORS[1])),
-        ("rx".to_owned(), chart_color(net::RX_COLOR)),
-        ("tx".to_owned(), chart_color(net::TX_COLOR)),
+        ("disk".to_owned(), chart_color(disks::BAR_COLOR)),
+        ("rx".to_owned(), chart_color(network::RX_COLOR)),
+        ("tx".to_owned(), chart_color(network::TX_COLOR)),
     ];
     colors.extend(
         COLORS
@@ -455,7 +454,7 @@ mod tests {
         assert!(text.contains("\x1b[38;2;6;152;154m┌─┐"));
         let screen = visible(&text).join("\n");
         for sample in [
-            "ram 208", "swap 214", "disk 15", "disk 245", "rx 4", "tx 12", "cpu1 5", "cpu6 1",
+            "ram 208", "swap 214", "disk 245", "rx 4", "tx 12", "cpu1 5", "cpu6 1",
         ] {
             assert!(screen.contains(sample), "missing {sample}:\n{screen}");
         }
@@ -467,8 +466,7 @@ mod tests {
         let colors = satop_colors();
         assert_eq!(colors[0], ("ram".to_owned(), TextColor::Indexed(208)));
         assert_eq!(colors[1], ("swap".to_owned(), TextColor::Indexed(214)));
-        assert_eq!(colors[2], ("disk".to_owned(), TextColor::White));
-        assert_eq!(colors[3], ("disk".to_owned(), TextColor::Indexed(245)));
+        assert_eq!(colors[2], ("disk".to_owned(), TextColor::Indexed(245)));
         assert_eq!(colors.len(), PANEL_COLORS + COLORS.len());
         assert_eq!(
             chart_color(malevich::Color::Rgb(1, 2, 3)),
