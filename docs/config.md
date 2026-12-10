@@ -30,7 +30,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a frame](ui.md#starting-on-a-frame)) |
+| `--show <FRAME>` | `SHOW` | `show` | — | start with `FRAME` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `systeminfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -130,13 +130,13 @@ settings = off    # no Settings tab
 
 Values are `on` or `off` (also `true`/`false`, `yes`/`no`, `1`/`0`). The menu
 keeps its order, and `←` `→` go only through the pages that are on. `--show`
-with a frame of a page that is off stops `satop` with an error.
+with a panel of a page that is off stops `satop` with an error.
 
 ## Dashboard layout
 
 The `[layout]` section turns the panels of the dashboard on or off and places
 them on a grid of 20 rows by 20 columns. Each line is a panel, named as for
-`--show` (see [Starting on a frame](ui.md#starting-on-a-frame)), then `on` or `off`, the row and column of its top left
+`--show` (see [Starting on a panel](ui.md#starting-on-a-panel)), then `on` or `off`, the row and column of its top left
 cell, its height and its width, in cells. These are the defaults:
 
 ```ini
@@ -187,7 +187,7 @@ ram   = off 0 8  6 4
   error that names the file, as for the options. Unknown keys before the
   sections are ignored instead: in a section, a typo would turn off or move
   something without a word.
-- The [Settings](ui.md#settings) page shows both sections in its Pages and Layout frames; `--verbose` prints every page that is on and every panel with its line.
+- The [Settings](ui.md#settings) page shows both sections in its Pages and Layout panels; `--verbose` prints every page that is on and every panel with its line.
 
 ## Examples
 

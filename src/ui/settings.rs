@@ -1,6 +1,6 @@
-//! The Settings page: at the top left the Options frame, every option with
+//! The Settings page: at the top left the Options panel, every option with
 //! the configuration file first, the value in effect and where it comes
-//! from; below it, side by side, the Pages and Layout frames, the `[pages]`
+//! from; below it, side by side, the Pages and Layout panels, the `[pages]`
 //! and `[layout]` sections of the file as they are in effect. Read-only for
 //! now.
 
@@ -17,14 +17,14 @@ use crate::config::{Setting, Source};
 use crate::ui::menu::Tab;
 use crate::ui::panel_block;
 
-/// Title of the frame with the options.
+/// Title of the panel with the options.
 pub const OPTIONS_TITLE: &str = "Options";
-/// Title of the frame with the pages, before its source.
+/// Title of the panel with the pages, before its source.
 pub const PAGES_TITLE: &str = "Pages";
-/// Title of the frame with the layout of the dashboard, before its source.
+/// Title of the panel with the layout of the dashboard, before its source.
 pub const LAYOUT_TITLE: &str = "Layout";
 
-/// The titles of the frames of the page, in the order of the arrows.
+/// The titles of the panels of the page, in the order of the arrows.
 pub const TITLES: [&str; 3] = [OPTIONS_TITLE, PAGES_TITLE, LAYOUT_TITLE];
 
 /// Color of the option, page and panel names.
@@ -45,7 +45,7 @@ const COLUMN_SPACING: u16 = 8;
 /// Columns between two columns of the pages and layout tables.
 const SECTION_SPACING: u16 = 2;
 
-/// Blank columns inside the options frame, right of its table.
+/// Blank columns inside the options panel, right of its table.
 const EXTRA_COLUMNS: u16 = 8;
 
 /// The options table as text, one row of three cells per option.
@@ -94,13 +94,13 @@ fn on_off(on: bool) -> String {
     if on { "on" } else { "off" }.to_owned()
 }
 
-/// The title of a frame with where its values come from: `Pages (file)`,
+/// The title of a panel with where its values come from: `Pages (file)`,
 /// `Layout (default)`.
 pub fn title(base: &str, source: Source) -> String {
     format!("{base} ({})", source.name())
 }
 
-/// One frame of the page: a table with its header, as wide and tall as its
+/// One panel of the page: a table with its header, as wide and tall as its
 /// cells.
 struct Sheet {
     title: String,
@@ -128,7 +128,7 @@ impl Sheet {
             .collect()
     }
 
-    /// Columns and rows of the frame: borders, header and rows.
+    /// Columns and rows of the panel: borders, header and rows.
     fn size(&self) -> (u16, u16) {
         let widths = self.widths();
         let gaps = widths.len().saturating_sub(1) as u16 * self.spacing;
@@ -136,7 +136,7 @@ impl Sheet {
         (width, self.rows.len() as u16 + 1 + 2)
     }
 
-    /// The table in its frame: the header in bold, then one row per entry,
+    /// The table in its panel: the header in bold, then one row per entry,
     /// its name colored, or the whole row dimmed when it is off.
     fn table(self) -> Table<'static> {
         let widths = self.widths();
@@ -160,7 +160,7 @@ impl Sheet {
     }
 }
 
-/// The three frames of the page, in the order of [`TITLES`].
+/// The three panels of the page, in the order of [`TITLES`].
 fn sheets(state: &AppState) -> [Sheet; 3] {
     [
         Sheet {
@@ -196,7 +196,7 @@ fn sheets(state: &AppState) -> [Sheet; 3] {
     ]
 }
 
-/// The places of the three frames in `area`, in the order of [`TITLES`]:
+/// The places of the three panels in `area`, in the order of [`TITLES`]:
 /// Options at the top left, Layout below it and Pages at its right, each as
 /// large as its table and cut to `area`; empty when there is no room left.
 pub fn frame_rects(area: Rect, state: &AppState) -> [Rect; 3] {
@@ -224,7 +224,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     }
 }
 
-/// Draws frame `i` of the page (in the order of [`TITLES`]) in `rect`.
+/// Draws panel `i` of the page (in the order of [`TITLES`]) in `rect`.
 pub fn render_frame(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
     if let Some(sheet) = sheets(state).into_iter().nth(i) {
         frame.render_widget(sheet.table(), rect);

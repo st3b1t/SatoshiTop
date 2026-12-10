@@ -50,7 +50,7 @@ The panels adapt to the size of the terminal:
 
 ![Screenshot](docs/satoshitop-v3.0.gif)
 
-The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a frame of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
+The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a panel of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
 
 ## Installing
 
@@ -94,7 +94,7 @@ To start with a single panel filling the screen, such as the mempool on a small 
 satop --show mempool
 ```
 
-The names of the panels are in [Starting on a frame](docs/ui.md#starting-on-a-frame).
+The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel).
 
 ## Documentation
 

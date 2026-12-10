@@ -24,8 +24,8 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 
 - [Pages](ui.md#pages): dashboard, Settings, About
 - [Keys](ui.md#keys)
-- [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)
-- [Starting on a frame](ui.md#starting-on-a-frame): `satop --show mempool`
+- [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)
+- [Starting on a panel](ui.md#starting-on-a-panel): `satop --show mempool`
 - [Panels](ui.md#panels): a picture of each panel and what it shows
 
 ## [Showing satop on the machine's console](console.md)

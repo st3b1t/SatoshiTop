@@ -103,7 +103,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
    grid), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`
    and its name in `NAMES` (`src/config/show.rs`). The dashboard tests check
    that the default layout has no gaps or overlaps. Arrows and `Enter` reach it
-   with no other change (see [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)).
+   with no other change (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
 3. Draw an empty `panel_block(TITLE)` until the data arrives, and the error in
    red if its snapshot field failed.
 

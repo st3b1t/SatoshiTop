@@ -12,7 +12,7 @@ use crate::system::history::SysHistory;
 use crate::system::info::{Package, SysInfo};
 use crate::ui::panel_block;
 
-/// The name of the frame for `--show` and `[layout]` (`systeminfo`), not
+/// The name of the panel for `--show` and `[layout]` (`systeminfo`), not
 /// the title shown, which starts with [`LABEL`].
 pub const TITLE: &str = "System Info";
 /// The title shown on the border.

@@ -73,7 +73,7 @@ pub struct Config {
     /// Terminal device to draw on, such as `/dev/tty1`; `None` for the
     /// terminal `satop` runs in.
     pub tty: Option<PathBuf>,
-    /// The frame `satop` starts on, filling its page; `None` for the whole
+    /// The panel `satop` starts on, filling its page; `None` for the whole
     /// dashboard.
     pub show: Option<Show>,
     pub verbose: bool,
@@ -628,7 +628,7 @@ mod tests {
             "invalid show 'ram' from environment: ram is off in [layout]"
         );
         assert!(check("cpu", false).is_ok() && check("about", false).is_ok());
-        // Electrum and Tor have no frames, so --show cannot name them.
+        // Electrum and Tor have no panels, so --show cannot name them.
         assert!(defaults().check_show().is_ok());
     }
 

@@ -190,7 +190,7 @@ sudo stty size </dev/tty8     # prints: rows columns
 | about 100x37 | the size the layout is designed for (a 12-inch display): every panel complete |
 | larger | every panel, with more room |
 
-On a small screen, the arrows and `Enter` make one panel fill the page (see [Highlighting and zooming a frame](ui.md#highlighting-and-zooming-a-frame)), and `--show` starts with it, such as `satop --tty /dev/tty1 --show mempool` (see [Starting on a frame](ui.md#starting-on-a-frame)).
+On a small screen, the arrows and `Enter` make one panel fill the page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)), and `--show` starts with it, such as `satop --tty /dev/tty1 --show mempool` (see [Starting on a panel](ui.md#starting-on-a-panel)).
 
 ### Getting more rows and columns
 

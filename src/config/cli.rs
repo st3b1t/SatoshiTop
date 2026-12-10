@@ -208,7 +208,7 @@ mod tests {
         );
         assert_eq!(show(&[]).unwrap(), None);
         assert_eq!(show(&["--show=about"]).unwrap().as_deref(), Some("about"));
-        // Other pages are not frames.
+        // Other pages are not panels.
         let err = show(&["--show", "settings"]).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(

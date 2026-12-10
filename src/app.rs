@@ -83,10 +83,10 @@ pub struct AppState {
     pub layout_source: Source,
     /// The page selected in the menu.
     pub tab: Tab,
-    /// The frame of the page picked with the up and down arrows, highlighted;
+    /// The panel of the page picked with the up and down arrows, highlighted;
     /// `None` until an arrow is pressed and after a change of tab.
     pub focus: Option<usize>,
-    /// Whether the highlighted frame fills the whole page, the others hidden.
+    /// Whether the highlighted panel fills the whole page, the others hidden.
     pub zoomed: bool,
     /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
     /// some glyphs of the charts.
@@ -110,7 +110,7 @@ impl AppState {
             focus: config
                 .show
                 .and_then(|s| ui::frame_index(s.tab, s.frame, &config.layout)),
-            // The About page is shown whole: it has no frame to fill it.
+            // The About page is shown whole: it has no panel to fill it.
             zoomed: config
                 .show
                 .is_some_and(|s| ui::frame_index(s.tab, s.frame, &config.layout).is_some()),
@@ -151,7 +151,7 @@ impl AppState {
     }
 
     /// Selects the tab on the left (`forward` false) or on the right among
-    /// the pages that are on, with no frame highlighted.
+    /// the pages that are on, with no panel highlighted.
     pub fn move_tab(&mut self, forward: bool) {
         let tabs = self.pages.tabs();
         self.tab = if forward {
@@ -163,13 +163,13 @@ impl AppState {
         self.zoomed = false;
     }
 
-    /// Makes the highlighted frame fill the page; nothing without one.
+    /// Makes the highlighted panel fill the page; nothing without one.
     pub fn zoom(&mut self) {
         self.zoomed = self.focus.is_some();
     }
 
-    /// One step back: from the frame filling the page to the whole page with
-    /// that frame still highlighted, then to no frame highlighted.
+    /// One step back: from the panel filling the page to the whole page with
+    /// that panel still highlighted, then to no panel highlighted.
     pub fn back(&mut self) {
         if self.zoomed {
             self.zoomed = false;
@@ -178,7 +178,7 @@ impl AppState {
         }
     }
 
-    /// Highlights the next frame of the page (`forward`) or the previous one.
+    /// Highlights the next panel of the page (`forward`) or the previous one.
     pub fn move_focus(&mut self, forward: bool) {
         self.focus = next_focus(self.focus, ui::frame_count(self.tab, &self.layout), forward);
     }
@@ -199,13 +199,13 @@ pub enum Action {
     PrevTab,
     /// Select the menu tab on the right.
     NextTab,
-    /// Highlight the previous frame of the page.
+    /// Highlight the previous panel of the page.
     PrevFrame,
-    /// Highlight the next frame of the page.
+    /// Highlight the next panel of the page.
     NextFrame,
-    /// Make the highlighted frame fill the page.
+    /// Make the highlighted panel fill the page.
     Zoom,
-    /// Back from the frame filling the page, then from the highlighted one.
+    /// Back from the panel filling the page, then from the highlighted one.
     Back,
     /// Clear the screen and draw it again in full, removing what other
     /// programs wrote on it.
@@ -214,8 +214,8 @@ pub enum Action {
 }
 
 /// `q` and `Ctrl-C` quit; the left and right arrows move between the menu
-/// tabs, the up and down arrows between the frames of the page; `Enter`
-/// makes the highlighted frame fill the page and `Esc` goes back; `Ctrl-L`
+/// tabs, the up and down arrows between the panels of the page; `Enter`
+/// makes the highlighted panel fill the page and `Esc` goes back; `Ctrl-L`
 /// redraws the whole screen.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
@@ -235,9 +235,9 @@ pub fn action_for(key: &KeyEvent) -> Action {
     }
 }
 
-/// The frame highlighted after an arrow, out of `count` frames: the next one
+/// The panel highlighted after an arrow, out of `count` panels: the next one
 /// (`forward`) or the previous one, round from one end to the other. With
-/// none highlighted yet, the first or the last; with no frames, none.
+/// none highlighted yet, the first or the last; with no panels, none.
 pub fn next_focus(focus: Option<usize>, count: usize, forward: bool) -> Option<usize> {
     if count == 0 {
         return None;
@@ -536,7 +536,7 @@ mod tests {
         assert_eq!(next_focus(Some(0), 3, true), Some(1));
         assert_eq!(next_focus(Some(2), 3, true), Some(0));
         assert_eq!(next_focus(Some(0), 3, false), Some(2));
-        // Left over from a page with more frames.
+        // Left over from a page with more panels.
         assert_eq!(next_focus(Some(7), 3, true), Some(0));
         assert_eq!(next_focus(None, 0, true), None);
         assert_eq!(next_focus(Some(1), 0, false), None);
@@ -545,13 +545,13 @@ mod tests {
     #[test]
     fn enter_fills_the_page_and_esc_goes_back_step_by_step() {
         let mut state = AppState::for_tests();
-        // Nothing to zoom without a highlighted frame.
+        // Nothing to zoom without a highlighted panel.
         state.zoom();
         assert!(!state.zoomed);
         state.move_focus(true);
         state.zoom();
         assert!(state.zoomed);
-        // The arrows move to the next frame, still filling the page.
+        // The arrows move to the next panel, still filling the page.
         state.move_focus(true);
         assert_eq!((state.focus, state.zoomed), (Some(1), true));
         state.back();
@@ -563,7 +563,7 @@ mod tests {
         state.zoom();
         state.move_tab(true);
         assert_eq!((state.focus, state.zoomed), (None, false));
-        // About and the pages not written yet have no frames.
+        // About and the pages not written yet have no panels.
         state.tab = Tab::About;
         state.move_focus(true);
         assert_eq!(state.focus, None);
@@ -581,7 +581,7 @@ mod tests {
         };
         assert_eq!(start("options"), (Tab::Settings, Some(0), true));
         assert_eq!(start("about"), (Tab::About, None, false));
-        // Mempool is the tenth frame of the dashboard in reading order.
+        // Mempool is the tenth panel of the dashboard in reading order.
         assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));
         let state = AppState::for_tests();
         assert_eq!(

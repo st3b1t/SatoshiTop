@@ -33,7 +33,7 @@
 ## Draw on another terminal, such as the console of this machine (TTY)
 #tty=/dev/tty1
 #
-## Start with one frame filling its page, or on the About page with about (SHOW).
+## Start with one panel filling its page, or on the About page with about (SHOW).
 ## Possible values: cpu, network, ram, disks, processes, temperature, nodeinfo,
 ## fees, mempool, systeminfo, blocks, peers, nodeaddress, options, pages,
 ## layout, about

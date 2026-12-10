@@ -1,7 +1,7 @@
 # Using the interface
 
 The pages of `satop`, the keys that move between them, highlighting and
-zooming the frames of a page, and what each panel of the dashboard shows.
+zooming the panels of a page, and what each panel of the dashboard shows.
 
 ## Pages
 
@@ -25,7 +25,7 @@ reminder is left out. Below 40x13 characters `satop` shows only
 
 ### Settings
 
-Three frames. At the top left, Options: each option, its value in effect and
+Three panels. At the top left, Options: each option, its value in effect and
 where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 `command line`. The password is shown as `***`, an unset value as `-`. The
 first row, `conf`, is the configuration file, `(not found)` when it does not
@@ -48,34 +48,34 @@ offer as text, then a link to a picture of the QR code.
 | key | action |
 |---|---|
 | `←` `→` | previous or next tab, round from one end to the other |
-| `↑` `↓` | highlight the previous or next frame of the page |
-| `Enter` | make the highlighted frame fill the page |
-| `Esc` | back one step: from the zoomed frame to the whole page, then to no frame highlighted |
+| `↑` `↓` | highlight the previous or next panel of the page |
+| `Enter` | make the highlighted panel fill the page |
+| `Esc` | back one step: from the zoomed panel to the whole page, then to no panel highlighted |
 | `Ctrl-L` | clear the screen and draw it again in full, as `intervalredraw` does by itself (see [Options](config.md#options)) |
 | `q`, `Ctrl-C` | quit |
 
 `Esc` does not quit.
 
-## Highlighting and zooming a frame
+## Highlighting and zooming a panel
 
-`↑` and `↓` go through the frames of the current page in reading order, top
+`↑` and `↓` go through the panels of the current page in reading order, top
 to bottom and then left to right, and round from one end to the other; on the
 dashboard, by the row and column of each panel in `[layout]`, skipping the
 panels that are off. The
-highlighted frame has its border and title in bold white. With no frame
-highlighted, the first `↓` picks the first frame and the first `↑` the last.
+highlighted panel has its border and title in bold white. With no panel
+highlighted, the first `↓` picks the first panel and the first `↑` the last.
 
 
-`Enter` makes the highlighted frame fill the whole page below the menu, and
-hides the other frames; charts and tables are drawn again at the larger
-size. In a zoomed frame, `↑` and `↓` move to the previous or next frame, still
-zoomed. `Esc` goes back to the whole page with the same frame highlighted, and
+`Enter` makes the highlighted panel fill the whole page below the menu, and
+hides the other panels; charts and tables are drawn again at the larger
+size. In a zoomed panel, `↑` and `↓` move to the previous or next panel, still
+zoomed. `Esc` goes back to the whole page with the same panel highlighted, and
 a second `Esc` clears the highlight. Changing tab with `←` or `→` clears both.
 
-## Starting on a frame
+## Starting on a panel
 
 `satop` starts on the whole dashboard. The option `--show` (environment
-`SHOW`, `show` in `~/.satoprc`; see [Options](config.md#options)) starts with a frame filling its page, as
+`SHOW`, `show` in `~/.satoprc`; see [Options](config.md#options)) starts with a panel filling its page, as
 after `Enter`; `Esc` then goes back to the whole page.
 
 ```sh
@@ -83,14 +83,14 @@ satop --show mempool               # the dashboard, Mempool filling it
 SHOW=blocks satop                  # with the environment variable: Blocks filling the dashboard
 ```
 
-To start on the same frame every time, set it in `~/.satoprc`, before the
+To start on the same panel every time, set it in `~/.satoprc`, before the
 `[pages]` and `[layout]` sections:
 
 ```ini
 show=fees                          # the dashboard, Fees filling it
 ```
 
-A frame is named by its title in lowercase, without spaces, and the name
+A panel is named by its title in lowercase, without spaces, and the name
 gives its page:
 
 | name | page |
@@ -101,7 +101,7 @@ gives its page:
 
 Names are not case sensitive. Any other value, another page name included, stops
 `satop` with an error that lists the valid ones (see [Options](config.md#options)).
-So does a frame of a page that is off, or a panel that is off in `[layout]`.
+So does a panel of a page that is off, or a panel that is off in `[layout]`.
 
 ## Panels
 

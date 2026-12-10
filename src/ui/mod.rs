@@ -29,7 +29,7 @@ pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 /// Border color of every panel.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
 
-/// Border and title color of the frame highlighted with the up and down
+/// Border and title color of the panel highlighted with the up and down
 /// arrows.
 pub const FOCUS_COLOR: Color = Color::White;
 
@@ -141,7 +141,7 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     }
 }
 
-/// How many frames the up and down arrows go through on `tab`: on the
+/// How many panels the up and down arrows go through on `tab`: on the
 /// dashboard, the panels of `layout` that are on.
 pub fn frame_count(tab: Tab, layout: &Layout) -> usize {
     match tab {
@@ -151,7 +151,7 @@ pub fn frame_count(tab: Tab, layout: &Layout) -> usize {
     }
 }
 
-/// The frames of the page of `tab` drawn in `page`, in the order the up and
+/// The panels of the page of `tab` drawn in `page`, in the order the up and
 /// down arrows go through them: [`frame_count`] of them.
 pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
@@ -164,7 +164,7 @@ pub fn frames(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     }
 }
 
-/// The position of the frame titled `title` among the [`frames`] of `tab`,
+/// The position of the panel titled `title` among the [`panels`] of `tab`,
 /// whose order does not depend on the size; `None` for a panel that is off
 /// in `layout`.
 pub fn frame_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
@@ -194,7 +194,7 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
     }
 }
 
-/// Draws only frame `i` of the page (in the order of [`frames`]), filling
+/// Draws only panel `i` of the page (in the order of [`panels`]), filling
 /// `page`.
 fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
     match state.tab {

@@ -1,4 +1,4 @@
-//! The frames of the dashboard, on or off, and their place: the `[layout]`
+//! The panels of the dashboard, on or off, and their place: the `[layout]`
 //! section of the configuration file.
 //!
 //! ```ini
@@ -7,12 +7,12 @@
 //! ram = off 0 8 6 4
 //! ```
 //!
-//! Each key is the name of a frame, as `--show` takes it; its value is `on`
+//! Each key is the name of a panel, as `--show` takes it; its value is `on`
 //! or `off`, then row, column, height and width on the grid of the dashboard
-//! (see [`dashboard`]). Frames not written keep their default, on, unless
-//! a frame written in the file covers part of it: then they are off, so a
-//! layout written before a frame was added stays valid. The place
-//! of a frame that is off, and any cell no frame covers, stays empty; frames
+//! (see [`dashboard`]). Panels not written keep their default, on, unless
+//! a panel written in the file covers part of it: then they are off, so a
+//! layout written before a panel was added stays valid. The place
+//! of a panel that is off, and any cell no panel covers, stays empty; panels
 //! that are on must not overlap.
 
 use serde::ser::SerializeMap;
@@ -23,7 +23,7 @@ use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::{self, Cell, GRID_COLS, GRID_ROWS, PANELS};
 use crate::ui::panels;
 
-/// A frame of the dashboard, its cell on the grid and whether it is shown.
+/// A panel of the dashboard, its cell on the grid and whether it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot {
     pub cell: Cell,
@@ -31,7 +31,7 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// The value of the frame in `[layout]`: `on 0 0 6 8`.
+    /// The value of the panel in `[layout]`: `on 0 0 6 8`.
     pub fn value(&self) -> String {
         let Cell {
             row,
@@ -45,14 +45,14 @@ impl Slot {
     }
 }
 
-/// Every frame of the dashboard, in the order of [`PANELS`].
+/// Every panel of the dashboard, in the order of [`PANELS`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     slots: [Slot; PANELS.len()],
 }
 
 impl Default for Layout {
-    /// The cells of [`PANELS`], every frame on.
+    /// The cells of [`PANELS`], every panel on.
     fn default() -> Self {
         Self {
             slots: PANELS.map(|cell| Slot { cell, on: true }),
@@ -61,12 +61,12 @@ impl Default for Layout {
 }
 
 impl Layout {
-    /// Every frame, in the order of [`PANELS`]: the order of the file.
+    /// Every panel, in the order of [`PANELS`]: the order of the file.
     pub fn slots(&self) -> &[Slot] {
         &self.slots
     }
 
-    /// The frames that are on, in reading order of the grid: by row, then
+    /// The panels that are on, in reading order of the grid: by row, then
     /// by column. Node Address, below the grid, comes last.
     pub fn on_cells(&self) -> Vec<Cell> {
         let mut cells: Vec<Cell> = self.slots.iter().filter(|s| s.on).map(|s| s.cell).collect();
@@ -87,14 +87,14 @@ impl Layout {
             .map(|s| s.cell)
     }
 
-    /// Whether this is the layout of [`PANELS`], every frame on.
+    /// Whether this is the layout of [`PANELS`], every panel on.
     #[cfg(test)]
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
 }
 
-/// As a map from the name of each frame to its value in `[layout]`.
+/// As a map from the name of each panel to its value in `[layout]`.
 impl Serialize for Layout {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(self.slots.len()))?;
@@ -146,7 +146,7 @@ pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, Confi
     Ok(layout)
 }
 
-/// The frame titled `title`, called `name` in the file, from its `value`.
+/// The panel titled `title`, called `name` in the file, from its `value`.
 fn parse_slot(
     title: &'static str,
     name: &str,
@@ -195,7 +195,7 @@ fn parse_slot(
     })
 }
 
-/// An error if two frames that are on share a cell of the grid, naming the
+/// An error if two panels that are on share a cell of the grid, naming the
 /// first cell they share.
 fn check_overlaps(layout: &Layout, source: &str) -> Result<(), ConfigError> {
     let cells = layout.on_cells();

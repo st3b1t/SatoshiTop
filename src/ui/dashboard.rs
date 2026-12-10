@@ -473,7 +473,7 @@ mod tests {
         for (width, height) in crate::test_util::sizes() {
             render(width, height, &state);
         }
-        // Every frame off: an empty dashboard.
+        // Every panel off: an empty dashboard.
         let off: Vec<(String, String)> = PANELS
             .iter()
             .map(|c| {

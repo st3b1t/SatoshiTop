@@ -1,9 +1,9 @@
-//! The frame `satop` starts on, filling its page, or the About page:
+//! The panel `satop` starts on, filling its page, or the About page:
 //! `--show FRAME`.
 //!
-//! Frames are named by their title in lowercase without spaces (`mempool`,
+//! Panels are named by their title in lowercase without spaces (`mempool`,
 //! `nodeinfo`, `options`); each name is unique, and gives its page too.
-//! `about` names the About page, which has no frames.
+//! `about` names the About page, which has no panels.
 
 use std::fmt;
 
@@ -12,12 +12,12 @@ use serde::{Serialize, Serializer};
 use crate::ui::menu::Tab;
 use crate::ui::{dashboard, settings};
 
-/// A frame to start on, and the page it is on; for the About page, its
+/// A panel to start on, and the page it is on; for the About page, its
 /// title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Show {
     pub tab: Tab,
-    /// The title of the frame, as its panel draws it, or `About`.
+    /// The title of the panel, as it draws it, or `About`.
     pub frame: &'static str,
 }
 
@@ -29,7 +29,7 @@ pub fn frame_titles(tab: Tab) -> Vec<&'static str> {
     }
 }
 
-/// The name of a frame: its title in lowercase, without spaces.
+/// The name of a panel: its title in lowercase, without spaces.
 pub fn frame_name(title: &str) -> String {
     title.to_lowercase().replace(' ', "")
 }
@@ -56,7 +56,7 @@ pub const NAMES: [&str; 17] = [
     "about",
 ];
 
-/// What `--show` accepts on `tab`: its frames, or the About page itself.
+/// What `--show` accepts on `tab`: its panels, or the About page itself.
 fn shown_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::About => vec![tab.label()],
@@ -76,7 +76,7 @@ pub fn all() -> Vec<Show> {
         .collect()
 }
 
-/// Parses the name of a frame, or `about`, in any case.
+/// Parses the name of a panel, or `about`, in any case.
 pub fn parse(value: &str) -> Result<Show, String> {
     let name = value.trim().to_lowercase();
     all()
@@ -88,7 +88,7 @@ pub fn parse(value: &str) -> Result<Show, String> {
         })
 }
 
-/// The name of the frame.
+/// The name of the panel.
 impl fmt::Display for Show {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&frame_name(self.frame))
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(parse("mempool"), show(Tab::Dashboard, "Mempool"));
         assert_eq!(parse(" NodeInfo "), show(Tab::Dashboard, "Node Info"));
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
-        // The About page has no frames: it is shown whole.
+        // The About page has no panels: it is shown whole.
         assert_eq!(parse("About"), show(Tab::About, "About"));
     }
 
