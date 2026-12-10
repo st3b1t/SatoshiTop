@@ -14,12 +14,18 @@ pub const HEADERS: [&str; 4] = ["%CPU", "%Ram", "User", "Command"];
 /// Width of the %CPU and %Ram columns.
 const NUMBER_WIDTH: u16 = 4;
 const SPACING: u16 = 1;
+/// Longest user shown: longer ones are cut, so the command keeps its room.
+pub const USER_MAX_WIDTH: usize = 11;
 
 /// Width of the user column: the longest user of `rows`, never narrower
-/// than its header, so no user is cut.
+/// than its header nor wider than [`USER_MAX_WIDTH`].
 pub fn user_width(rows: &[([String; 4], Color)]) -> u16 {
     let longest = rows.iter().map(|(cells, _)| cells[2].chars().count());
-    let width = longest.chain([HEADERS[2].len()]).max().unwrap_or(0);
+    let width = longest
+        .chain([HEADERS[2].len()])
+        .max()
+        .unwrap_or(0)
+        .min(USER_MAX_WIDTH);
     u16::try_from(width).unwrap_or(u16::MAX)
 }
 
@@ -62,7 +68,7 @@ pub fn rows(processes: &[ProcSample]) -> Vec<([String; 4], Color)> {
             let cells = [
                 format!("{:.1}", p.cpu),
                 format!("{:.1}", p.mem),
-                p.user.clone(),
+                p.user.chars().take(USER_MAX_WIDTH).collect(),
                 p.command.clone(),
             ];
             (cells, cpu_color(p.cpu))
@@ -145,6 +151,17 @@ mod tests {
         // Never narrower than the header.
         assert_eq!(user_width(&rows(&[root])), 4);
         assert_eq!(user_width(&[]), 4);
+    }
+
+    #[test]
+    fn long_users_are_cut_to_eleven_characters() {
+        let long = ProcSample {
+            user: "systemd-resolve".into(),
+            ..process(1.0, "systemd-resolved")
+        };
+        let rows = rows(&[long]);
+        assert_eq!(rows[0].0[2], "systemd-res");
+        assert_eq!(user_width(&rows), 11);
     }
 
     #[test]

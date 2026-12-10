@@ -6,12 +6,21 @@
 use serde::Deserialize;
 
 use super::Rng;
-use crate::system::info::SysInfo;
+use crate::system::info::{self, SysInfo};
 use crate::system::{
     CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample,
 };
 
 const PROCESSES: &str = include_str!("fixtures/sys-processes.json");
+/// `/etc/os-release` of Debian 12.
+const OS_RELEASE: &str = "\
+PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"
+NAME=\"Debian GNU/Linux\"
+VERSION_ID=\"12\"
+VERSION=\"12 (bookworm)\"
+VERSION_CODENAME=bookworm
+ID=debian
+";
 
 const CORES: usize = 4;
 const RAM_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
@@ -24,11 +33,13 @@ const BUSY_MAX: u64 = 2;
 const BUSY_CPU: (f64, f64) = (40.0, 100.0);
 
 /// The three simulated file systems, with their size and use
-/// percent (`/boot/efi` included: the panel hides it).
+/// percent (`/boot/efi` included: the panel hides it). A small system disk
+/// next to a large one for the blockchain: 8.5 GiB of 29 GiB and 1.2 TiB of
+/// 1.8 TiB in use.
 const DISKS: [(&str, &str, u64, f64); 3] = [
-    ("/dev/nvme0n1p3", "/", 398_394_933_248, 97.89),
-    ("/dev/nvme0n1p2", "/boot/efi", 824_180_736, 17.15),
-    ("/dev/dm-1", "/media/Blockchain", 97_826_279_424, 26.27),
+    ("/dev/sda1", "/", 29 << 30, 29.31),
+    ("/dev/sda15", "/boot/efi", 124 << 20, 4.91),
+    ("/dev/sda2", "/media/Blockchain", 18 * (1 << 40) / 10, 66.67),
 ];
 
 #[derive(Deserialize)]
@@ -162,12 +173,14 @@ impl SysSource for FakeSys {
     /// A Debian 12 node.
     fn info(&mut self) -> SysInfo {
         SysInfo {
-            arch: "x86_64".into(),
-            kernel: "6.1.0-18-amd64".into(),
-            upgraded: Some("28/11/26".into()),
+            os: info::os_name(OS_RELEASE),
+            kernel: "6.1.0-18".into(),
+            hostname: "minibolt".into(),
+            upgraded: Some("28/11/2026".into()),
             tor: Some(Some("0.4.8.10".into())),
             ssh: Some(Some("9.2p1".into())),
             glibc: Some(Some("2.36".into())),
+            openssl: Some(Some("3.0.15".into())),
         }
     }
 }

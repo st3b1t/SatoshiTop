@@ -391,11 +391,13 @@ mod tests {
         }
         let screen = render(120, 40, &state);
         for cell in &PANELS {
-            assert!(
-                screen.contains(cell.title),
-                "missing {}:\n{screen}",
+            // System Info shows a shorter title than its name.
+            let shown = if cell.title == panels::sysinfo::TITLE {
+                panels::sysinfo::LABEL
+            } else {
                 cell.title
-            );
+            };
+            assert!(screen.contains(shown), "missing {shown}:\n{screen}");
         }
         assert!(screen.contains("100"), "cpu axis:\n{screen}");
     }

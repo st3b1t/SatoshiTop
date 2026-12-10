@@ -127,8 +127,10 @@ gives the memory in use and the total.
 ![Disks](images/disks.png)
 
 One bar per mounted disk, labelled with its mount point and as long as the
-space in use, in gigabytes; the percent starts the bar. Boot partitions are
-left out. The title gives the free space and the total of the disks shown.
+space in use, on its own axis in gigabytes up to the size of the disk, so a
+small disk stays readable next to a large one; the percent starts the bar.
+Boot partitions are left out. The title gives the free space and the total
+of the disks shown.
 
 ### network
 
@@ -136,7 +138,7 @@ left out. The title gives the free space and the total of the disks shown.
 
 The receive and send rates of the default interface, each with its total
 since boot and a sparkline of the last samples. The title names the
-interface.
+interface and the host, `Network (eth0) hostname: minibolt`.
 
 ### temperature
 
@@ -201,9 +203,10 @@ gives the size of the chain on disk.
 
 ![System Info](images/systeminfo.png)
 
-The kernel, the installed versions of Tor, SSH and glibc and the day of the
-last apt upgrade, read from the package database of Debian-based systems;
-`--` for a package that is not installed. The title names the architecture.
+The kernel and the installed versions of Tor, SSH, glibc and OpenSSL, read
+from the package database of Debian-based systems; `--` for a package that is
+not installed. Top right, the day of the last apt upgrade. The title names the operating
+system, `ID`, `VERSION_ID` and `VERSION_CODENAME` of `/etc/os-release`: `System (Debian 12 Bookworm)`.
 
 ### nodeaddress
 

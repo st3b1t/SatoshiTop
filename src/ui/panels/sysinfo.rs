@@ -1,5 +1,6 @@
-//! System Info panel: the architecture in the title, then the kernel, the
-//! versions of Tor, SSH and glibc and the last apt upgrade, two to a line.
+//! System Info panel: the operating system in the title, the day of the last
+//! apt upgrade top right, then the kernel and the versions of Tor, SSH, glibc
+//! and OpenSSL, two to a line.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -11,16 +12,21 @@ use crate::system::history::SysHistory;
 use crate::system::info::{Package, SysInfo};
 use crate::ui::panel_block;
 
+/// The name of the frame for `--show` and `[layout]` (`systeminfo`), not
+/// the title shown, which starts with [`LABEL`].
 pub const TITLE: &str = "System Info";
+/// The title shown on the border.
+pub const LABEL: &str = "System";
 
 /// Space between two values on the same line.
 const GAP: &str = "  ";
 
-/// `System Info (x86_64)`; [`TITLE`] until the architecture is known.
+/// `System (Debian 12 Bookworm)`; [`LABEL`] until the operating system
+/// is known.
 pub fn title(history: &SysHistory) -> String {
-    match history.info.as_ref().filter(|i| !i.arch.is_empty()) {
-        Some(info) => format!("{TITLE} ({})", info.arch),
-        None => TITLE.to_owned(),
+    match history.info.as_ref().filter(|i| !i.os.is_empty()) {
+        Some(info) => format!("{LABEL} ({})", info.os),
+        None => LABEL.to_owned(),
     }
 }
 
@@ -34,7 +40,7 @@ pub fn lines(info: &SysInfo) -> [Vec<(&'static str, Option<String>)>; 3] {
         vec![("Tor", package(&info.tor)), ("SSH", package(&info.ssh))],
         vec![
             ("glibc", package(&info.glibc)),
-            ("apt", info.upgraded.clone()),
+            ("OpenSSL", package(&info.openssl)),
         ],
     ]
 }
@@ -64,28 +70,59 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
         frame.render_widget(block, area);
         return;
     };
+    let inner = block.inner(area);
     let text: Vec<Line> = lines(info).into_iter().map(styled).collect();
+    let first = text.first().map_or(0, Line::width);
     frame.render_widget(Paragraph::new(text).block(block), area);
+    if let Some(day) = upgraded(info, first, inner.width) {
+        let row = Rect {
+            height: inner.height.min(1),
+            ..inner
+        };
+        frame.render_widget(Paragraph::new(day).right_aligned(), row);
+    }
+}
+
+/// The day of the last apt upgrade in yellow, for the right end of the first
+/// line: `None` when unknown or when it does not fit beside the `first` line
+/// in `width` columns.
+fn upgraded(info: &SysInfo, first: usize, width: u16) -> Option<Span<'static>> {
+    let day = info.upgraded.clone()?;
+    (first + GAP.len() + day.chars().count() <= usize::from(width))
+        .then(|| Span::styled(day, Style::default().fg(Color::Yellow)))
 }
 
 #[cfg(test)]
 mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
     use super::*;
 
     #[test]
-    fn the_architecture_in_the_title_then_two_values_a_line() {
+    fn the_operating_system_in_the_title_then_two_values_a_line() {
         let mut history = SysHistory::new();
-        assert_eq!(title(&history), TITLE);
+        assert_eq!(title(&history), "System");
         let info = SysInfo {
-            arch: "x86_64".into(),
-            kernel: "6.8.0-151-generic".into(),
-            upgraded: Some("01/12/26".into()),
+            os: "Debian 12 Bookworm".into(),
+            kernel: "6.8.0-151".into(),
+            hostname: "minibolt".into(),
+            upgraded: Some("01/12/2026".into()),
             tor: Some(Some("0.4.9.11".into())),
             ssh: Some(None),
             glibc: None,
+            openssl: Some(Some("3.0.13".into())),
         };
         history.info = Some(info.clone());
-        assert_eq!(title(&history), "System Info (x86_64)");
+        assert_eq!(title(&history), "System (Debian 12 Bookworm)");
+        // An unknown operating system leaves the label alone.
+        let unknown = SysInfo {
+            os: String::new(),
+            ..info.clone()
+        };
+        let mut without = SysHistory::new();
+        without.info = Some(unknown);
+        assert_eq!(title(&without), "System");
         let text: Vec<String> = lines(&info)
             .into_iter()
             .map(|l| styled(l).to_string())
@@ -94,10 +131,38 @@ mod tests {
         assert_eq!(
             text,
             [
-                "Kernel: 6.8.0-151-generic",
+                "Kernel: 6.8.0-151",
                 "Tor: 0.4.9.11  SSH: --",
-                "glibc: unknown  apt: 01/12/26"
+                "glibc: unknown  OpenSSL: 3.0.13",
             ]
         );
+    }
+
+    #[test]
+    fn the_upgrade_day_top_right_when_it_fits() {
+        let info = SysInfo {
+            kernel: "6.1.0-18".into(),
+            upgraded: Some("28/11/2026".into()),
+            ..SysInfo::default()
+        };
+        let mut history = SysHistory::new();
+        history.info = Some(info.clone());
+        let area = Rect::new(0, 0, 30, 6);
+        let mut terminal = Terminal::new(TestBackend::new(area.width, area.height)).unwrap();
+        terminal
+            .draw(|frame| render(frame, area, &history))
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        let row: String = (1..29).map(|x| buf[(x, 1)].symbol()).collect();
+        assert_eq!(row, "Kernel: 6.1.0-18  28/11/2026");
+        assert_eq!(buf[(28, 1)].fg, Color::Yellow);
+        // "Kernel: 6.1.0-18" is 16 columns: the day needs 2 + 10 more.
+        assert!(upgraded(&info, 16, 28).is_some());
+        assert!(upgraded(&info, 16, 27).is_none());
+        let unknown = SysInfo {
+            upgraded: None,
+            ..info
+        };
+        assert!(upgraded(&unknown, 0, 80).is_none());
     }
 }

@@ -112,6 +112,18 @@ pub fn fee_rate_text(btc_per_kvb: f64) -> String {
 /// The UTC day of a time in seconds since the Unix epoch, as `DD/MM/YY`:
 /// `0` → `01/01/70`.
 pub fn human_date(unix_secs: u64) -> String {
+    let (day, month, year) = civil_date(unix_secs);
+    format!("{day:02}/{month:02}/{:02}", year % 100)
+}
+
+/// [`human_date`] with the whole year, `DD/MM/YYYY`: `0` → `01/01/1970`.
+pub fn human_date_long(unix_secs: u64) -> String {
+    let (day, month, year) = civil_date(unix_secs);
+    format!("{day:02}/{month:02}/{year:04}")
+}
+
+/// Day, month and year (UTC) of a time in seconds since the Unix epoch.
+fn civil_date(unix_secs: u64) -> (i64, i64, i64) {
     // Days to a civil date in the proleptic Gregorian calendar, on eras of
     // 400 years starting in March (Howard Hinnant's days_from_civil inverse).
     let days = (unix_secs / SECS_PER_DAY as u64) as i64 + 719_468;
@@ -128,7 +140,7 @@ pub fn human_date(unix_secs: u64) -> String {
         month_from_march - 9
     };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!("{day:02}/{month:02}/{:02}", year % 100)
+    (day, month, year)
 }
 
 /// Formats a number of blocks as the expected time to mine them (10 minutes
@@ -258,6 +270,9 @@ mod tests {
         ] {
             assert_eq!(human_date(secs), date, "human_date({secs})");
         }
+        assert_eq!(human_date_long(0), "01/01/1970");
+        assert_eq!(human_date_long(951_782_400), "29/02/2000");
+        assert_eq!(human_date_long(1_798_761_600), "01/01/2027");
     }
 
     #[test]

@@ -16,12 +16,17 @@ pub const RX_COLOR: Color = Color::Blue;
 /// sparklines apart. A named color, so it also works on a 16-color console.
 pub const TX_COLOR: Color = Color::BrightBlue;
 
-/// Panel title, with the interface when known: `Network (enp2s0)`.
+/// Panel title, with the interface and the host name when known:
+/// `Network (enp2s0) hostname: minibolt`.
 pub fn title(history: &SysHistory) -> String {
-    match history.net.as_ref().and_then(|n| n.iface.as_deref()) {
-        Some(iface) => format!("{TITLE} ({iface})"),
-        None => TITLE.to_owned(),
+    let mut title = TITLE.to_owned();
+    if let Some(iface) = history.net.as_ref().and_then(|n| n.iface.as_deref()) {
+        title.push_str(&format!(" ({iface})"));
     }
+    if let Some(info) = history.info.as_ref().filter(|i| !i.hostname.is_empty()) {
+        title.push_str(&format!(" hostname: {}", info.hostname));
+    }
+    title
 }
 
 /// The two labels: `In: …/s Tot: …` and `Out: …/s Tot: …`.
@@ -120,6 +125,25 @@ mod tests {
         assert_eq!(rx, "In: 0.00 B/s Tot: 0.00 B");
         assert_eq!(tx, "Out: 0.00 B/s Tot: 0.00 B");
         assert_eq!(title(&SysHistory::new()), "Network");
+    }
+
+    #[test]
+    fn the_title_names_the_host_once_known() {
+        use crate::system::info::SysInfo;
+        let host = |name: &str| SysInfo {
+            hostname: name.into(),
+            ..SysInfo::default()
+        };
+        let mut history = history();
+        history.info = Some(host("minibolt"));
+        assert_eq!(title(&history), "Network (eth0) hostname: minibolt");
+        // An unknown host name is left out.
+        history.info = Some(host(""));
+        assert_eq!(title(&history), "Network (eth0)");
+        // The host name without the interface.
+        let mut history = SysHistory::new();
+        history.info = Some(host("minibolt"));
+        assert_eq!(title(&history), "Network hostname: minibolt");
     }
 
     #[test]
