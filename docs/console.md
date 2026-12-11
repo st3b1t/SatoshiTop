@@ -124,28 +124,13 @@ fbterm draws on the virtual console it is started on, and `satop` draws inside
 fbterm as in any terminal: the console is chosen when starting fbterm, and
 `satop` takes no `--tty`.
 
-From a remote shell, `openvt` starts fbterm on console `-c` (`8` for `/dev/tty8`) and `-s` brings it to the screen:
-
-```sh
-sudo openvt -c 8 -s -- sudo -u "$USER" \
-  fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
-```
-
-`openvt` needs root to open the console; `sudo -u` then runs fbterm and
-`satop` as your user, with your `~/.satoprc` and the `video` group. The
-command returns at once, and `satop` keeps running after the SSH session
-closes.
-
-From a shell logged in on that console (`Ctrl-Alt-F8` for `/dev/tty8`):
+Log in on the console (`Ctrl-Alt-F8` for `/dev/tty8`) and start it there:
 
 ```sh
 fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
 ```
 
-- With `openvt`, use a console without a login prompt, such as 8, or stop
-  its prompt first (`sudo systemctl stop getty@tty1`): otherwise the prompt and
-  fbterm both read the keyboard.
-- Stop it with `q` on the machine's keyboard, or from the remote shell with
+- Stop it with `q` on the machine's keyboard, or from a remote shell with
   `pkill -x satop`.
 - `env TERM=fbterm` is needed: fbterm sets `TERM=linux` for the command it
   runs, and with that `satop` would replace the glyphs as on the plain console.
@@ -274,3 +259,5 @@ node. To draw on a console from a remote shell, give its device and its `TERM`
 satop --dev-colors                         # this terminal
 TERM=linux satop --dev-colors /dev/tty1    # the console
 ```
+
+![satop --dev-colors](images/colors.png)
