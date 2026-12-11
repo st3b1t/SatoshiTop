@@ -108,7 +108,7 @@ Released under the [MIT License](LICENSE).
 
 ## Donate
 
-Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes. The About page of `satop` shows the same offer: as a QR code on terminals of at least 63x37 characters, as a link to the picture and as text on smaller ones.
+Donate via Lightning Network (Bolt12) ⚡ to support new features and bug fixes.
 
 ![donate](https://github.com/st3b1t/st3b1t/raw/main/donate_bolt12.png)
 

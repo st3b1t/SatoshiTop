@@ -231,11 +231,16 @@ within a few seconds, without a restart.
 
 The text console is poorer than a terminal emulator:
 
-- **Characters.** A console font holds at most 512 glyphs, without the eighth
-  blocks that end the bars (`▂`, `▆`, `▍`) and the heavy lines of the
-  temperature (`━`, `┃`). With `TERM=linux` or `--tty /dev/ttyN`, `satop` draws
-  the nearest ones the console has (`▄`, `█`, `▌`, `─`, `│`). A framebuffer
-  terminal with a Unicode font, such as `kmscon` or `fbterm` (see [With fbterm](#with-fbterm)), shows them all.
+- **Characters.** A console font holds at most 512 glyphs. The fonts of
+  Debian's console, such as `Lat15-Fixed16`, have the full block but none of
+  the partial ones that end the bars (`▂`, `▄`, `▆`, `▍`, `▌`), and the font
+  built into the kernel lacks the heavy lines of the temperature (`━`, `┃`).
+  With `TERM=linux` or `--tty /dev/ttyN`, `satop` draws only glyphs every
+  console font has: a partial block becomes a full one from half a cell up and
+  an empty cell below, so a bar loses up to half a cell; heavy lines become
+  light ones (`─`, `│`); the About page shows the donation offer as text
+  instead of its QR code. A framebuffer terminal with a Unicode font, such as
+  `kmscon` or `fbterm` (see [With fbterm](#with-fbterm)), shows them all.
 - **Colors.** The console has 16 colors: the panel borders are drawn in the
   nearest one, cyan (see [Colors on other terminals](#colors-on-other-terminals)).
 - **Other programs writing on it.** See [Other programs writing on the console](#other-programs-writing-on-the-console).

@@ -13,6 +13,8 @@ The reference for the behaviour is the original Node.js version, in the [v2.5.x-
 | `rustfmt`, `clippy` | from the same toolchain | formatting and lints (`rustup component add rustfmt clippy`) |
 | tmux | any | optional: trying the dashboard at fixed sizes |
 | [cargo-watch](https://crates.io/crates/cargo-watch) | any | optional: running checks again at every save (`cargo install cargo-watch`) |
+| xterm, xfonts-utils, console-setup-linux, cargo-watch | any | optional: [emulating the Linux console in a window](#emulate-linux-terminal-in-a-window) |
+| [cargo-release](https://crates.io/crates/cargo-release) | any | optional: [making a release](#making-a-release) (`cargo install cargo-release`) |
 
 No C libraries are needed: Cargo downloads every dependency. Check that
 everything is green:
@@ -154,6 +156,43 @@ cargo test fees                # only tests whose name contains "fees"
 cargo dev-watch
 ```
 
+### Emulate Linux Terminal in a window
+
+On a node without a desktop environment, `satop` draws on the Linux text
+console, with `--tty` or the systemd unit (see [console.md](console.md)). The
+console has a single font of at most 512 glyphs and 16 colors: what the font
+lacks shows as a diamond. A desktop terminal hides this, since it borrows
+every missing glyph from another font and shows 256 and 24-bit colors, so a
+panel that looks right in it can be broken on the node.
+
+`scripts/terminal.sh` shows on the desktop what such a node shows: it runs
+`cargo dev-watch` (see [Running checks at every save](#running-checks-at-every-save)),
+so `satop` starts again at every save, in an xterm drawn like a console of
+800x600 pixels.
+
+```sh
+scripts/terminal.sh                       # Lat15-Fixed16, Debian's default
+FONT=Lat15-Terminus16 scripts/terminal.sh # another font of /usr/share/consolefonts
+scripts/terminal.sh --show mempool        # the options of satop, after those of cargo dev
+scripts/terminal.sh --dev-colors          # the colors table, as the console draws it
+```
+
+The window stays open when `satop` exits, as cargo-watch waits for the next
+save; close it from the window manager.
+
+- It converts the console font into an X font once (`scripts/psf2bdf.py`, then
+  `bdftopcf`), in `~/.cache/satop/xterm-console`, and xterm draws with that
+  font alone: 100x37 characters of 8x16 pixels, the 16 colors of the console
+  palette on black.
+- A glyph the font lacks shows as an empty box, where the console shows a
+  diamond.
+- 256 colors stay true in xterm, while the console rounds them to its 16.
+- Needs `xterm`, `xfonts-utils` (`bdftopcf`, `mkfontdir`), `python3`, the
+  console fonts (`console-setup-linux`) and `cargo-watch`.
+- The font of a node is in its `/etc/default/console-setup` (`CODESET`,
+  `FONTFACE`, `FONTSIZE`, such as `Lat15-Fixed16`), its resolution in
+  `/sys/class/graphics/fb0/virtual_size`.
+
 ### A real node on regtest
 
 regtest is a private chain on your machine: blocks are mined on demand and
@@ -196,6 +235,37 @@ Then run `cargo run -- --rpcuser=<username> --rpcpassword=<password>`.
   cookie and pass it with `--rpccookiefile`.
 - The system panels show your machine, not the node.
 - Close the tunnel with `pkill -f 'ssh -fN .*-L 127.0.0.1:8332:localhost:8332'`.
+
+## Making a release
+
+Releases are made with [cargo-release](https://github.com/crate-ci/cargo-release).
+It sets the version in `Cargo.toml` and `Cargo.lock`, commits them, tags the
+commit `vX.Y.Z` and pushes both; nothing is published on crates.io
+(`publish = false`). The tag starts the build workflow, which attaches the
+archives and `SHA256SUMS` to a GitHub release; a tag with `-`, such as
+`v3.1.0-alpha.1`, makes a pre-release.
+
+cargo-release stops when the working tree has uncommitted changes, and does
+not run clippy, the tests or rustfmt: commit your work first, then run them.
+
+```sh
+cargo clippy --all-targets -- -D warnings && cargo test && cargo fmt --check
+cargo +1.88 build --locked
+```
+
+Without `--execute` it only shows what it would do. From version 3.0.6:
+
+```sh
+cargo release patch                      # dry run: 3.0.6 -> 3.0.7
+cargo release patch --execute            # 3.0.7: bump, commit, tag, push
+cargo release minor --execute            # 3.1.0
+cargo release major --execute            # 4.0.0
+cargo release 3.0.8 --execute            # an explicit version
+cargo release alpha --execute            # 3.1.0-alpha.1, a pre-release
+cargo release rc --execute               # 3.1.0-rc.1
+cargo release release --execute          # drop the suffix: 3.1.0
+cargo release patch --execute --no-push  # all but the push, to check first
+```
 
 ## Reporting a vulnerability
 

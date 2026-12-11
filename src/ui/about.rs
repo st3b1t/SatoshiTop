@@ -58,7 +58,9 @@ pub fn wrapped_rows(text: &str, width: u16) -> u16 {
     u16::try_from(rows).unwrap_or(u16::MAX)
 }
 
-pub fn render(frame: &mut Frame, area: Rect) {
+/// The page; on the Linux console, whose fonts have no half blocks, the
+/// offer as text instead of the code.
+pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
     let block = page_block();
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -82,7 +84,7 @@ pub fn render(frame: &mut Frame, area: Rect) {
 
     let qr = donate_qr().filter(|qr| {
         let (width, height) = qr.size();
-        width <= below.width && height <= below.height
+        !linux_console && width <= below.width && height <= below.height
     });
     match qr {
         Some(qr) => {
@@ -96,7 +98,7 @@ pub fn render(frame: &mut Frame, area: Rect) {
             frame.render_widget(centered(line), inner);
             frame.render_widget(Qr(&qr), place);
         }
-        // No room for the code: the offer as text, then the link to its
+        // No room for the code, or no half blocks: the offer as text, then the link to its
         // picture, each after an empty row, all wrapped to the page.
         None => {
             let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL}");
@@ -141,8 +143,14 @@ mod tests {
     }
 
     fn page(width: u16, height: u16) -> Vec<String> {
+        page_on(width, height, false)
+    }
+
+    fn page_on(width: u16, height: u16, linux_console: bool) -> Vec<String> {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|frame| render(frame, frame.area())).unwrap();
+        terminal
+            .draw(|frame| render(frame, frame.area(), linux_console))
+            .unwrap();
         let buffer = terminal.backend().buffer();
         (0..height)
             .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
@@ -172,6 +180,13 @@ mod tests {
             "line plus the code without its margin rows"
         );
         assert!(rows[2].trim_matches(['│', ' ']).is_empty(), "{}", rows[2]);
+    }
+
+    #[test]
+    fn the_linux_console_shows_the_offer_as_text() {
+        let text = inside(&page_on(120, 39, true));
+        assert!(!text.contains('▀') && !text.contains('▄'), "{text}");
+        assert!(text.contains(DONATE_URL), "{text}");
     }
 
     /// The text inside the border, rows joined without the padding.

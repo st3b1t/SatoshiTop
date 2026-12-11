@@ -251,7 +251,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
             &["TODO".to_owned(), "monitoring tor via rpc".to_owned()],
         ),
         Tab::Settings => settings::render(frame, page, state),
-        Tab::About => about::render(frame, page),
+        Tab::About => about::render(frame, page, state.linux_console),
     }
     if let Some(rect) = state
         .focus
@@ -308,18 +308,18 @@ mod tests {
 
     #[tokio::test]
     async fn the_linux_console_gets_only_glyphs_its_font_has() {
-        let missing = |text: &str| {
+        let missing = |text: &str| -> String {
             text.chars()
-                .filter(|&c| console::console_glyph(c.encode_utf8(&mut [0; 4])).is_some())
-                .count()
+                .filter(|&c| !c.is_ascii() && !console::LAT15_FIXED16.contains(c))
+                .collect()
         };
         let elsewhere = dashboard_with_data(false).await;
         assert!(
-            missing(&elsewhere) > 0,
-            "the charts use eighth blocks:\n{elsewhere}"
+            !missing(&elsewhere).is_empty(),
+            "the charts use partial blocks:\n{elsewhere}"
         );
         let console = dashboard_with_data(true).await;
-        assert_eq!(missing(&console), 0, "{console}");
+        assert_eq!(missing(&console), "", "{console}");
         assert!(console.contains("UserAgent: Satoshi:22.0.0"), "{console}");
     }
 

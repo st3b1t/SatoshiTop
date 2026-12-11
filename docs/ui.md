@@ -70,8 +70,9 @@ screen Layout is cut at the bottom: `↓` and `Enter` show it whole.
 
 ### About
 
-Where the QR code of the donation offer does not fit, the page shows the
-offer as text, then a link to a picture of the QR code.
+Where the QR code of the donation offer does not fit, and on the Linux
+console, whose fonts lack its half blocks, the page shows the offer as text,
+then a link to a picture of the QR code.
 
 ## Keys
 

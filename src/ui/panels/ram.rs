@@ -14,11 +14,12 @@ use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Ram";
 
-/// `Ram (used/total)`, e.g. `Ram (7.9GB/17.2GB)`.
+/// `Ram(used/total)`, e.g. `Ram(7.9GB/17.2GB)`: no space before the
+/// parenthesis, so it fits the narrow panel of a 100x37 screen.
 pub fn title(ram: Option<&RamSample>) -> String {
     match ram {
         Some(ram) => format!(
-            "{TITLE} ({}/{})",
+            "{TITLE}({}/{})",
             human_bytes(ram.used() as f64),
             human_bytes(ram.total as f64)
         ),
@@ -230,7 +231,7 @@ mod tests {
 
     #[test]
     fn title_and_rounded_percents_with_and_without_swap() {
-        assert_eq!(title(Some(&RAM)), "Ram (7.4GB/16.0GB)");
+        assert_eq!(title(Some(&RAM)), "Ram(7.4GB/16.0GB)");
         assert_eq!(title(None), "Ram");
         assert_eq!(percent(&RAM), 46.0);
         assert_eq!(swap_percent(&RAM), Some(25.0));
