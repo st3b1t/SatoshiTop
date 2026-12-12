@@ -9,7 +9,7 @@ use ratatui::widgets::Widget;
 
 use crate::system::RamSample;
 use crate::system::history::SysHistory;
-use crate::ui::{X_AXIS_ROWS, draw_without_x_axis, panel_block};
+use crate::ui::{Palette, Swatch, X_AXIS_ROWS, draw_without_x_axis, panel_block};
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Ram";
@@ -60,7 +60,15 @@ fn shown_color(color: Color, linux_console: bool) -> Color {
 
 /// Color of the percents: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
-const PERCENT_COLOR: Color = Color::Black;
+pub const PERCENT_COLOR: Color = Color::Black;
+
+pub const PALETTE: Palette = &[
+    ("ram", Swatch::Chart(RAM_COLOR)),
+    ("swap", Swatch::Chart(SWAP_COLOR)),
+    ("ram*", Swatch::Chart(CONSOLE_RAM_COLOR)),
+    ("swap*", Swatch::Chart(CONSOLE_SWAP_COLOR)),
+    ("pct", Swatch::Chart(PERCENT_COLOR)),
+];
 
 /// Columns left of the bars taken by the y axis and its labels (`100 ┤`).
 const Y_AXIS_COLUMNS: u16 = 5;

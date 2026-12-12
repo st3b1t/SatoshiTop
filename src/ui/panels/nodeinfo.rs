@@ -8,9 +8,23 @@ use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::bitcoin::nodeinfo::{FULLRBF, NodeLine, node_lines, pruning};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::panel_block;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "NodeInfo";
+
+/// Colors of the labels, of the values, and of a value not known.
+pub const LABEL_COLOR: Color = Color::Yellow;
+pub const VALUE_COLOR: Color = Color::Green;
+pub const UNKNOWN_COLOR: Color = Color::White;
+/// Color of a value while the node syncs or is behind.
+pub const BEHIND_COLOR: Color = Color::Red;
+
+pub const PALETTE: Palette = &[
+    ("label", Swatch::Text(LABEL_COLOR)),
+    ("value", Swatch::Text(VALUE_COLOR)),
+    ("behind", Swatch::Text(BEHIND_COLOR)),
+    ("unknown", Swatch::Text(UNKNOWN_COLOR)),
+];
 
 /// `Connection error: host:port message`.
 pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String> {
@@ -23,17 +37,17 @@ pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String
 /// red while syncing or behind.
 fn styled(line: &NodeLine) -> Line<'static> {
     let value_color = match line.status {
-        Some(status) if !status.is_synched() => Color::Red,
-        _ => Color::Green,
+        Some(status) if !status.is_synched() => BEHIND_COLOR,
+        _ => VALUE_COLOR,
     };
     let value = match &line.value {
         Some(value) => Span::styled(value.clone(), Style::default().fg(value_color)),
-        None => Span::styled("unknown", Style::default().fg(Color::White)),
+        None => Span::styled("unknown", Style::default().fg(UNKNOWN_COLOR)),
     };
     Line::from(vec![
         Span::styled(
             format!("{}: ", line.label),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(LABEL_COLOR),
         ),
         value,
     ])
@@ -56,10 +70,10 @@ fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) ->
     let value_color = match label {
         Some(label) => {
             line.spans
-                .push(Span::styled(label, Style::default().fg(Color::Yellow)));
-            Color::Green
+                .push(Span::styled(label, Style::default().fg(LABEL_COLOR)));
+            VALUE_COLOR
         }
-        None => Color::Yellow,
+        None => LABEL_COLOR,
     };
     line.spans
         .push(Span::styled(value, Style::default().fg(value_color)));
@@ -73,7 +87,7 @@ pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<L
         return Vec::new();
     };
     if let Some(error) = connection_error(snapshot, address) {
-        return vec![Line::styled(error, Style::default().fg(Color::Red))];
+        return vec![Line::styled(error, Style::default().fg(ERROR_COLOR))];
     }
     node_lines(snapshot)
         .iter()

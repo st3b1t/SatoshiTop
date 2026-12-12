@@ -218,8 +218,9 @@ impl State {
         let Value::Array(mut peers) = fixture(PEERINFO) else {
             unreachable!("getpeerinfo fixture is an array");
         };
-        // 10 or 11 peers, shuffled.
-        peers.truncate(10 + self.rng.below(2) as usize);
+        // 16 to 32 peers, shuffled: the outbound ones come first in the
+        // fixture, so they are always kept.
+        peers.truncate(16 + self.rng.below(17) as usize);
         self.rng.shuffle(&mut peers);
         Value::Array(peers)
     }
@@ -287,4 +288,25 @@ fn as_u64(value: &Value) -> Option<u64> {
     value
         .as_u64()
         .or_else(|| value.as_str().and_then(|s| s.parse().ok()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sixteen_to_thirty_two_peers_with_distinct_ids() {
+        let mut counts = std::collections::BTreeSet::new();
+        for seed in 0..200 {
+            let rpc = FakeRpc::frozen(seed, Duration::ZERO);
+            let peers = rpc.answer("getpeerinfo", &[]).unwrap();
+            let peers = peers.as_array().unwrap();
+            assert!((16..=32).contains(&peers.len()), "{}", peers.len());
+            let ids: std::collections::BTreeSet<_> =
+                peers.iter().map(|p| p["id"].as_u64().unwrap()).collect();
+            assert_eq!(ids.len(), peers.len(), "seed {seed}");
+            counts.insert(peers.len());
+        }
+        assert!(counts.contains(&16) && counts.contains(&32), "{counts:?}");
+    }
 }

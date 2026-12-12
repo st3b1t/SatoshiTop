@@ -8,8 +8,7 @@ use ratatui::layout::Rect;
 use ratatui::widgets::Widget;
 
 use crate::system::history::{HISTORY_LEN, SysHistory};
-use crate::ui::{draw_without_x_axis, panel_block};
-use crate::util::COLORS;
+use crate::ui::{Palette, Swatch, draw_without_x_axis, panel_block};
 
 pub const TITLE: &str = "Cpu";
 
@@ -25,9 +24,29 @@ pub fn title(history: &SysHistory) -> String {
     }
 }
 
-/// Line color of core `index`: the palette, cycled.
+/// The colors of the cores, in core order: past the sixth core they start
+/// again.
+pub const CORE_COLORS: [Color; 6] = [
+    Color::Magenta,
+    Color::Cyan,
+    Color::Blue,
+    Color::Yellow,
+    Color::Green,
+    Color::Red,
+];
+
+pub const PALETTE: Palette = &[
+    ("cpu1", Swatch::Chart(CORE_COLORS[0])),
+    ("cpu2", Swatch::Chart(CORE_COLORS[1])),
+    ("cpu3", Swatch::Chart(CORE_COLORS[2])),
+    ("cpu4", Swatch::Chart(CORE_COLORS[3])),
+    ("cpu5", Swatch::Chart(CORE_COLORS[4])),
+    ("cpu6", Swatch::Chart(CORE_COLORS[5])),
+];
+
+/// Color of core `index`: [`CORE_COLORS`], cycled.
 pub fn core_color(index: usize) -> Color {
-    COLORS[index % COLORS.len()]
+    CORE_COLORS[index % CORE_COLORS.len()]
 }
 
 /// "Seconds ago" x positions for `len` samples taken every `interval`

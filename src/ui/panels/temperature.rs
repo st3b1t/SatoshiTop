@@ -6,10 +6,15 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 
 use crate::system::history::SysHistory;
-use crate::ui::panel_block;
 use crate::ui::widgets::lcd::Lcd;
+use crate::ui::{Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "Temperature";
+
+/// Color of the digits.
+pub const DIGITS_COLOR: Color = Color::Red;
+
+pub const PALETTE: Palette = &[("digits", Swatch::Text(DIGITS_COLOR))];
 
 /// `Temperature` before the first reading, then `Temperature (max: 64C)`; `--`
 /// without sensors.
@@ -36,7 +41,7 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     if history.temperature.is_some() {
         let text = display(history);
         frame.render_widget(
-            Lcd::new(&text).style(Style::default().fg(Color::Red)),
+            Lcd::new(&text).style(Style::default().fg(DIGITS_COLOR)),
             inner,
         );
     }

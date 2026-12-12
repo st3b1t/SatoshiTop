@@ -7,7 +7,7 @@ use ratatui::widgets::{Row, Table};
 
 use crate::system::ProcSample;
 use crate::system::history::SysHistory;
-use crate::ui::panel_block;
+use crate::ui::{Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "Processes";
 pub const HEADERS: [&str; 4] = ["%CPU", "%Ram", "User", "Command"];
@@ -49,13 +49,24 @@ pub const RED_CPU: f64 = 40.0;
 /// [`RED_CPU`].
 pub fn cpu_color(cpu: f64) -> Color {
     if cpu > RED_CPU {
-        Color::Red
+        HIGH_COLOR
     } else if cpu > YELLOW_CPU {
-        Color::Yellow
+        MID_COLOR
     } else {
-        Color::Green
+        LOW_COLOR
     }
 }
+
+/// Colors of the rows by %CPU: up to [`YELLOW_CPU`], up to [`RED_CPU`], above.
+pub const LOW_COLOR: Color = Color::Green;
+pub const MID_COLOR: Color = Color::Yellow;
+pub const HIGH_COLOR: Color = Color::Red;
+
+pub const PALETTE: Palette = &[
+    ("low", Swatch::Text(LOW_COLOR)),
+    ("mid", Swatch::Text(MID_COLOR)),
+    ("high", Swatch::Text(HIGH_COLOR)),
+];
 
 /// Table rows with their color, busiest process first, numbers with one
 /// decimal.

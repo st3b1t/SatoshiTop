@@ -11,6 +11,10 @@ use ratatui::widgets::Widget;
 /// two are enough for phone cameras and save rows.
 pub const MARGIN: u16 = 2;
 
+/// Colors of the dark and the light modules, whatever the terminal theme.
+pub const DARK: Color = Color::Black;
+pub const LIGHT: Color = Color::White;
+
 /// The modules of a QR code, `true` for dark, one row per line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Matrix(Vec<Vec<bool>>);
@@ -61,7 +65,7 @@ impl Widget for Qr<'_> {
         if area.width < width || area.height < height {
             return;
         }
-        let style = Style::default().fg(Color::Black).bg(Color::White);
+        let style = Style::default().fg(DARK).bg(LIGHT);
         // Module coordinates start at the margin; `dark` is false outside.
         let dark =
             |x: u16, y: u16| x >= MARGIN && y >= MARGIN && self.0.dark(x - MARGIN, y - MARGIN);

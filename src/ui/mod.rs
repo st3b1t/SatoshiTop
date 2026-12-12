@@ -33,6 +33,28 @@ pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
 /// arrows.
 pub const FOCUS_COLOR: Color = Color::White;
 
+/// Color of the error a panel shows in place of its data.
+pub const ERROR_COLOR: Color = Color::Red;
+
+/// A color the interface draws with: in a chart (malevich) or in text and
+/// borders (ratatui).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Swatch {
+    Chart(malevich::Color),
+    Text(Color),
+}
+
+/// Every color a panel or page draws with, each with a short name; a name
+/// ending in `*` is a color drawn only on the Linux console.
+pub type Palette = &'static [(&'static str, Swatch)];
+
+/// The colors shared by every panel: border, highlighted border, error.
+pub const PALETTE: Palette = &[
+    ("border", Swatch::Text(BORDER_COLOR)),
+    ("focus", Swatch::Text(FOCUS_COLOR)),
+    ("error", Swatch::Text(ERROR_COLOR)),
+];
+
 /// The box around a panel: border in [`BORDER_COLOR`], title in the default
 /// color.
 pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {

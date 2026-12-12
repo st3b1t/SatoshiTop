@@ -7,7 +7,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::widgets::Paragraph;
 
 use crate::system::history::{HISTORY_LEN, SysHistory};
-use crate::ui::panel_block;
+use crate::ui::{Palette, Swatch, panel_block};
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Network";
@@ -15,6 +15,11 @@ pub const RX_COLOR: Color = Color::Blue;
 /// Color of the transmitted traffic: a lighter shade, to tell the two
 /// sparklines apart. A named color, so it also works on a 16-color console.
 pub const TX_COLOR: Color = Color::BrightBlue;
+
+pub const PALETTE: Palette = &[
+    ("rx", Swatch::Chart(RX_COLOR)),
+    ("tx", Swatch::Chart(TX_COLOR)),
+];
 
 /// Panel title, with the interface and the host name when known:
 /// `Network (enp2s0, hostname: minibolt)`.

@@ -66,7 +66,7 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
-| `src/util/` | formatting (`human.rs`), `COLORS`, `truncate` |
+| `src/util/` | formatting (`human.rs`), `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
 
@@ -102,8 +102,10 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 1. Create `src/ui/panels/<name>.rs` with `TITLE` and `render(frame, area, …)`,
    and declare it in `src/ui/panels/mod.rs`.
 2. Register it: its default place in `PANELS` (`src/ui/dashboard.rs`, 20x20
-   grid), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`
-   and its name in `NAMES` (`src/config/show.rs`). The dashboard tests check
+   grid), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`,
+   its name in `NAMES` (`src/config/show.rs`), and its colors as `pub` constants
+   listed in its `PALETTE`, added to `PALETTES` (`src/ui/colors.rs`), so
+   `--dev-colors` shows them. The dashboard tests check
    that the default layout has no gaps or overlaps. Arrows and `Enter` reach it
    with no other change (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
 3. Draw an empty `panel_block(TITLE)` until the data arrives, and the error in

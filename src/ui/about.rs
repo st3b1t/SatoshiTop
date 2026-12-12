@@ -4,8 +4,13 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::ui::page_block;
-use crate::ui::widgets::qr::{Matrix, Qr};
+use crate::ui::widgets::qr::{self, Matrix, Qr};
+use crate::ui::{Palette, Swatch, page_block};
+
+pub const PALETTE: Palette = &[
+    ("qr", Swatch::Text(qr::DARK)),
+    ("qr bg", Swatch::Text(qr::LIGHT)),
+];
 
 /// Lightning (Bolt12) offer for donations, the same as in the README.
 pub const DONATE_OFFER: &str = "lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878s98hg39x6ct93flx6jjkpcygfnqzmap67azxk5m792zhs0mg50z8vqgpqc4ecv0ff9klzlrru7uz95jylq9nfhzc5fpk0ezgu6490tr6rrwcqx06a2clgplqdqzfgd3x4h960zypk9md35uxh4suz3frxcz9dckyfm0gs5hl5lgxt8mgawyt63nsu4lzz0pvs95j825qfsvyxcuy9ntytqa7ljz70pcqletnnuklslxgx7zrj8ylrqqertseym9scshtsgcqe0tlyfhwynug9qve279l8j6txr72qr7qrnjrkm3lh7v23vpwlk298jgf34jlrl46s";

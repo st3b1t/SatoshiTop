@@ -11,8 +11,8 @@ use ratatui::widgets::Paragraph;
 
 use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::panel_block;
 use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 use crate::util::human::{human_bytes, human_count};
 
 pub const TITLE: &str = "Blocks";
@@ -26,8 +26,8 @@ pub fn title(size_on_disk: Option<u64>) -> String {
 }
 /// Label of the row above the bars.
 const DIFFICULTY: &str = "Difficulty: ";
-const DIFFICULTY_COLOR: TextColor = TextColor::Red;
-const DIFFICULTY_VALUE_COLOR: TextColor = TextColor::Yellow;
+pub const DIFFICULTY_COLOR: TextColor = TextColor::Red;
+pub const DIFFICULTY_VALUE_COLOR: TextColor = TextColor::Yellow;
 /// Fewest inner rows that leave room for the difficulty row: it, two rows
 /// of bars and the heights.
 const DIFFICULTY_MIN_ROWS: u16 = 4;
@@ -48,13 +48,13 @@ fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
 
 /// The newest block, first on the left, and its height under it: the color
 /// of the outgoing traffic in the Network panel.
-const NEWEST_COLOR: Color = super::network::TX_COLOR;
+pub const NEWEST_COLOR: Color = super::network::TX_COLOR;
 /// The newest block on the Linux console, which has no bright backgrounds:
 /// the text over a bright bar would sit on a darker blue than the bar.
-const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
+pub const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
 /// The text inside the newest bar on the Linux console: the blue of the other
 /// bars.
-const NEWEST_CONSOLE_TEXT_COLOR: Color = Color::Blue;
+pub const NEWEST_CONSOLE_TEXT_COLOR: Color = Color::Blue;
 
 fn newest_color(linux_console: bool) -> Color {
     if linux_console {
@@ -93,10 +93,24 @@ fn txs_unit(columns: &[BlockColumn], bar: u16) -> bool {
 /// Colors: blue bars, white text, blue heights. The heights
 /// sit under the bars, so they stay readable.
 const STYLE: ColumnStyle = ColumnStyle {
-    bar: Color::Blue,
-    text: Color::White,
-    title: Color::Blue,
+    bar: BAR_COLOR,
+    text: TEXT_COLOR,
+    title: BAR_COLOR,
 };
+
+/// Colors of the bars and their heights, and of the text inside the bars.
+pub const BAR_COLOR: Color = Color::Blue;
+pub const TEXT_COLOR: Color = Color::White;
+
+pub const PALETTE: Palette = &[
+    ("bar", Swatch::Chart(BAR_COLOR)),
+    ("text", Swatch::Chart(TEXT_COLOR)),
+    ("newest", Swatch::Chart(NEWEST_COLOR)),
+    ("newest*", Swatch::Chart(NEWEST_CONSOLE_COLOR)),
+    ("text*", Swatch::Chart(NEWEST_CONSOLE_TEXT_COLOR)),
+    ("difficulty", Swatch::Text(DIFFICULTY_COLOR)),
+    ("value", Swatch::Text(DIFFICULTY_VALUE_COLOR)),
+];
 
 /// The panel for `snapshot`, at the moment `slide` is at if a new block is
 /// arriving.
@@ -120,7 +134,7 @@ pub fn render(
         Ok(blocks) => blocks,
         Err(e) => {
             let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(TextColor::Red))
+                .style(Style::default().fg(ERROR_COLOR))
                 .block(panel_block(title(size_on_disk)));
             frame.render_widget(error, area);
             return;

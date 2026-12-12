@@ -10,9 +10,20 @@ use ratatui::widgets::Paragraph;
 
 use crate::system::history::SysHistory;
 use crate::system::info::{Package, SysInfo};
-use crate::ui::panel_block;
+use crate::ui::{Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "SysInfo";
+
+/// Colors of the labels, of the values, and of a value not known.
+pub const LABEL_COLOR: Color = Color::Yellow;
+pub const VALUE_COLOR: Color = Color::Green;
+pub const UNKNOWN_COLOR: Color = Color::White;
+
+pub const PALETTE: Palette = &[
+    ("label", Swatch::Text(LABEL_COLOR)),
+    ("value", Swatch::Text(VALUE_COLOR)),
+    ("unknown", Swatch::Text(UNKNOWN_COLOR)),
+];
 
 /// Space between two values on the same line.
 const GAP: &str = "  ";
@@ -50,11 +61,11 @@ fn styled(parts: Vec<(&'static str, Option<String>)>) -> Line<'static> {
         }
         spans.push(Span::styled(
             format!("{label}: "),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(LABEL_COLOR),
         ));
         spans.push(match value {
-            Some(value) => Span::styled(value, Style::default().fg(Color::Green)),
-            None => Span::styled("unknown", Style::default().fg(Color::White)),
+            Some(value) => Span::styled(value, Style::default().fg(VALUE_COLOR)),
+            None => Span::styled("unknown", Style::default().fg(UNKNOWN_COLOR)),
         });
     }
     Line::from(spans)
@@ -85,7 +96,7 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
 fn upgraded(info: &SysInfo, first: usize, width: u16) -> Option<Span<'static>> {
     let day = info.upgraded.clone()?;
     (first + GAP.len() + day.chars().count() <= usize::from(width))
-        .then(|| Span::styled(day, Style::default().fg(Color::Yellow)))
+        .then(|| Span::styled(day, Style::default().fg(LABEL_COLOR)))
 }
 
 #[cfg(test)]

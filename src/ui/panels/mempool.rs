@@ -9,7 +9,7 @@ use ratatui::widgets::Paragraph;
 
 use crate::bitcoin::mempool::{axis, lines, memory, usage_percent};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::panel_block;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "Mempool";
 
@@ -39,7 +39,7 @@ pub fn usage_color(percent: f64, linux_console: bool) -> Color {
 
 /// Color of the percent: white, readable on the purples. Text over a bar
 /// takes the bar's color as its background.
-const PERCENT_COLOR: Color = Color::White;
+pub const PERCENT_COLOR: Color = Color::White;
 
 /// Length of the bar, in percent of `width` columns: the usage, but at least
 /// as long as `text`, so that the percent always sits on the bar.
@@ -74,7 +74,16 @@ pub fn usage_plot(percent: f64, linux_console: bool, width: u16) -> Plot<'static
 
 /// Color of the labels above the bar (`Unconfirmed:`); values keep the
 /// terminal's text color.
-const LABEL_COLOR: TextColor = TextColor::Cyan;
+pub const LABEL_COLOR: TextColor = TextColor::Cyan;
+
+pub const PALETTE: Palette = &[
+    ("<50%", Swatch::Chart(LEVEL_COLORS[0])),
+    ("50%", Swatch::Chart(LEVEL_COLORS[1])),
+    ("80%", Swatch::Chart(LEVEL_COLORS[2])),
+    ("bar*", Swatch::Chart(CONSOLE_LEVEL_COLORS[0])),
+    ("pct", Swatch::Chart(PERCENT_COLOR)),
+    ("label", Swatch::Text(LABEL_COLOR)),
+];
 
 /// The lines above the bar: cyan label, then the value.
 fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'static>> {
@@ -103,7 +112,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
         Ok(mempool) => mempool,
         Err(e) => {
             let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(TextColor::Red))
+                .style(Style::default().fg(ERROR_COLOR))
                 .block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;

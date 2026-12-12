@@ -8,7 +8,7 @@ use ratatui::widgets::{Paragraph, Row, Table};
 
 use crate::bitcoin::peers::{PeerType, TYPE_LEN, connections, peer_rows};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::panel_block;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "Peers";
 pub const HEADERS: [&str; 3] = ["Type", "UserAgent", "Address"];
@@ -20,11 +20,21 @@ const AGENT_WIDTH: u16 = 15;
 /// outbound ones, white for the other kinds.
 pub fn type_color(kind: &PeerType) -> Color {
     match kind {
-        PeerType::Inbound => Color::Green,
-        PeerType::Outbound => Color::Yellow,
-        PeerType::Other(_) => Color::White,
+        PeerType::Inbound => IN_COLOR,
+        PeerType::Outbound => OUT_COLOR,
+        PeerType::Other(_) => OTHER_COLOR,
     }
 }
+
+pub const IN_COLOR: Color = Color::Green;
+pub const OUT_COLOR: Color = Color::Yellow;
+pub const OTHER_COLOR: Color = Color::White;
+
+pub const PALETTE: Palette = &[
+    ("in", Swatch::Text(IN_COLOR)),
+    ("out", Swatch::Text(OUT_COLOR)),
+    ("other", Swatch::Text(OTHER_COLOR)),
+];
 
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let peers = match snapshot {
@@ -39,7 +49,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
         Ok(peers) => peers,
         Err(e) => {
             let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(Color::Red))
+                .style(Style::default().fg(ERROR_COLOR))
                 .block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;

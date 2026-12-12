@@ -10,10 +10,15 @@ use ratatui::widgets::Paragraph;
 use crate::bitcoin::nodeaddress::{AddressKind, reachable_address};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::bitcoin::types::NetTotals;
-use crate::ui::panel_block;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "NodeAddress";
+
+/// Color of the address.
+pub const ADDRESS_COLOR: Color = Color::Blue;
+
+pub const PALETTE: Palette = &[("address", Swatch::Text(ADDRESS_COLOR))];
 
 /// The network, then the bytes received (`↓`) and sent (`↑`) since the node
 /// started, each when known: `NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`; just
@@ -44,12 +49,12 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
         Some(snapshot) => match &snapshot.network {
             Ok(network) => {
                 let address = reachable_address(network);
-                let text = Paragraph::new(address.text).style(Style::default().fg(Color::Blue));
+                let text = Paragraph::new(address.text).style(Style::default().fg(ADDRESS_COLOR));
                 (address.kind, text)
             }
             Err(e) => (
                 None,
-                Paragraph::new(e.to_string()).style(Style::default().fg(Color::Red)),
+                Paragraph::new(e.to_string()).style(Style::default().fg(ERROR_COLOR)),
             ),
         },
         None => (None, Paragraph::default()),

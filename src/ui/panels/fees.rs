@@ -8,8 +8,8 @@ use ratatui::widgets::Paragraph;
 
 use crate::bitcoin::fees::fee_columns;
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::panel_block;
 use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, column_plot};
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 /// Title before the first data; then [`DATA_TITLE`].
 pub const TITLE: &str = "Fees";
@@ -19,7 +19,7 @@ pub const DATA_TITLE: &str = "Fees (Estimate Priority)";
 /// columns.
 const LEVELS: [&str; 3] = ["Low", "Medium", "High"];
 /// Color of the row above the bars: the green of the titles under them.
-const PRIORITY_COLOR: TextColor = TextColor::Green;
+pub const PRIORITY_COLOR: TextColor = TextColor::Green;
 /// Fewest inner rows that leave room for the priority row: it, one row of
 /// bars and the titles.
 const PRIORITY_MIN_ROWS: u16 = 3;
@@ -52,13 +52,23 @@ pub fn priority_row(width: u16) -> Option<String> {
 /// The first bar on the left and its title under it: the gray of the
 /// Disks panel, set apart from the green of the others, on the Linux
 /// console too.
-const FIRST_COLOR: Color = super::disks::BAR_COLOR;
+pub const FIRST_COLOR: Color = super::disks::BAR_COLOR;
+/// Colors of the other bars and their titles, and of the text inside them.
+pub const BAR_COLOR: Color = Color::Green;
+pub const TEXT_COLOR: Color = Color::Black;
 
 const STYLE: ColumnStyle = ColumnStyle {
-    bar: Color::Green,
-    text: Color::Black,
-    title: Color::Green,
+    bar: BAR_COLOR,
+    text: TEXT_COLOR,
+    title: BAR_COLOR,
 };
+
+pub const PALETTE: Palette = &[
+    ("bar", Swatch::Chart(BAR_COLOR)),
+    ("text", Swatch::Chart(TEXT_COLOR)),
+    ("first", Swatch::Chart(FIRST_COLOR)),
+    ("priority", Swatch::Text(PRIORITY_COLOR)),
+];
 
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let Some(snapshot) = snapshot.filter(|s| s.connection_error().is_none()) else {
@@ -69,7 +79,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
         Ok(fees) => fees,
         Err(e) => {
             let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(TextColor::Red))
+                .style(Style::default().fg(ERROR_COLOR))
                 .block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;

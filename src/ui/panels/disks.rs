@@ -11,7 +11,7 @@ use ratatui::widgets::Widget;
 
 use crate::system::DiskSample;
 use crate::system::history::SysHistory;
-use crate::ui::panel_block;
+use crate::ui::{Palette, Swatch, panel_block};
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Disks";
@@ -57,10 +57,16 @@ pub const BAR_COLOR: Color = Color::Ansi256(245);
 
 /// Color of the percent: black, readable on the bars. Text over a bar takes
 /// the bar's color as its background.
-const PERCENT_COLOR: Color = Color::Black;
+pub const PERCENT_COLOR: Color = Color::Black;
 
 /// Color of the device beside each bar, to tell it from the mount point.
-const DEVICE_COLOR: TextColor = TextColor::Yellow;
+pub const DEVICE_COLOR: TextColor = TextColor::Yellow;
+
+pub const PALETTE: Palette = &[
+    ("bar", Swatch::Chart(BAR_COLOR)),
+    ("pct", Swatch::Chart(PERCENT_COLOR)),
+    ("device", Swatch::Text(DEVICE_COLOR)),
+];
 
 /// Bytes in a gigabyte, the unit of the x axis.
 const GB: f64 = 1e9;

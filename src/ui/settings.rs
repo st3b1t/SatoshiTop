@@ -15,7 +15,7 @@ use crate::config::layout::Layout;
 use crate::config::pages::Pages;
 use crate::config::{Setting, Source};
 use crate::ui::menu::Tab;
-use crate::ui::panel_block;
+use crate::ui::{Palette, Swatch, panel_block};
 
 /// Title of the panel with the options.
 pub const OPTIONS_TITLE: &str = "Options";
@@ -28,10 +28,15 @@ pub const LAYOUT_TITLE: &str = "Layout";
 pub const TITLES: [&str; 3] = [OPTIONS_TITLE, PAGES_TITLE, LAYOUT_TITLE];
 
 /// Color of the option, page and panel names.
-const OPTION_COLOR: Color = Color::Cyan;
+pub const OPTION_COLOR: Color = Color::Cyan;
 
 /// Color of the rows of the pages and panels that are off.
-const OFF_COLOR: Color = Color::DarkGray;
+pub const OFF_COLOR: Color = Color::DarkGray;
+
+pub const PALETTE: Palette = &[
+    ("name", Swatch::Text(OPTION_COLOR)),
+    ("off", Swatch::Text(OFF_COLOR)),
+];
 
 /// Column titles of the options table.
 const HEADER: [&str; 3] = ["Name", "Value", "Source"];

@@ -2,18 +2,6 @@
 
 pub mod human;
 
-use malevich::Color;
-
-/// Series palette. Panels cycle through it (`i % 6`).
-pub const COLORS: [Color; 6] = [
-    Color::Magenta,
-    Color::Cyan,
-    Color::Blue,
-    Color::Yellow,
-    Color::Green,
-    Color::Red,
-];
-
 /// Shortens `s` to at most `max` characters, ending with `...` when cut.
 ///
 /// Counts characters. The result never exceeds `max` characters: below 3

@@ -1,24 +1,28 @@
-//! `satop --dev-colors`: the colors a terminal can draw, each with its code,
-//! and the colors satop draws with, to see how it looks on another terminal
-//! (a Linux console, a serial display, ...).
+//! `satop --dev-colors`: the colors a terminal can draw, range by range
+//! (8, 16, 256), each with its code, then every color the panels and pages
+//! of satop draw with, to see how they look on another terminal (a Linux
+//! console, a serial display, ...).
 //!
 //! The screen fits the terminal: narrower columns on narrow terminals, and
-//! the 24-bit bands, then the 256-color table, left out where the height is
-//! not enough. Lines end with `\r\n`, so they stay aligned on a terminal left
-//! in raw mode.
+//! the comparison of the bright backgrounds, then the 256-color table, left
+//! out where the height is not enough; past that the list of the satop
+//! colors is cut. Lines end with `\r\n`, so they stay aligned on a terminal
+//! left in raw mode.
 
 use std::fmt::Write;
 
 use crossterm::Command;
 use crossterm::cursor::MoveTo;
-use crossterm::style::{Color as Ansi, ResetColor, SetBackgroundColor, SetForegroundColor};
+use crossterm::style::{ResetColor, SetBackgroundColor};
 use crossterm::terminal::{Clear, ClearType};
 use ratatui::backend::IntoCrossterm;
 use ratatui::style::Color as TextColor;
 
-use crate::ui::BORDER_COLOR;
-use crate::ui::panels::{disks, network, ram};
-use crate::util::COLORS;
+use crate::ui::panels::{
+    blocks, cpu, disks, fees, mempool, network, nodeaddress, nodeinfo, peers, processes, ram,
+    sysinfo, temperature,
+};
+use crate::ui::{self, Palette, Swatch, about, settings};
 
 /// The environment shown in the first line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,45 +46,90 @@ impl Env {
 
 /// Label column on the left of the tables.
 const LABEL: usize = 8;
-/// A satop color: a three-column sample, its label, a space.
-const SAMPLE: usize = 3;
-const SAMPLE_LABEL: usize = 8;
-const ITEM: usize = SAMPLE + 1 + SAMPLE_LABEL + 1;
+/// The most blank lines between two sections.
+const MAX_GAP: usize = 2;
 
-/// The border in 24-bit, as satop draws it, and the nearest 256 and 16
-/// colors, which a terminal with fewer colors shows in its place.
-const BORDERS: [(&str, Option<Ansi>, &str); 3] = [
-    ("24-bit", None, ""),
-    ("256 30", Some(Ansi::AnsiValue(30)), ""),
-    ("16 36", None, "36"),
+/// Every palette, in the order of the list: the colors shared by the panels,
+/// the panels as in the default grid, then the pages.
+pub const PALETTES: [(&str, Palette); 16] = [
+    ("Panels", ui::PALETTE),
+    (cpu::TITLE, cpu::PALETTE),
+    (network::TITLE, network::PALETTE),
+    (ram::TITLE, ram::PALETTE),
+    (disks::TITLE, disks::PALETTE),
+    (processes::TITLE, processes::PALETTE),
+    (temperature::TITLE, temperature::PALETTE),
+    (nodeinfo::TITLE, nodeinfo::PALETTE),
+    (fees::TITLE, fees::PALETTE),
+    (mempool::TITLE, mempool::PALETTE),
+    (sysinfo::TITLE, sysinfo::PALETTE),
+    (blocks::TITLE, blocks::PALETTE),
+    (peers::TITLE, peers::PALETTE),
+    (nodeaddress::TITLE, nodeaddress::PALETTE),
+    ("Settings", settings::PALETTE),
+    ("About", about::PALETTE),
 ];
-/// The panel colors of [`satop_colors`] before the palette of the Cpu lines,
-/// which repeats the 16 basic colors and is the first to go when the height is
-/// not enough.
-const PANEL_COLORS: usize = 5;
 
-/// How the screen is laid out for a terminal `cols` by `rows`.
+/// The terminal color of a swatch, as satop sends it.
+pub fn swatch_color(swatch: Swatch) -> TextColor {
+    match swatch {
+        Swatch::Chart(color) => chart_color(color),
+        Swatch::Text(color) => color,
+    }
+}
+
+/// The satop colors, `width` columns wide: each palette as the name of its
+/// panel or page and a two-column sample of each of its colors, side by side
+/// in columns as many as fit.
+pub fn satop_lines(width: usize) -> Vec<String> {
+    let reset = ansi(ResetColor);
+    let name_width = PALETTES
+        .iter()
+        .map(|(title, _)| title.len())
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let most = PALETTES.iter().map(|(_, p)| p.len()).max().unwrap_or(0);
+    // A sample and a space each, the last without; two spaces between
+    // columns.
+    let column = name_width + 3 * most - 1;
+    let entries: Vec<String> = PALETTES
+        .iter()
+        .map(|(title, palette)| {
+            let samples: Vec<String> = palette
+                .iter()
+                .map(|&(_, swatch)| {
+                    let color = swatch_color(swatch).into_crossterm();
+                    format!("{}  {reset}", ansi(SetBackgroundColor(color)))
+                })
+                .collect();
+            let pad = " ".repeat(3 * (most - palette.len()));
+            format!("{}{}{pad}", fit(title, name_width), samples.join(" "))
+        })
+        .collect();
+    entries
+        .chunks(fit_count(width + 2, column + 2, PALETTES.len()))
+        .map(|row| row.join("  ").trim_end().to_owned())
+        .collect()
+}
+
+/// How the screen is laid out for a terminal `cols` by `rows`, with
+/// `satop` lines of satop colors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
-    /// Width of a column of the 16-color table.
+    /// Width of a column of the 8- and 16-color tables.
     pub basic: usize,
     /// Width of a 256-color cell (3 or 4) and cells a row.
     pub cell: usize,
     pub per_row: usize,
-    /// Cells of a 24-bit band.
-    pub band: usize,
-    /// satop color samples a row, and whether the Cpu palette is among them.
-    pub samples: usize,
-    pub show_cpu: bool,
+    /// The row that sets each bright background beside its basic one.
+    pub show_compare: bool,
     pub show_256: bool,
-    pub show_true: bool,
-    /// A blank line between sections.
-    pub gaps: bool,
-}
-
-/// `items` laid out `per` a row: how many rows.
-fn rows_for(items: usize, per: usize) -> usize {
-    items.div_ceil(per.max(1))
+    /// Lines of satop colors shown; the rest is left out, with a line that
+    /// says so.
+    pub satop_shown: usize,
+    /// Blank lines between sections: up to [`MAX_GAP`], as many as fit.
+    pub gap: usize,
 }
 
 /// How many `width`-wide items fit in `room` columns, between 1 and `max`.
@@ -89,69 +138,51 @@ fn fit_count(room: usize, width: usize, max: usize) -> usize {
 }
 
 impl Layout {
-    pub fn new(cols: u16, rows: u16) -> Self {
+    pub fn new(cols: u16, rows: u16, satop: usize) -> Self {
         let (cols, rows) = (usize::from(cols), usize::from(rows));
-        let room = cols.saturating_sub(LABEL);
-        let basic = (room / 8).clamp(3, 11);
-        let band = room.max(8);
-        let all = BORDERS.len() + satop_colors().len();
-        let samples = fit_count(cols, ITEM, all);
+        let basic = (cols.saturating_sub(LABEL) / 8).clamp(3, 11);
         // One line stays free for the prompt.
         let height = rows.saturating_sub(1);
-        let lines_basic = 6;
-        let lines_true = 5;
-        let lines_satop = |items: usize| 1 + rows_for(items, samples);
-        let lines_256 = |per: usize| 1 + rows_for(16, per) + rows_for(240, per);
+        // Header; 8 colors: title, names, fg, bg; 16 colors: title, fg brt,
+        // bg brt; satop colors: title and lines.
+        let fixed = 1 + 4 + 3 + 1;
+        let lines_256 = |per: usize| 1 + 16usize.div_ceil(per) + 240usize.div_ceil(per);
         let (mut cell, mut per_row) = (4, fit_count(cols, 4, 24));
-        if 1 + lines_basic + lines_256(per_row) + lines_satop(all) > height {
+        if fixed + 1 + lines_256(per_row) + satop > height {
             (cell, per_row) = (3, fit_count(cols, 3, 32));
         }
         // Left out where they do not fit, the least useful first.
-        let mut total = 1 + lines_basic + lines_256(per_row) + lines_true + lines_satop(all);
-        let show_true = total <= height;
-        if !show_true {
-            total -= lines_true;
-        }
-        let short = BORDERS.len() + PANEL_COLORS;
-        let show_cpu = total <= height;
-        if !show_cpu {
-            total -= lines_satop(all) - lines_satop(short);
+        let mut total = fixed + 1 + lines_256(per_row) + satop;
+        let show_compare = total <= height;
+        if !show_compare {
+            total -= 1;
         }
         let show_256 = total <= height;
         if !show_256 {
             total -= lines_256(per_row);
         }
-        let sections = 2 + usize::from(show_256) + usize::from(show_true);
+        // Still too tall: as many satop lines as fit, one of them saying
+        // how many are left out.
+        let satop_shown = if total <= height {
+            satop
+        } else {
+            let room = height.saturating_sub(total - satop);
+            total -= satop - room;
+            room.saturating_sub(1)
+        };
+        // After the header, before the 16 colors, the 256 colors and the
+        // satop colors.
+        let gaps = 3 + usize::from(show_256);
         Self {
             basic,
             cell,
             per_row,
-            band,
-            samples,
-            show_cpu,
+            show_compare,
             show_256,
-            show_true,
-            gaps: total + sections <= height,
+            satop_shown,
+            gap: (height.saturating_sub(total) / gaps).min(MAX_GAP),
         }
     }
-}
-
-/// The colors satop draws charts with, named after their panels.
-pub fn satop_colors() -> Vec<(String, TextColor)> {
-    let mut colors = vec![
-        ("ram".to_owned(), chart_color(ram::RAM_COLOR)),
-        ("swap".to_owned(), chart_color(ram::SWAP_COLOR)),
-        ("disk".to_owned(), chart_color(disks::BAR_COLOR)),
-        ("rx".to_owned(), chart_color(network::RX_COLOR)),
-        ("tx".to_owned(), chart_color(network::TX_COLOR)),
-    ];
-    colors.extend(
-        COLORS
-            .iter()
-            .enumerate()
-            .map(|(i, &c)| (format!("cpu{}", i + 1), chart_color(c))),
-    );
-    colors
 }
 
 /// The terminal color of a chart color, as the charts send it.
@@ -194,11 +225,6 @@ fn sgr(codes: &str) -> String {
     format!("\x1b[{codes}m")
 }
 
-/// The codes inside an SGR sequence: `38;5;5` for `ESC[38;5;5m`.
-fn codes(sequence: &str) -> &str {
-    sequence.trim_start_matches("\x1b[").trim_end_matches('m')
-}
-
 /// `text` padded or cut to exactly `width` characters.
 fn fit(text: &str, width: usize) -> String {
     format!("{text:<width$.width$}")
@@ -207,14 +233,13 @@ fn fit(text: &str, width: usize) -> String {
 /// The whole screen for a terminal `cols` by `rows`: it clears the screen,
 /// then writes the sections, every line ending with `\r\n`.
 pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
-    let layout = Layout::new(cols, rows);
     let width = usize::from(cols);
+    let satop = satop_lines(width);
+    let layout = Layout::new(cols, rows, satop.len());
     let reset = ansi(ResetColor);
     let mut lines: Vec<String> = Vec::new();
     let gap = |lines: &mut Vec<String>| {
-        if layout.gaps {
-            lines.push(String::new());
-        }
+        lines.extend(std::iter::repeat_n(String::new(), layout.gap));
     };
 
     let value = |v: &Option<String>| v.clone().unwrap_or_default();
@@ -230,38 +255,73 @@ pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
     ));
     gap(&mut lines);
 
-    // The 16 basic colors, one column each: the normal and bright codes as
-    // foreground (30-37, 90-97), then as background (40-47, 100-107).
+    // One row of the 8 basic colors from `first`: as text, or as a background
+    // under a percent as in the bars of satop, white on the dark colors and
+    // black on the light ones.
+    let row = |label: &str, first: u8, foreground: bool| {
+        let mut line = fit(label, LABEL);
+        for i in 0..8 {
+            let code = first + i;
+            let (text, codes) = if foreground {
+                (format!("{code} Satoshi"), code.to_string())
+            } else {
+                let dark = if first == 40 {
+                    matches!(i, 0 | 1 | 4 | 5)
+                } else {
+                    matches!(i, 0 | 4)
+                };
+                let text = if layout.basic > 7 {
+                    format!("{code} 42%")
+                } else {
+                    code.to_string()
+                };
+                (text, format!("{code};{}", if dark { 97 } else { 30 }))
+            };
+            let _ = write!(
+                line,
+                "{}{}{reset} ",
+                sgr(&codes),
+                fit(&text, layout.basic - 1)
+            );
+        }
+        line
+    };
+
+    // 8 colors: the basic ones, as text (30-37) and as background (40-47).
     const NAMES: [&str; 8] = [
         "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
     ];
-    lines.push(fit("16 colors", width));
+    lines.push(fit("8 colors (ESC[3Nm text, ESC[4Nm background)", width));
     let names: String = NAMES
         .iter()
         .map(|name| format!("{} ", fit(name, layout.basic - 1)))
         .collect();
     lines.push(format!("{}{names}", fit("", LABEL)));
-    for (label, first, foreground) in [
-        ("fg", 30, true),
-        ("fg brt", 90, true),
-        ("bg", 40, false),
-        ("bg brt", 100, false),
-    ] {
-        let mut line = fit(label, LABEL);
+    lines.push(row("fg", 30, true));
+    lines.push(row("bg", 40, false));
+    gap(&mut lines);
+
+    // 16 colors: the 8 bright ones (90-97, 100-107).
+    lines.push(fit(
+        "16 colors: the 8 bright ones (ESC[9Nm, ESC[10Nm)",
+        width,
+    ));
+    lines.push(row("fg brt", 90, true));
+    lines.push(row("bg brt", 100, false));
+    // Each bright background beside its basic one: two halves of one color
+    // where the terminal has no bright backgrounds, as the Linux console.
+    if layout.show_compare {
+        let mut line = fit("bg|brt", LABEL);
+        let half = (layout.basic - 1).div_ceil(2);
+        let rest = layout.basic - 1 - half;
         for i in 0..8 {
-            let code = first + i;
-            let text = if foreground {
-                format!("{code} Satoshi")
-            } else if layout.basic >= 6 {
-                format!(" {code}")
-            } else {
-                code.to_string()
-            };
             let _ = write!(
                 line,
-                "{}{}{reset} ",
-                sgr(&code.to_string()),
-                fit(&text, layout.basic - 1)
+                "{}{}{}{}{reset} ",
+                sgr(&(40 + i).to_string()),
+                " ".repeat(half),
+                sgr(&(100 + i).to_string()),
+                " ".repeat(rest),
             );
         }
         lines.push(line);
@@ -295,59 +355,19 @@ pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
         }
     }
 
-    // 24-bit color: a smooth band where it works, steps or one color where
-    // it does not.
-    if layout.show_true {
-        gap(&mut lines);
+    // Every color satop draws with, panel by panel.
+    gap(&mut lines);
+    lines.push(fit(
+        "Color Panels Used: the colors of each panel and page",
+        width,
+    ));
+    let left_out = satop.len() - layout.satop_shown;
+    lines.extend(satop.into_iter().take(layout.satop_shown));
+    if left_out > 0 {
         lines.push(fit(
-            "True color (ESC[48;2;R;G;Bm): smooth if supported",
+            &format!("... {left_out} more lines on a taller terminal"),
             width,
         ));
-        for channel in ["red", "green", "blue", "gray"] {
-            let mut line = fit(channel, LABEL);
-            for c in 0..layout.band {
-                let v = c * 255 / (layout.band - 1).max(1);
-                let rgb = match channel {
-                    "red" => format!("{v};0;0"),
-                    "green" => format!("0;{v};0"),
-                    "blue" => format!("0;0;{v}"),
-                    _ => format!("{v};{v};{v}"),
-                };
-                let _ = write!(line, "{} {reset}", sgr(&format!("48;2;{rgb}")));
-            }
-            lines.push(line);
-        }
-    }
-
-    // The colors satop draws with, as satop sends them: the border, then the
-    // charts, each with the number of its color.
-    gap(&mut lines);
-    lines.push(fit("satop colors", width));
-    let mut samples: Vec<String> = BORDERS
-        .iter()
-        .map(|&(label, indexed, codes)| {
-            let color = match (indexed, codes) {
-                (Some(color), _) => ansi(SetForegroundColor(color)),
-                (None, "") => ansi(SetForegroundColor(BORDER_COLOR.into_crossterm())),
-                (None, codes) => sgr(codes),
-            };
-            format!("{color}┌─┐{reset} {} ", fit(label, SAMPLE_LABEL))
-        })
-        .collect();
-    let colors = satop_colors();
-    let shown = if layout.show_cpu {
-        colors.len()
-    } else {
-        PANEL_COLORS
-    };
-    samples.extend(colors[..shown].iter().map(|(name, color)| {
-        let color = ansi(SetBackgroundColor(color.into_crossterm()));
-        let number = codes(&color).rsplit(';').next().unwrap_or_default();
-        let label = format!("{name} {number}");
-        format!("{color}   {reset} {} ", fit(&label, SAMPLE_LABEL))
-    }));
-    for chunk in samples.chunks(layout.samples) {
-        lines.push(chunk.concat());
     }
 
     let mut out = ansi(MoveTo(0, 0)) + &ansi(Clear(ClearType::All));
@@ -412,18 +432,21 @@ mod tests {
 
     #[test]
     fn sections_left_out_where_they_do_not_fit() {
-        let full = Layout::new(100, 37);
-        assert!(full.show_256 && full.show_true && full.gaps, "{full:?}");
-        assert_eq!((full.cell, full.per_row), (4, 24));
-        let medium = Layout::new(80, 24);
-        assert!(medium.show_256 && !medium.show_true, "{medium:?}");
-        assert_eq!(medium.cell, 3, "narrower cells keep the 256 colors");
-        assert!(medium.show_cpu, "{medium:?}");
-        let small = Layout::new(40, 13);
+        let all =
+            |cols: u16, rows: u16| Layout::new(cols, rows, satop_lines(usize::from(cols)).len());
+        let full = all(100, 37);
         assert!(
-            !small.show_256 && !small.show_true && !small.show_cpu,
-            "{small:?}"
+            full.show_256 && full.show_compare && full.gap >= 1,
+            "{full:?}"
         );
+        assert_eq!(full.satop_shown, satop_lines(100).len(), "{full:?}");
+        let medium = all(80, 24);
+        assert!(!medium.show_compare, "{medium:?}");
+        let small = all(40, 13);
+        assert!(!small.show_256 && !small.show_compare, "{small:?}");
+        assert!(small.satop_shown < satop_lines(40).len(), "{small:?}");
+        let rows = visible(&screen(40, 13, &env(), true));
+        assert!(rows.iter().any(|r| r.contains("more lines")), "{rows:?}");
     }
 
     #[test]
@@ -440,34 +463,80 @@ mod tests {
     }
 
     #[test]
-    fn codes_and_satop_colors_are_shown() {
+    fn the_ranges_then_every_satop_color() {
         let text = screen(100, 37, &env(), false);
         for sequence in [
             "\x1b[31m",
-            "\x1b[101m",
+            "\x1b[41;97m",
+            "\x1b[103;30m",
             "\x1b[48;5;255;30m",
-            "\x1b[48;2;255;0;0m",
+            "\x1b[40m     \x1b[100m     ",
+            // The border, the memory bar and the newest block as samples.
+            "\x1b[48;2;6;152;154m  ",
+            "\x1b[48;5;208m  ",
+            "\x1b[104m  ",
         ] {
             assert!(text.contains(sequence), "missing {sequence:?}");
         }
-        // The border as satop draws it, in 24-bit.
-        assert!(text.contains("\x1b[38;2;6;152;154m┌─┐"));
         let screen = visible(&text).join("\n");
         for sample in [
-            "ram 208", "swap 214", "disk 245", "rx 4", "tx 12", "cpu1 5", "cpu6 1",
+            "8 colors",
+            "16 colors",
+            "256 colors",
+            "Color Panels Used",
+            "Panels",
+            "Ram",
+            "Mempool",
+            "About",
         ] {
             assert!(screen.contains(sample), "missing {sample}:\n{screen}");
         }
-        assert!(screen.contains(" 255"), "{screen}");
+        assert!(!screen.contains("more lines"), "{screen}");
+        assert!(!screen.contains("True color"), "{screen}");
     }
 
     #[test]
-    fn chart_colors_match_the_panels() {
-        let colors = satop_colors();
-        assert_eq!(colors[0], ("ram".to_owned(), TextColor::Indexed(208)));
-        assert_eq!(colors[1], ("swap".to_owned(), TextColor::Indexed(214)));
-        assert_eq!(colors[2], ("disk".to_owned(), TextColor::Indexed(245)));
-        assert_eq!(colors.len(), PANEL_COLORS + COLORS.len());
+    fn every_panel_and_page_has_its_colors_listed() {
+        for cell in &crate::ui::dashboard::PANELS {
+            assert!(
+                PALETTES.iter().any(|(title, _)| *title == cell.title),
+                "no palette for {}",
+                cell.title
+            );
+        }
+        for (title, palette) in PALETTES {
+            assert!(!palette.is_empty(), "{title}");
+        }
+        let lines = satop_lines(150);
+        let text = visible(&lines.join("\r\n")).join("\n");
+        for (title, palette) in PALETTES {
+            let line = lines
+                .iter()
+                .find(|l| visible(l)[0].contains(title))
+                .unwrap_or_else(|| panic!("{title}:\n{text}"));
+            // One sample per color: each starts with a background.
+            let samples = line.matches("\x1b[4").count() + line.matches("\x1b[10").count();
+            assert!(samples >= palette.len(), "{title}: {samples}");
+        }
+    }
+
+    #[test]
+    fn the_lines_fit_the_width() {
+        for width in [40, 60, 100] {
+            for line in satop_lines(width) {
+                let line = visible(&line).concat();
+                assert!(line.chars().count() <= width, "{width}: {line}");
+            }
+        }
+    }
+
+    #[test]
+    fn chart_colors_as_the_charts_send_them() {
+        assert_eq!(chart_color(ram::RAM_COLOR), TextColor::Indexed(208));
+        assert_eq!(
+            chart_color(malevich::Color::BrightBlue),
+            TextColor::LightBlue
+        );
         assert_eq!(
             chart_color(malevich::Color::Rgb(1, 2, 3)),
             TextColor::Rgb(1, 2, 3)
