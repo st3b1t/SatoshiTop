@@ -41,7 +41,7 @@ when there is room, a reminder of the keys.
 | tab | page |
 |---|---|
 | `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
-| Electrum | not written yet: off by default |
+| Electrum | the state of an Electrum server: off by default (see [Electrum server](config.md#electrum-server)) |
 | Tor | not written yet: off by default |
 | Settings | every option with its value and source, and the configuration file in use |
 | About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
@@ -67,6 +67,30 @@ and Pages, every page of `[pages]` `on` or `off` (About is not among them).
 Their titles say whether the values come from the file or are the default,
 such as `Layout (file)`; pages and panels that are off are dimmed. On a small
 screen Layout is cut at the bottom: `↓` and `Enter` show it whole.
+
+### Electrum
+
+Four panels. Before the first answer of the server they are empty; when the
+server cannot be reached, Server shows the error in red, such as
+`Connection error: 127.0.0.1:50001 Connection refused`, and the others stay
+empty until it answers again.
+
+- **ChainTip**, top left: the height of the server and of Bitcoin Core,
+  whether the server is in sync (`in sync`, `1 block behind`), and the time
+  since its last block. A new block shows at once, as the server announces it.
+- **Server**, below it: `Status: connected` with the time of a `server.ping`,
+  such as `(ping 1.5 ms)`, or its error in red; then the server software, the
+  protocol in use with the versions the server supports, its address,
+  network, the hosts and ports it announces, pruning, donation address, then
+  its banner.
+- **Fees**, top right: the fee estimates for the next 1, 3 and 6
+  blocks, the minimum fees of the mempool and of relay, then the size of the
+  mempool by fee rate, in bands of sat/vB. The title gives the size of the
+  whole mempool.
+- **Peers**: the other servers this one knows, by host: IP, protocol
+  version, TCP and SSL ports (`-` not offered, `def` on the default port),
+  pruning. Green are those with a TCP port. The title counts them. On a
+  narrow panel the IP is left out first, then the columns on the right.
 
 ### About
 
@@ -107,11 +131,13 @@ a second `Esc` clears the highlight. Changing tab with `←` or `→` clears bot
 
 `satop` starts on the whole dashboard. The option `--show` (environment
 `SHOW`, `show` in `~/.satoprc`; see [Options](config.md#options)) starts with a panel filling its page, as
-after `Enter`; `Esc` then goes back to the whole page.
+after `Enter`; `Esc` then goes back to the whole page. With the name of a page,
+it starts on that page whole, with no panel highlighted.
 
 ```sh
 satop --show mempool               # the dashboard, Mempool filling it
 SHOW=blocks satop                  # with the environment variable: Blocks filling the dashboard
+satop --show settings              # the Settings page, whole
 ```
 
 To start on the same panel every time, set it in `~/.satoprc`, before the
@@ -121,17 +147,21 @@ To start on the same panel every time, set it in `~/.satoprc`, before the
 show=fees                          # the dashboard, Fees filling it
 ```
 
-A panel is named by its title, and the name gives its page:
+A page is named as in `[pages]` (see [Pages](config.md#pages)). A panel is
+named by its title in lowercase without spaces; on the Electrum page, after
+`electrum_`. The name of a panel gives its page:
 
-| name | page |
+| page | panels |
 |---|---|
-| `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` | dashboard |
-| `options`, `pages`, `layout` | Settings |
-| `about` | About |
+| `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
+| `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers` |
+| `settings` | `options`, `pages`, `layout` |
+| `about` | — |
 
-Names are not case sensitive. Any other value, another page name included, stops
-`satop` with an error that lists the valid ones (see [Options](config.md#options)).
-So does a panel of a page that is off, or a panel that is off in `[layout]`.
+Names are not case sensitive. Any other value, `tor` included, stops `satop`
+with an error that lists the valid ones (see [Options](config.md#options)).
+So does a page that is off, a panel of a page that is off, or a panel that is
+off in `[layout]`.
 
 ## Panels
 

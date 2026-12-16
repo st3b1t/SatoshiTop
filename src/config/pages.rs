@@ -9,8 +9,8 @@
 //! ```
 //!
 //! Each key turns one page on or off; pages not written keep their default.
-//! Electrum and Tor are off by default, since they are not written yet; the
-//! dashboard is always on. About is a page apart ([`Tab::FIXED`]): always
+//! Electrum and Tor are off by default: Electrum needs a server, Tor is not
+//! written yet. The dashboard is always on. About is a page apart ([`Tab::FIXED`]): always
 //! shown, and an `about` line is ignored.
 
 use serde::{Serialize, Serializer};

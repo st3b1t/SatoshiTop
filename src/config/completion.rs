@@ -77,11 +77,11 @@ mod tests {
         let cmd = Cli::command();
         let parse = |value: &str| ShowValues.parse_ref(&cmd, None, OsStr::new(value));
         assert_eq!(parse("Mempool").unwrap(), show::parse("mempool").unwrap());
-        let err = parse("settings").unwrap_err();
+        let err = parse("server").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(
             err.to_string()
-                .contains(&show::parse("settings").unwrap_err()),
+                .contains(&show::parse("server").unwrap_err()),
             "{err}"
         );
         let offered: Vec<String> = ShowValues

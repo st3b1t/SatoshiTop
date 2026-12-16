@@ -1,6 +1,7 @@
 //! Simulated data sources for developing without a Bitcoin node (`FAKERPC`)
 //! or on a machine without real metrics (`FAKESYS`).
 
+pub mod electrum_fake;
 pub mod rpc_fake;
 pub mod sys_fake;
 

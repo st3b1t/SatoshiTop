@@ -65,9 +65,10 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
 | `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, `--show` (`show.rs`), bash completion (`completion.rs`) |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
+| `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
 | `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), `panels/` (one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
-| `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
+| `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
 
 ## Adding a feature
@@ -88,6 +89,18 @@ SysSource / RpcBackend  →  AppState  →  ui::panels::*::render  →  terminal
    fetch it in the `futures::join!` of `SnapshotFetcher::fetch`.
 3. Answer the method in `src/tests/rpc_fake.rs` (large responses in
    `src/tests/fixtures/`), so [fake mode](#fake-mode) shows it.
+
+### A new value from the Electrum server
+
+Read the method in the [Electrum protocol](https://electrum-protocol.readthedocs.io/en/latest/protocol-methods.html):
+`satop` speaks version 1.6 only.
+
+1. Add the result type in `src/electrum/types.rs`.
+2. Add a `Result` field to `ElectrumSnapshot` (`src/electrum/snapshot.rs`)
+   and ask it in `Connection::poll`, or in `open` if it does not change while
+   the connection is open.
+3. Answer the method in `src/tests/electrum_fake.rs` (large responses in
+   `src/tests/fixtures/electrum/`).
 
 ### A new system metric
 
@@ -120,12 +133,14 @@ Environment variables replace the real data sources with simulated data:
 | variable | effect |
 |---|---|
 | `FAKERPC=1` | simulates the Bitcoin node's RPC responses |
+| `FAKEELECTRUM=1` | simulates the Electrum server of the Electrum page |
 | `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
 | `FAKESEED=<n>` | fixes the random seed of the simulations, for reproducible runs |
 
 They are not options and do not appear in `--help`. An unset or empty
 variable, `0`, `false`, `no` and `off` leave simulation off; any other value
-turns it on. With `FAKERPC` no credentials are needed.
+turns it on. With `FAKERPC` no credentials are needed. The Electrum page is
+off by default: turn it on in `[pages]` to see `FAKEELECTRUM`.
 
 ```sh
 FAKESYS=1 FAKERPC=1 cargo run                          # everything simulated
@@ -134,7 +149,7 @@ FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
 ```
 
 `cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
-`FAKESYS=1 FAKERPC=1 TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
+`FAKESYS=1 FAKERPC=1 FAKEELECTRUM=1 TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
 everything simulated, faster refresh, and the final configuration printed on
 stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
@@ -143,7 +158,9 @@ full glyphs of your terminal, run the same command without it.
 The fake node starts at height 978655, mines new blocks and is syncing; its
 peers, mempool and first blocks come from the fixtures. The fake system has 4
 cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
-versions of a Debian 12 machine.
+versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that
+follows the fake node, each new block 1.5 seconds later; its features, fee
+histogram and peers come from the fixtures.
 
 ### Unit tests
 

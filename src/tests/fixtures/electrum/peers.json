@@ -1,0 +1,14 @@
+[
+  ["192.0.2.10", "electrum1.example.org", ["v1.6", "s50002", "t50001"]],
+  ["192.0.2.23", "electrum2.example.org", ["v1.4", "s50002"]],
+  ["198.51.100.7", "fulcrum.example.net", ["v1.6", "s", "t"]],
+  ["198.51.100.42", "electrs.example.net", ["v1.4", "t50001"]],
+  ["203.0.113.5", "btc.example.com", ["v1.5", "p10000", "s50002", "t50001"]],
+  ["203.0.113.77", "203.0.113.77", ["v1.4", "s995"]],
+  ["2001:db8::12", "ipv6.example.org", ["v1.6", "s50002"]],
+  ["abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion", "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion", ["v1.6", "t50001"]],
+  ["bcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwxy.onion", "bcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwxy.onion", ["v1.4", "s50002", "t50001"]],
+  ["192.0.2.88", "node.example.com", ["v1.6", "p1000", "t50001"]],
+  ["198.51.100.99", "electrum.example.com", ["v1.4", "s50002", "t50001"]],
+  ["203.0.113.200", "satoshi.example.net", ["v1.6", "s50002"]]
+]

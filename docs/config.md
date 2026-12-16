@@ -22,15 +22,16 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--conf <FILE>` | `CONF` | — | `.satoprc` | configuration file; a relative path is resolved against `$HOME` |
 | `--rpcconnect <IP>` | `RPCCONNECT` | `rpcconnect` | `127.0.0.1` | address of the Bitcoin node |
 | `--rpcport <PORT>` | `RPCPORT` | `rpcport` | `8332` | JSON-RPC port of the node (1–65535) |
-| `--rpcclienttimeout <MS>` | `RPCCLIENTTIMEOUT` | `rpcclienttimeout` | `5000` | HTTP timeout in milliseconds; `0` disables it |
+| `--rpcclienttimeout <MS>` | `RPCCLIENTTIMEOUT` | `rpcclienttimeout` | `5000` | timeout of a request to the node or to the Electrum server, in milliseconds; `0` disables it |
 | `--rpccookiefile <FILE>` | `RPCCOOKIEFILE` | `rpccookiefile` | — | auth cookie written by the node; absolute path |
 | `--rpcuser <USER>` | `RPCUSER` | `rpcuser` | — | JSON-RPC username |
 | `--rpcpassword <PASSWORD>` | `RPCPASSWORD` | `rpcpassword` | — | JSON-RPC password |
+| `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum page, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
-| `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin panels, in milliseconds (at least 1) |
+| `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin and Electrum panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on the About page with `about`; one of `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `settings`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -67,6 +68,29 @@ There is no default cookie path: set `rpccookiefile`
 explicitly. Credentials for `rpcuser`/`rpcpassword` can be generated with
 Bitcoin Core utility [rpcauth.py](https://github.com/bitcoin/bitcoin/blob/master/share/rpcauth/README.md).
 
+## Electrum server
+
+The Electrum page (off by default, see [Pages](#pages)) shows the state of an
+Electrum server, such as Electrs or Fulcrum, read with the Electrum protocol:
+
+- `satop` connects to `electrumserver` over plain TCP, `50001` by default on
+  both servers. SSL ports (`50002`) and onion addresses are not supported.
+- The server must speak version 1.6 of the protocol: Electrs and Fulcrum
+  do; an older server closes the connection, and the page shows the error.
+- The connection stays open: the server announces each new block at once,
+  the other values are read again every `intervalrpc`. Each request waits up
+  to `rpcclienttimeout`. When the connection drops, `satop` opens it again
+  at the next refresh.
+- No credentials are needed.
+- With the page off, `satop` never connects to the server.
+
+```ini
+electrumserver = 127.0.0.1:50001
+
+[pages]
+electrum = on
+```
+
 ## Configuration file .satoprc
 
 The file uses the INI format: one `key = value` per line, with the keys listed in
@@ -84,6 +108,9 @@ rpccookiefile = /home/bitcoin/.bitcoin/.cookie
 # Alternatively, user and password
 #rpcuser = <username>
 #rpcpassword = <password>
+
+# Electrum server of the Electrum page, plain TCP
+electrumserver = 127.0.0.1:50001
 
 intervalsys = 3000
 intervalrpc = 5000
@@ -118,7 +145,8 @@ password. If the file already exists, `satop` asks before overwriting it; only t
 ## Pages
 
 The `[pages]` section turns the pages of the menu on or off. Electrum and Tor
-are not written yet and are off by default; the dashboard is always on. About
+are off by default: Electrum needs an [Electrum server](#electrum-server), Tor
+is not written yet. The dashboard is always on. About
 is a page apart, always shown: it is not part of `[pages]`, and an `about`
 line is ignored. Only the pages to change need a line:
 

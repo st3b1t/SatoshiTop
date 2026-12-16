@@ -299,6 +299,7 @@ mod tests {
                 row("rpccookiefile", "-", "default"),
                 row("rpcuser", "-", "default"),
                 row("rpcpassword", "-", "default"),
+                row("electrumserver", "127.0.0.1:50001", "default"),
                 row("intervalsys", "3000", "default"),
                 // The command line wins over the file.
                 row("intervalrpc", "2000", "command line"),
@@ -373,11 +374,12 @@ mod tests {
             lines[4].contains("18332") && lines[4].contains("file"),
             "{text}"
         );
-        assert!(lines[11].starts_with("│intervalredraw "), "{text}");
-        assert!(lines[14].starts_with("│verbose "), "{text}");
-        assert!(lines[15].starts_with('└'), "{text}");
+        assert!(lines[9].starts_with("│electrumserver "), "{text}");
+        assert!(lines[12].starts_with("│intervalredraw "), "{text}");
+        assert!(lines[15].starts_with("│verbose "), "{text}");
+        assert!(lines[16].starts_with('└'), "{text}");
         // Layout and Pages below it.
-        assert!(lines[16].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[17].starts_with("┌Layout (default)"), "{text}");
     }
 
     #[test]

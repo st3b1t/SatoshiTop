@@ -20,7 +20,7 @@ const PEERINFO: &str = include_str!("fixtures/getpeerinfo.json");
 const BLOCKSTATS: &str = include_str!("fixtures/getblockstats.json");
 
 /// The last block of the fixtures: the tip when the fake node starts.
-const START_TIP: u64 = 978_655;
+pub const START_TIP: u64 = 978_655;
 /// How many blocks the fixtures hold, up to [`START_TIP`].
 const FIXTURE_BLOCKS: u64 = 5;
 /// Real time between two simulated blocks.
@@ -72,14 +72,14 @@ struct State {
 }
 
 /// Time since the fake node started, which sets the chain tip.
-enum Clock {
+pub enum Clock {
     Real(Instant),
     /// Stopped: for tests that must not depend on how fast they run.
     Fixed(Duration),
 }
 
 impl Clock {
-    fn elapsed(&self) -> Duration {
+    pub fn elapsed(&self) -> Duration {
         match self {
             Self::Real(start) => start.elapsed(),
             Self::Fixed(elapsed) => *elapsed,
@@ -256,6 +256,16 @@ fn block_stats(height: u64, tip: u64) -> Option<Value> {
     stats["blockhash"] = json!(block_hash(height));
     stats["time"] = json!(block_time(&blocks, height));
     Some(stats)
+}
+
+/// Timestamp of the block at `height`: from the fixtures up to
+/// [`START_TIP`], made up above it.
+pub fn block_timestamp(height: u64) -> i64 {
+    let blocks = fixture(BLOCKSTATS);
+    if height <= START_TIP {
+        return blocks[height.to_string()]["time"].as_i64().unwrap_or(0);
+    }
+    block_time(&blocks, height)
 }
 
 /// Timestamp of a block above [`START_TIP`]: [`BLOCK_SPACING`] per block after

@@ -16,7 +16,7 @@ use ini::{Ini, ParseOption};
 
 use super::{
     ConfigError, Layout, Pages, Show, layout, pages, parse_bool, parse_interval, parse_port,
-    parse_redraw, parse_show, parse_timeout,
+    parse_redraw, parse_server, parse_show, parse_timeout,
 };
 
 /// Values read from the configuration file. Every field is optional: missing
@@ -29,6 +29,7 @@ pub struct FileValues {
     pub rpccookiefile: Option<PathBuf>,
     pub rpcuser: Option<String>,
     pub rpcpassword: Option<String>,
+    pub electrumserver: Option<String>,
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
     pub intervalredraw: Option<u64>,
@@ -91,6 +92,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         rpccookiefile: get("rpccookiefile").map(PathBuf::from),
         rpcuser: get("rpcuser"),
         rpcpassword: get("rpcpassword"),
+        electrumserver: get("electrumserver")
+            .map(|v| parse_server(&v, &source()))
+            .transpose()?,
         intervalsys: get("intervalsys")
             .map(|v| parse_interval("intervalsys", &v, &source()))
             .transpose()?,
@@ -330,12 +334,13 @@ mod tests {
         assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
         assert!(parse("intervalredraw=never\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
-        let err = parse("show=settings\n", Path::new("f")).unwrap_err();
+        let err = parse("show=server\n", Path::new("f")).unwrap_err();
         assert_eq!(
             err.to_string(),
-            "invalid show 'settings' in f: expected a panel or a page: cpu, network, ram, \
-             disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, \
-             nodeaddress, options, pages, layout, about"
+            "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
+             ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
+             peers, nodeaddress, electrum, electrum_chaintip, electrum_server, \
+             electrum_fees, electrum_peers, settings, options, pages, layout, about"
         );
     }
 

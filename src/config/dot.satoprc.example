@@ -21,6 +21,10 @@
 #rpcuser = <username>
 #rpcpassword = <password>
 #
+## Electrum server (Electrs, Fulcrum) for the electrum page: host:port of its
+## plain TCP port, protocol 1.6; SSL is not supported (ELECTRUMSERVER)
+#electrumserver=127.0.0.1:50001
+#
 ## Refresh interval of the system and of the Bitcoin panels, in milliseconds
 ## (INTERVALSYS, INTERVALRPC)
 #intervalsys=3000
@@ -33,10 +37,11 @@
 ## Draw on another terminal, such as the console of this machine (TTY)
 #tty=/dev/tty1
 #
-## Start with one panel filling its page, or on the About page with about (SHOW).
-## Possible values: cpu, network, ram, disks, processes, temperature, nodeinfo,
-## fees, mempool, sysinfo, blocks, peers, nodeaddress, options, pages,
-## layout, about
+## Start with one panel filling its page, or on a whole page (SHOW).
+## Possible values: dashboard, cpu, network, ram, disks, processes,
+## temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, nodeaddress,
+## electrum, electrum_chaintip, electrum_server, electrum_fees,
+## electrum_peers, settings, options, pages, layout, about
 #show=mempool
 #
 ## Print the final configuration as JSON on stderr at start (VERBOSE)
@@ -46,8 +51,9 @@
 ## every key after [pages] or [layout] belongs to that section. They can be
 ## set only in this file.
 #
-## Pages in the menu, on or off; the dashboard is always on, electrum and
-## tor are not written yet. About is always shown and is not set here.
+## Pages in the menu, on or off; the dashboard is always on, electrum needs
+## electrumserver, tor is not written yet. About is always shown and is not
+## set here.
 #[pages]
 #electrum = off
 #tor = off

@@ -69,7 +69,7 @@ impl NodeSnapshot {
 }
 
 /// Seconds since the Unix epoch now; 0 if the clock is before it.
-fn unix_now() -> u64 {
+pub fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())

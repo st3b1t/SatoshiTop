@@ -4,7 +4,9 @@
 //! `tokio::select!` over keys, the system timers, the RPC timer, the redraw
 //! timer and the RPC results. System metrics are sampled directly in the loop (sysinfo is
 //! synchronous and fast); node snapshots come from a separate task, so a slow
-//! node never blocks keys or redraws.
+//! node never blocks keys or redraws. The Electrum server has a task of its
+//! own, which keeps the connection and forwards the new chain tips it
+//! announces.
 
 use std::io;
 use std::time::{Duration, Instant};
@@ -23,6 +25,9 @@ use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::config::layout::Layout;
 use crate::config::pages::Pages;
 use crate::config::{Config, Setting, Source};
+use crate::electrum::client::AnyConnector;
+use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
+use crate::electrum::types::Header;
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::ui;
@@ -40,7 +45,7 @@ pub struct Cadence {
     pub sys: Duration,
     /// `intervalsys*5`: disks.
     pub disks: Duration,
-    /// `intervalrpc`: every Bitcoin panel.
+    /// `intervalrpc`: every Bitcoin and Electrum panel.
     pub rpc: Duration,
     /// `intervalredraw`: the whole screen cleared and drawn again; `None`
     /// for never.
@@ -71,6 +76,11 @@ pub struct AppState {
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
+    /// Latest snapshot of the Electrum server; `None` until the first one
+    /// arrives, and while the Electrum page is off.
+    pub electrum: Option<ElectrumSnapshot>,
+    /// `electrumserver`, shown in the connection error.
+    pub electrum_address: String,
     /// Every option in effect, with its source, for the Settings page.
     pub settings: Vec<Setting>,
     /// The pages in the menu.
@@ -101,6 +111,8 @@ impl AppState {
             block_slide: None,
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
+            electrum: None,
+            electrum_address: config.electrumserver.clone(),
             settings: config.settings(),
             pages: config.pages.clone(),
             layout: config.layout.clone(),
@@ -109,11 +121,13 @@ impl AppState {
             tab: config.show.map_or(Tab::default(), |s| s.tab),
             focus: config
                 .show
-                .and_then(|s| ui::panel_index(s.tab, s.panel, &config.layout)),
-            // The About page is shown whole: it has no panel to fill it.
-            zoomed: config
-                .show
-                .is_some_and(|s| ui::panel_index(s.tab, s.panel, &config.layout).is_some()),
+                .and_then(|s| ui::panel_index(s.tab, s.panel?, &config.layout)),
+            // A page is shown whole, a panel fills its page.
+            zoomed: config.show.is_some_and(|s| {
+                s.panel
+                    .and_then(|panel| ui::panel_index(s.tab, panel, &config.layout))
+                    .is_some()
+            }),
             linux_console: false,
         }
     }
@@ -136,6 +150,19 @@ impl AppState {
         }
         self.node = Some(snapshot);
         started
+    }
+
+    /// Keeps `snapshot` as the latest of the Electrum server.
+    pub fn set_electrum(&mut self, snapshot: ElectrumSnapshot) {
+        self.electrum = Some(snapshot);
+    }
+
+    /// A new chain tip announced by the Electrum server between two
+    /// snapshots.
+    pub fn set_electrum_tip(&mut self, header: Header) {
+        if let Some(snapshot) = &mut self.electrum {
+            snapshot.tip = Ok(header);
+        }
     }
 
     /// Moves the slide of the Blocks panel to `elapsed` from its start, and
@@ -356,6 +383,45 @@ fn spawn_rpc(
     Ok((request_tx, snapshot_rx))
 }
 
+/// What the Electrum task sends to the event loop.
+#[derive(Debug)]
+enum ElectrumEvent {
+    /// The answer to a tick; boxed, being much larger than a tip.
+    Snapshot(Box<ElectrumSnapshot>),
+    /// A new chain tip, announced by the server.
+    Tip(Header),
+}
+
+/// Starts the task that keeps the connection to the Electrum server: it
+/// fetches a snapshot on request and, in between, forwards the chain tips
+/// the server announces. Returns the request and event channels.
+fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<ElectrumEvent>) {
+    let connector = AnyConnector::from_env(config);
+    let (request_tx, mut request_rx) = mpsc::channel::<()>(1);
+    let (event_tx, event_rx) = mpsc::channel(4);
+    tokio::spawn(async move {
+        let mut fetcher = ElectrumFetcher::new(connector);
+        loop {
+            let event = tokio::select! {
+                request = request_rx.recv() => match request {
+                    Some(()) => ElectrumEvent::Snapshot(Box::new(fetcher.fetch().await)),
+                    None => break,
+                },
+                tip = fetcher.next_tip() => match tip {
+                    Ok(header) => ElectrumEvent::Tip(header),
+                    // The connection is gone: show it now, not at the next
+                    // tick.
+                    Err(e) => ElectrumEvent::Snapshot(Box::new(ElectrumSnapshot::failed(e))),
+                },
+            };
+            if event_tx.send(event).await.is_err() {
+                break;
+            }
+        }
+    });
+    (request_tx, event_rx)
+}
+
 /// Runs the dashboard on `terminal` until a quit key or a signal.
 /// `linux_console` replaces the glyphs the Linux console lacks.
 async fn event_loop<B: Backend<Error = io::Error>>(
@@ -392,6 +458,16 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     };
     // A tick does not start while the previous snapshot is still on its way.
     let mut rpc_in_flight = false;
+    // The Electrum server, only with its page on: otherwise nobody would see
+    // it, and a missing server would be tried at every tick.
+    let mut electrum_timer = timer(cadence.rpc);
+    let (electrum_requests, mut electrum_events) = if config.pages.is_on(Tab::Electrum) {
+        let (requests, events) = spawn_electrum(config);
+        (Some(requests), Some(events))
+    } else {
+        (None, None)
+    };
+    let mut electrum_in_flight = false;
     let mut last_net = Instant::now();
     // Frames of the Blocks slide, only while one is running.
     let mut frames = timer(FRAME_TIME);
@@ -447,6 +523,24 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = rpc.tick(), if snapshots.is_some() && !rpc_in_flight => {
                 if let Some(requests) = &rpc_requests {
                     rpc_in_flight = requests.try_send(()).is_ok();
+                }
+            }
+            _ = electrum_timer.tick(), if electrum_events.is_some() && !electrum_in_flight => {
+                if let Some(requests) = &electrum_requests {
+                    electrum_in_flight = requests.try_send(()).is_ok();
+                }
+            }
+            event = async { electrum_events.as_mut()?.recv().await }, if electrum_events.is_some() => {
+                match event {
+                    Some(ElectrumEvent::Snapshot(snapshot)) => {
+                        state.set_electrum(*snapshot);
+                        electrum_in_flight = false;
+                    }
+                    Some(ElectrumEvent::Tip(header)) => state.set_electrum_tip(header),
+                    None => {
+                        electrum_events = None;
+                        electrum_in_flight = false;
+                    }
                 }
             }
             snapshot = async { snapshots.as_mut()?.recv().await }, if snapshots.is_some() => {
@@ -570,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn show_starts_with_its_panel_filling_the_page() {
+    fn show_starts_with_its_panel_filling_the_page_or_on_a_whole_page() {
         let start = |show: &str| {
             let cli = crate::config::Cli {
                 show: Some(crate::config::show::parse(show).unwrap()),
@@ -581,6 +675,10 @@ mod tests {
         };
         assert_eq!(start("options"), (Tab::Settings, Some(0), true));
         assert_eq!(start("about"), (Tab::About, None, false));
+        // A page is shown whole, with no panel highlighted.
+        assert_eq!(start("settings"), (Tab::Settings, None, false));
+        assert_eq!(start("dashboard"), (Tab::Dashboard, None, false));
+        assert_eq!(start("electrum_server"), (Tab::Electrum, Some(1), true));
         // Mempool is the tenth panel of the dashboard in reading order.
         assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));
         let state = AppState::for_tests();
@@ -657,6 +755,29 @@ mod tests {
         assert!(state.set_node(snapshot_after(1).await));
         assert!(!state.set_node(NodeSnapshot::failed(RpcError::Timeout)));
         assert_eq!(state.block_slide, None);
+    }
+
+    #[tokio::test]
+    async fn electrum_tips_move_the_tip_of_the_last_snapshot() {
+        use crate::electrum::types::Header;
+        let mut state = AppState::for_tests();
+        assert_eq!(state.electrum_address, "127.0.0.1:50001");
+        // A tip before the first snapshot has nowhere to go.
+        state.set_electrum_tip(Header {
+            height: 1,
+            hex: String::new(),
+        });
+        assert!(state.electrum.is_none());
+
+        let server = crate::tests::electrum_fake::FrozenServer;
+        let snapshot = ElectrumFetcher::new(server).fetch().await;
+        state.set_electrum(snapshot);
+
+        state.set_electrum_tip(Header {
+            height: 7,
+            hex: "00".into(),
+        });
+        assert_eq!(state.electrum.unwrap().tip.unwrap().height, 7);
     }
 
     #[test]

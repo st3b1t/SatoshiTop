@@ -78,6 +78,11 @@ pub struct Cli {
     )]
     pub rpcpassword: Option<String>,
 
+    /// Connect to the Electrum server at <host:port>, plain TCP
+    /// (default: 127.0.0.1:50001)
+    #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_parser = parse_server_arg)]
+    pub electrumserver: Option<String>,
+
     /// Connect to JSON-RPC on <port> (default: 8332)
     #[arg(long, env = "RPCPORT", value_name = "PORT", value_parser = clap::value_parser!(u16).range(1..))]
     pub rpcport: Option<u16>,
@@ -99,7 +104,8 @@ pub struct Cli {
     #[arg(long, env = "TTY", value_name = "DEVICE")]
     pub tty: Option<PathBuf>,
 
-    /// Start with PANEL filling its page, or on the About page with about
+    /// Start with PANEL filling its page, or on a whole page: dashboard,
+    /// electrum, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
@@ -147,6 +153,12 @@ pub struct Cli {
     pub from_env: Vec<&'static str>,
 }
 
+/// Checks `--electrumserver` as the file does, with clap's error.
+fn parse_server_arg(value: &str) -> Result<String, String> {
+    super::parse_server(value, "")
+        .map_err(|_| "expected host:port, such as 127.0.0.1:50001".to_owned())
+}
+
 impl Cli {
     /// Parses the arguments of the process like `Cli::parse`, and notes
     /// which options were read from the environment.
@@ -173,8 +185,8 @@ mod tests {
 
     use super::*;
     use crate::config::{
-        DEFAULT_CONF, DEFAULT_INTERVALREDRAW, DEFAULT_INTERVALRPC, DEFAULT_INTERVALSYS,
-        DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
+        DEFAULT_CONF, DEFAULT_ELECTRUMSERVER, DEFAULT_INTERVALREDRAW, DEFAULT_INTERVALRPC,
+        DEFAULT_INTERVALSYS, DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
     };
 
     // Environment variables could leak into these tests through clap's `env`
@@ -208,12 +220,16 @@ mod tests {
         );
         assert_eq!(show(&[]).unwrap(), None);
         assert_eq!(show(&["--show=about"]).unwrap().as_deref(), Some("about"));
-        // Other pages are not panels.
-        let err = show(&["--show", "settings"]).unwrap_err();
+        assert_eq!(
+            show(&["--show=Settings"]).unwrap().as_deref(),
+            Some("settings")
+        );
+        // Tor has nothing to show yet.
+        let err = show(&["--show", "tor"]).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(
             err.to_string()
-                .contains("expected a panel or a page: cpu, "),
+                .contains("expected a panel or a page: dashboard, cpu, "),
             "{err}"
         );
     }
@@ -274,8 +290,11 @@ mod tests {
             "0",
             "--tty",
             "/dev/tty1",
+            "--electrumserver",
+            "10.0.0.2:50001",
         ])
         .unwrap();
+        assert_eq!(cli.electrumserver.as_deref(), Some("10.0.0.2:50001"));
         assert_eq!(cli.conf, Some(PathBuf::from("my.conf")));
         assert_eq!(cli.rpcconnect.as_deref(), Some("10.0.0.1"));
         assert_eq!(cli.rpcport, Some(18443));
@@ -324,6 +343,7 @@ mod tests {
         assert!(parse(&["--intervalsys", "0"]).is_err());
         assert!(parse(&["--rpcclienttimeout", "-1"]).is_err());
         assert!(parse(&["--intervalredraw", "-1"]).is_err());
+        assert!(parse(&["--electrumserver", "127.0.0.1"]).is_err());
     }
 
     #[test]
@@ -352,6 +372,7 @@ mod tests {
             "--rpcuser",
             "--rpcpassword",
             "--rpcport",
+            "--electrumserver",
             "--intervalsys",
             "--intervalrpc",
             "--intervalredraw",
@@ -373,6 +394,7 @@ mod tests {
             "RPCUSER",
             "RPCPASSWORD",
             "RPCPORT",
+            "ELECTRUMSERVER",
             "INTERVALSYS",
             "INTERVALRPC",
             "INTERVALREDRAW",
@@ -386,6 +408,7 @@ mod tests {
             DEFAULT_RPCCONNECT.to_owned(),
             DEFAULT_RPCCLIENTTIMEOUT.to_string(),
             DEFAULT_RPCPORT.to_string(),
+            DEFAULT_ELECTRUMSERVER.to_owned(),
             DEFAULT_INTERVALSYS.to_string(),
             DEFAULT_INTERVALRPC.to_string(),
             DEFAULT_INTERVALREDRAW.to_string(),

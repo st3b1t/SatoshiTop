@@ -46,7 +46,8 @@ impl Tab {
         Tab::ALL.into_iter().filter(|t| !Tab::FIXED.contains(t))
     }
 
-    /// Pages off unless turned on in `[pages]`: not written yet.
+    /// Pages off unless turned on in `[pages]`: Electrum needs a server,
+    /// Tor is not written yet.
     pub const OFF_BY_DEFAULT: [Tab; 2] = [Tab::Electrum, Tab::Tor];
 
     /// The name of the page in `[pages]`: its label in lowercase, and

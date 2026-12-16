@@ -3,6 +3,10 @@
 pub mod blocks;
 pub mod cpu;
 pub mod disks;
+pub mod electrum_chaintip;
+pub mod electrum_fees;
+pub mod electrum_peers;
+pub mod electrum_server;
 pub mod fees;
 pub mod mempool;
 pub mod network;

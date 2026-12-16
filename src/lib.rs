@@ -6,6 +6,7 @@
 pub mod app;
 pub mod bitcoin;
 pub mod config;
+pub mod electrum;
 pub mod system;
 pub mod tests;
 pub mod ui;

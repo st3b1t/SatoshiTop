@@ -5,6 +5,7 @@ pub mod colors;
 pub mod console;
 pub mod dashboard;
 pub mod device;
+pub mod electrum;
 pub mod menu;
 pub mod panels;
 pub mod settings;
@@ -169,7 +170,8 @@ pub fn panel_count(tab: Tab, layout: &Layout) -> usize {
     match tab {
         Tab::Dashboard => layout.on_cells().len(),
         Tab::Settings => settings::TITLES.len(),
-        Tab::Electrum | Tab::Tor | Tab::About => 0,
+        Tab::Electrum => electrum::TITLES.len(),
+        Tab::Tor | Tab::About => 0,
     }
 }
 
@@ -182,7 +184,8 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
             .map(|(_, r)| r)
             .collect(),
         Tab::Settings => settings::panel_rects(page, state).to_vec(),
-        Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
+        Tab::Electrum => electrum::panel_rects(page).to_vec(),
+        Tab::Tor | Tab::About => Vec::new(),
     }
 }
 
@@ -193,7 +196,8 @@ pub fn panel_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
     match tab {
         Tab::Dashboard => layout.on_cells().iter().position(|c| c.title == title),
         Tab::Settings => settings::TITLES.iter().position(|&t| t == title),
-        Tab::Electrum | Tab::Tor | Tab::About => None,
+        Tab::Electrum => electrum::TITLES.iter().position(|&t| t == title),
+        Tab::Tor | Tab::About => None,
     }
 }
 
@@ -226,7 +230,8 @@ fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
             }
         }
         Tab::Settings => settings::render_panel(frame, page, i, state),
-        Tab::Electrum | Tab::Tor | Tab::About => {}
+        Tab::Electrum => electrum::render_panel(frame, page, i, state),
+        Tab::Tor | Tab::About => {}
     }
 }
 
@@ -258,15 +263,8 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     }
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
+        Tab::Electrum => electrum::render(frame, page, state),
         // Not written yet.
-        Tab::Electrum => render_centered(
-            frame,
-            page,
-            &[
-                "TODO".to_owned(),
-                "monitoring electrum server via rpc".to_owned(),
-            ],
-        ),
         Tab::Tor => render_centered(
             frame,
             page,
@@ -367,11 +365,8 @@ mod tests {
         let about_border = format!("┌{}┐", "─".repeat(78));
         for (tab, first_row, texts) in [
             (Tab::Settings, "┌Options─", &["rpcconnect"][..]),
-            (
-                Tab::Electrum,
-                "┌",
-                &["TODO", "monitoring electrum server via rpc"],
-            ),
+            // Empty panels before the first snapshot.
+            (Tab::Electrum, "┌ChainTip─", &["Server", "Fees", "Peers"]),
             (Tab::Tor, "┌", &["TODO", "monitoring tor via rpc"]),
             // The About page has no title.
             (Tab::About, about_border.as_str(), &["author: st3b1t"]),

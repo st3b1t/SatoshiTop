@@ -32,6 +32,8 @@ pub const DEFAULT_CONF: &str = ".satoprc";
 pub const DEFAULT_RPCCONNECT: &str = "127.0.0.1";
 /// Default JSON-RPC port of the Bitcoin node (mainnet).
 pub const DEFAULT_RPCPORT: u16 = 8332;
+/// Default address of the Electrum server: its plain TCP port.
+pub const DEFAULT_ELECTRUMSERVER: &str = "127.0.0.1:50001";
 /// Default HTTP timeout, in milliseconds.
 pub const DEFAULT_RPCCLIENTTIMEOUT: u64 = 5000;
 /// Default refresh interval of the system panels, in milliseconds.
@@ -63,6 +65,8 @@ pub struct Config {
     pub rpcuser: Option<String>,
     #[serde(serialize_with = "mask_secret")]
     pub rpcpassword: Option<String>,
+    /// Address of the Electrum server, `host:port`, already checked.
+    pub electrumserver: String,
     /// Refresh interval of the system panels, in milliseconds (never 0).
     pub intervalsys: u64,
     /// Refresh interval of the Bitcoin panels, in milliseconds (never 0).
@@ -85,7 +89,7 @@ pub struct Config {
     pub layout: Layout,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
-    pub sources: [Source; 12],
+    pub sources: [Source; 13],
     /// Where the path of the configuration file comes from: the default,
     /// `CONF` or `--conf` (never the file itself).
     #[serde(skip)]
@@ -93,13 +97,14 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 12] = [
+pub const OPTIONS: [&str; 13] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
     "rpccookiefile",
     "rpcuser",
     "rpcpassword",
+    "electrumserver",
     "intervalsys",
     "intervalrpc",
     "intervalredraw",
@@ -167,6 +172,7 @@ impl Config {
             (cli.rpccookiefile.is_some(), file.rpccookiefile.is_some()),
             (cli.rpcuser.is_some(), file.rpcuser.is_some()),
             (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
+            (cli.electrumserver.is_some(), file.electrumserver.is_some()),
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
@@ -192,6 +198,11 @@ impl Config {
             rpccookiefile: cli.rpccookiefile.clone().or(file.rpccookiefile),
             rpcuser: cli.rpcuser.clone().or(file.rpcuser),
             rpcpassword: cli.rpcpassword.clone().or(file.rpcpassword),
+            electrumserver: cli
+                .electrumserver
+                .clone()
+                .or(file.electrumserver)
+                .unwrap_or_else(|| DEFAULT_ELECTRUMSERVER.to_owned()),
             intervalsys: cli
                 .intervalsys
                 .or(file.intervalsys)
@@ -230,6 +241,7 @@ impl Config {
             self.rpcpassword
                 .as_ref()
                 .map_or_else(unset, |_| "***".to_owned()),
+            self.electrumserver.clone(),
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
             self.intervalredraw.to_string(),
@@ -290,7 +302,10 @@ impl Config {
             let expected = format!("the {} page is off in [pages]", show.tab.name());
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
-        if show.tab == crate::ui::menu::Tab::Dashboard && !self.layout.is_on(show.panel) {
+        let dashboard_panel = show
+            .panel
+            .filter(|_| show.tab == crate::ui::menu::Tab::Dashboard);
+        if dashboard_panel.is_some_and(|panel| !self.layout.is_on(panel)) {
             let expected = format!("{show} is off in [layout]");
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
@@ -444,6 +459,34 @@ pub(crate) fn parse_port(value: &str, source: &str) -> Result<u16, ConfigError> 
         .ok_or_else(|| invalid("rpcport", value, source, "expected a port number (1-65535)"))
 }
 
+/// Parses the address of the Electrum server: `host:port`, with an IPv6
+/// address between brackets (`[::1]:50001`) and a port from 1 to 65535.
+pub fn parse_server(value: &str, source: &str) -> Result<String, ConfigError> {
+    let error = || {
+        invalid(
+            "electrumserver",
+            value,
+            source,
+            "expected host:port, such as 127.0.0.1:50001",
+        )
+    };
+    let (host, port) = value.rsplit_once(':').ok_or_else(error)?;
+    let bare = match host.strip_prefix('[') {
+        Some(inner) => inner.strip_suffix(']').ok_or_else(error)?,
+        None => host,
+    };
+    let bracketed = bare.len() != host.len();
+    let host_ok = !bare.is_empty()
+        && !bare.chars().any(char::is_whitespace)
+        && (bracketed || !bare.contains(':'));
+    let port_ok = port.parse::<u16>().is_ok_and(|p| p > 0);
+    if host_ok && port_ok {
+        Ok(value.to_owned())
+    } else {
+        Err(error())
+    }
+}
+
 /// Parses a timeout in milliseconds (0 disables it).
 pub(crate) fn parse_timeout(value: &str, source: &str) -> Result<u64, ConfigError> {
     value.parse::<u64>().map_err(|_| {
@@ -524,8 +567,62 @@ mod tests {
         assert_eq!(config.rpccookiefile, None);
         assert_eq!(config.rpcuser, None);
         assert_eq!(config.rpcpassword, None);
+        assert_eq!(config.electrumserver, "127.0.0.1:50001");
         assert_eq!(config.tty, None);
         assert!(!config.verbose);
+    }
+
+    #[test]
+    fn electrumserver_from_the_file_and_the_command_line() {
+        let file = FileValues {
+            electrumserver: Some("10.0.0.2:50001".into()),
+            ..FileValues::default()
+        };
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(config.electrumserver, "10.0.0.2:50001");
+        let cli = Cli {
+            electrumserver: Some("[::1]:60001".into()),
+            ..Cli::default()
+        };
+        let config = Config::merge(&cli, Some(&file), home());
+        assert_eq!(config.electrumserver, "[::1]:60001");
+        let setting = config
+            .settings()
+            .into_iter()
+            .find(|s| s.option == "electrumserver")
+            .unwrap();
+        assert_eq!(setting.value, "[::1]:60001");
+        assert_eq!(setting.source, Source::CommandLine);
+    }
+
+    #[test]
+    fn electrumserver_must_be_host_and_port() {
+        for good in [
+            "127.0.0.1:50001",
+            "electrs.local:50001",
+            "[::1]:50001",
+            "[fe80::1]:1",
+        ] {
+            assert_eq!(parse_server(good, "x"), Ok(good.to_owned()), "{good}");
+        }
+        for bad in [
+            "",
+            "127.0.0.1",
+            "127.0.0.1:",
+            ":50001",
+            "127.0.0.1:0",
+            "127.0.0.1:70000",
+            "::1:50001",
+            "[::1:50001",
+            "[]:50001",
+            "my host:50001",
+        ] {
+            assert!(parse_server(bad, "x").is_err(), "{bad:?}");
+        }
+        assert_eq!(
+            parse_server("nope", "in f").unwrap_err().to_string(),
+            "invalid electrumserver 'nope' in f: expected host:port, such as 127.0.0.1:50001"
+        );
     }
 
     #[test]
@@ -627,8 +724,22 @@ mod tests {
             check("ram", true).unwrap_err().to_string(),
             "invalid show 'ram' from environment: ram is off in [layout]"
         );
-        assert!(check("cpu", false).is_ok() && check("about", false).is_ok());
-        // Electrum and Tor have no panels, so --show cannot name them.
+        assert_eq!(
+            check("settings", false).unwrap_err().to_string(),
+            "invalid show 'settings' from command line: the settings page is off in [pages]"
+        );
+        // Electrum is off by default, its page and its panels alike.
+        for name in ["electrum", "electrum_fees"] {
+            assert_eq!(
+                check(name, false).unwrap_err().to_string(),
+                format!(
+                    "invalid show '{name}' from command line: the electrum page is off in [pages]"
+                )
+            );
+        }
+        for name in ["cpu", "dashboard", "about"] {
+            assert!(check(name, false).is_ok(), "{name}");
+        }
         assert!(defaults().check_show().is_ok());
     }
 

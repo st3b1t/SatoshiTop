@@ -1,42 +1,54 @@
-//! The panel `satop` starts on, filling its page, or the About page:
-//! `--show PANEL`.
+//! The page `satop` starts on, whole or with one of its panels filling it:
+//! `--show PAGE` or `--show PANEL`.
 //!
-//! Panels are named by their title in lowercase without spaces (`mempool`,
-//! `nodeinfo`, `options`); each name is unique, and gives its page too.
-//! `about` names the About page, which has no panels.
+//! A page is named as in `[pages]` (`dashboard`, `electrum`, `settings`,
+//! `about`). A panel is named by its title in lowercase without spaces, after
+//! the prefix of its page: none on the dashboard and on Settings (`mempool`,
+//! `options`), `electrum_` on the Electrum page (`electrum_server`). Each name
+//! is unique, and gives its page too.
 
 use std::fmt;
 
 use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
-use crate::ui::{dashboard, settings};
+use crate::ui::{dashboard, electrum, settings};
 
-/// A panel to start on, and the page it is on; for the About page, its
-/// title.
+/// A page to start on, whole or with one of its panels filling it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Show {
     pub tab: Tab,
-    /// The title of the panel, as it draws it, or `About`.
-    pub panel: &'static str,
+    /// The title of the panel, as it draws it; `None` for the whole page.
+    pub panel: Option<&'static str>,
 }
 
 pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
     match tab {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
         Tab::Settings => settings::TITLES.to_vec(),
-        Tab::Electrum | Tab::Tor | Tab::About => Vec::new(),
+        Tab::Electrum => electrum::TITLES.to_vec(),
+        Tab::Tor | Tab::About => Vec::new(),
     }
 }
 
-/// The name of a panel: its title in lowercase, without spaces.
+/// What the names of the panels of `tab` start with.
+fn prefix(tab: Tab) -> &'static str {
+    match tab {
+        Tab::Electrum => "electrum_",
+        Tab::Dashboard | Tab::Tor | Tab::Settings | Tab::About => "",
+    }
+}
+
+/// The name of a panel: its title in lowercase, without spaces, as in
+/// `[layout]`.
 pub fn panel_name(title: &str) -> String {
     title.to_lowercase().replace(' ', "")
 }
 
 /// The names `--show` accepts, in the order of [`all`], for the shell
 /// completion; a test keeps them equal to the names of [`all`].
-pub const NAMES: [&str; 17] = [
+pub const NAMES: [&str; 24] = [
+    "dashboard",
     "cpu",
     "network",
     "ram",
@@ -50,48 +62,54 @@ pub const NAMES: [&str; 17] = [
     "blocks",
     "peers",
     "nodeaddress",
+    "electrum",
+    "electrum_chaintip",
+    "electrum_server",
+    "electrum_fees",
+    "electrum_peers",
+    "settings",
     "options",
     "pages",
     "layout",
     "about",
 ];
 
-/// What `--show` accepts on `tab`: its panels, or the About page itself.
-fn shown_titles(tab: Tab) -> Vec<&'static str> {
-    match tab {
-        Tab::About => vec![tab.label()],
-        tab => panel_titles(tab),
-    }
-}
-
-/// Every value `--show` accepts, with its page, in menu order.
+/// Every value `--show` accepts, in menu order: each page, then its
+/// panels. Tor is left out, being empty.
 pub fn all() -> Vec<Show> {
     Tab::ALL
         .into_iter()
+        .filter(|&tab| tab != Tab::Tor)
         .flat_map(|tab| {
-            shown_titles(tab)
-                .into_iter()
-                .map(move |panel| Show { tab, panel })
+            let page = Show { tab, panel: None };
+            let panels = panel_titles(tab).into_iter().map(move |title| Show {
+                tab,
+                panel: Some(title),
+            });
+            std::iter::once(page).chain(panels)
         })
         .collect()
 }
 
-/// Parses the name of a panel, or `about`, in any case.
+/// Parses the name of a page or of a panel, in any case.
 pub fn parse(value: &str) -> Result<Show, String> {
     let name = value.trim().to_lowercase();
     all()
         .into_iter()
-        .find(|show| panel_name(show.panel) == name)
+        .find(|show| show.to_string() == name)
         .ok_or_else(|| {
             let names: Vec<String> = all().iter().map(ToString::to_string).collect();
             format!("expected a panel or a page: {}", names.join(", "))
         })
 }
 
-/// The name of the panel.
+/// The name of the panel, or of the page.
 impl fmt::Display for Show {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&panel_name(self.panel))
+        match self.panel {
+            Some(title) => write!(f, "{}{}", prefix(self.tab), panel_name(title)),
+            None => f.write_str(self.tab.name()),
+        }
     }
 }
 
@@ -108,33 +126,60 @@ mod tests {
 
     #[test]
     fn a_panel_gives_its_page() {
-        let show = |tab, panel| Ok(Show { tab, panel });
+        let show = |tab, panel| {
+            Ok(Show {
+                tab,
+                panel: Some(panel),
+            })
+        };
         assert_eq!(parse("mempool"), show(Tab::Dashboard, "Mempool"));
         assert_eq!(parse(" NodeInfo "), show(Tab::Dashboard, "NodeInfo"));
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
-        // The About page has no panels: it is shown whole.
-        assert_eq!(parse("About"), show(Tab::About, "About"));
+        assert_eq!(parse("Electrum_Server"), show(Tab::Electrum, "Server"));
+        assert_eq!(parse("electrum_chaintip"), show(Tab::Electrum, "ChainTip"));
+    }
+
+    #[test]
+    fn a_page_is_shown_whole() {
+        for (value, tab) in [
+            ("dashboard", Tab::Dashboard),
+            ("Electrum", Tab::Electrum),
+            ("settings", Tab::Settings),
+            ("about", Tab::About),
+        ] {
+            assert_eq!(parse(value), Ok(Show { tab, panel: None }), "{value}");
+        }
     }
 
     #[test]
     fn written_back_as_given() {
-        for value in ["mempool", "nodeaddress", "options", "about"] {
+        for value in [
+            "mempool",
+            "nodeaddress",
+            "options",
+            "electrum_fees",
+            "electrum",
+            "settings",
+            "about",
+        ] {
             assert_eq!(parse(value).unwrap().to_string(), value);
         }
     }
 
     #[test]
-    fn pages_and_wrong_names_are_errors() {
+    fn wrong_names_are_errors() {
         let err = parse("mempol").unwrap_err();
         assert!(
-            err.starts_with("expected a panel or a page: cpu, "),
+            err.starts_with("expected a panel or a page: dashboard, cpu, "),
             "{err}"
         );
         assert!(
-            err.contains("nodeinfo") && err.ends_with("options, pages, layout, about"),
+            err.contains("electrum, electrum_chaintip, electrum_server, ")
+                && err.ends_with("settings, options, pages, layout, about"),
             "{err}"
         );
-        for value in ["dashboard", "settings", "tor", "dashboard/mempool", ""] {
+        // Electrum panels only with their prefix; Tor has nothing to show.
+        for value in ["server", "electrum_latency", "tor", "dashboard/mempool", ""] {
             assert!(parse(value).is_err(), "{value}");
         }
     }
