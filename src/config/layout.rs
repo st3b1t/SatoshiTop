@@ -20,8 +20,8 @@ use serde::{Serialize, Serializer};
 
 use super::show::panel_name;
 use super::{ConfigError, invalid, parse_bool};
+use crate::ui::bitcoin::nodeaddress;
 use crate::ui::dashboard::{self, Cell, GRID_COLS, GRID_ROWS, PANELS};
-use crate::ui::panels;
 
 /// A panel of the dashboard, its cell on the grid and whether it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,7 +83,7 @@ impl Layout {
     pub fn address(&self) -> Option<Cell> {
         self.slots
             .iter()
-            .find(|s| s.on && s.cell.title == panels::nodeaddress::TITLE)
+            .find(|s| s.on && s.cell.title == nodeaddress::TITLE)
             .map(|s| s.cell)
     }
 
@@ -175,7 +175,7 @@ fn parse_slot(
             GRID_COLS - 1
         )));
     }
-    if title == panels::nodeaddress::TITLE {
+    if title == nodeaddress::TITLE {
         if row != GRID_ROWS || rows != 1 {
             return Err(error(&format!(
                 "{name} sits on row {GRID_ROWS}, below the grid, with height 1"

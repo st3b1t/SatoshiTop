@@ -1,14 +1,15 @@
 //! Terminal UI: layout and panels. Views are pure functions of the app state.
 
 pub mod about;
+pub mod bitcoin;
 pub mod colors;
 pub mod console;
 pub mod dashboard;
 pub mod device;
 pub mod electrum;
 pub mod menu;
-pub mod panels;
 pub mod settings;
+pub mod system;
 pub mod widgets;
 
 use ratatui::Frame;

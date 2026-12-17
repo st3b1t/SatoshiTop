@@ -1,8 +1,13 @@
 //! The Electrum page: the state of the Electrum server. On the left
 //! ChainTip above Server, on the right Fees above Peers.
 //!
-//! The panels are in `ui::panels::electrum_*`; the colors and helpers they
+//! The panels are in its submodules; the colors and helpers they
 //! share are here.
+
+pub mod chaintip;
+pub mod fees;
+pub mod peers;
+pub mod server;
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -13,16 +18,10 @@ use ratatui::widgets::Paragraph;
 use crate::app::AppState;
 use crate::bitcoin::rpc::RpcError;
 use crate::electrum::snapshot::ElectrumSnapshot;
-use crate::ui::panels::{electrum_chaintip, electrum_fees, electrum_peers, electrum_server};
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 /// The titles of the panels of the page, in the order of the arrows.
-pub const TITLES: [&str; 4] = [
-    electrum_chaintip::TITLE,
-    electrum_server::TITLE,
-    electrum_fees::TITLE,
-    electrum_peers::TITLE,
-];
+pub const TITLES: [&str; 4] = [chaintip::TITLE, server::TITLE, fees::TITLE, peers::TITLE];
 
 /// Height of the ChainTip panel: its four lines and the border.
 const TIP_HEIGHT: u16 = 6;
@@ -51,10 +50,10 @@ pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
     }
     let snapshot = state.electrum.as_ref();
     match i {
-        0 => electrum_chaintip::render(frame, rect, snapshot, state.node.as_ref()),
-        1 => electrum_server::render(frame, rect, snapshot, &state.electrum_address),
-        2 => electrum_fees::render(frame, rect, snapshot),
-        3 => electrum_peers::render(frame, rect, snapshot),
+        0 => chaintip::render(frame, rect, snapshot, state.node.as_ref()),
+        1 => server::render(frame, rect, snapshot, &state.electrum_address),
+        2 => fees::render(frame, rect, snapshot),
+        3 => peers::render(frame, rect, snapshot),
         _ => {}
     }
 }
@@ -67,10 +66,10 @@ pub const VALUE_COLOR: Color = Color::Green;
 pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
     ("value", Swatch::Text(VALUE_COLOR)),
-    ("banner", Swatch::Text(electrum_server::BANNER_COLOR)),
-    ("behind", Swatch::Text(electrum_chaintip::BEHIND_COLOR)),
-    ("tcp peer", Swatch::Text(electrum_peers::TCP_COLOR)),
-    ("peer", Swatch::Text(electrum_peers::OTHER_COLOR)),
+    ("banner", Swatch::Text(server::BANNER_COLOR)),
+    ("behind", Swatch::Text(chaintip::BEHIND_COLOR)),
+    ("tcp peer", Swatch::Text(peers::TCP_COLOR)),
+    ("peer", Swatch::Text(peers::OTHER_COLOR)),
 ];
 
 /// The snapshot, when the server answered. Otherwise draws the panel empty,

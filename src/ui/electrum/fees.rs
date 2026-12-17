@@ -14,8 +14,8 @@ use crate::bitcoin::snapshot::FEE_TARGETS;
 use crate::electrum::fees::{band_labels, bands, rate_text, sat_per_vb, total_vsize, vsize_text};
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::electrum::types::{FeeBin, MempoolInfo};
+use crate::ui::bitcoin::fees::{BAR_COLOR, PRIORITY_COLOR as TEXT_COLOR};
 use crate::ui::electrum::{answered, field};
-use crate::ui::panels::fees::{BAR_COLOR, PRIORITY_COLOR as TEXT_COLOR};
 use crate::ui::{ERROR_COLOR, panel_block};
 
 pub const TITLE: &str = "Fees";

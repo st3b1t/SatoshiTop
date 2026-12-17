@@ -52,7 +52,7 @@ pub fn priority_row(width: u16) -> Option<String> {
 /// The first bar on the left and its title under it: the gray of the
 /// Disks panel, set apart from the green of the others, on the Linux
 /// console too.
-pub const FIRST_COLOR: Color = super::disks::BAR_COLOR;
+pub const FIRST_COLOR: Color = crate::ui::system::disks::BAR_COLOR;
 /// Colors of the other bars and their titles, and of the text inside them.
 pub const BAR_COLOR: Color = Color::Green;
 pub const TEXT_COLOR: Color = Color::Black;

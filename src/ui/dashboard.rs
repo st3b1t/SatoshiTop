@@ -13,7 +13,7 @@ use ratatui::layout::Rect;
 use crate::app::AppState;
 use crate::config::layout::Layout;
 use crate::ui::panel_block;
-use crate::ui::panels;
+use crate::ui::{bitcoin, system};
 
 pub const GRID_COLS: u16 = 20;
 /// Rows of the grid above the NodeAddress panel.
@@ -46,22 +46,22 @@ pub const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16)
 
 /// The NodeAddress panel: grid row 20, below the grid, at a fixed height
 /// (see [`panel_rect`]); the 14 columns on the right, under Blocks and Peers.
-const NODE_ADDRESS: Cell = cell(panels::nodeaddress::TITLE, GRID_ROWS, 6, 1, 14);
+const NODE_ADDRESS: Cell = cell(bitcoin::nodeaddress::TITLE, GRID_ROWS, 6, 1, 14);
 
 /// Every panel at its default place, in drawing order.
 pub const PANELS: [Cell; 13] = [
-    cell(panels::cpu::TITLE, 0, 0, 6, 8),
-    cell(panels::network::TITLE, 6, 0, 4, 8),
-    cell(panels::ram::TITLE, 0, 8, 6, 4),
-    cell(panels::disks::TITLE, 0, 12, 6, 8),
-    cell(panels::processes::TITLE, 6, 13, 6, 7),
-    cell(panels::temperature::TITLE, 6, 8, 4, 5),
-    cell(panels::nodeinfo::TITLE, 10, 0, 4, 6),
-    cell(panels::fees::TITLE, 10, 6, 4, 7),
-    cell(panels::mempool::TITLE, 14, 0, 5, 6),
-    cell(panels::sysinfo::TITLE, 19, 0, 1, 6),
-    cell(panels::blocks::TITLE, 14, 6, 6, 7),
-    cell(panels::peers::TITLE, 12, 13, 8, 7),
+    cell(system::cpu::TITLE, 0, 0, 6, 8),
+    cell(system::network::TITLE, 6, 0, 4, 8),
+    cell(system::ram::TITLE, 0, 8, 6, 4),
+    cell(system::disks::TITLE, 0, 12, 6, 8),
+    cell(system::processes::TITLE, 6, 13, 6, 7),
+    cell(system::temperature::TITLE, 6, 8, 4, 5),
+    cell(bitcoin::nodeinfo::TITLE, 10, 0, 4, 6),
+    cell(bitcoin::fees::TITLE, 10, 6, 4, 7),
+    cell(bitcoin::mempool::TITLE, 14, 0, 5, 6),
+    cell(system::sysinfo::TITLE, 19, 0, 1, 6),
+    cell(bitcoin::blocks::TITLE, 14, 6, 6, 7),
+    cell(bitcoin::peers::TITLE, 12, 13, 8, 7),
     NODE_ADDRESS,
 ];
 
@@ -106,25 +106,27 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
         return;
     }
     match title {
-        panels::cpu::TITLE => {
-            panels::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
+        system::cpu::TITLE => {
+            system::cpu::render(frame, rect, &state.sys, state.cadence.fast.as_secs_f64())
         }
-        panels::network::TITLE => panels::network::render(frame, rect, &state.sys),
-        panels::ram::TITLE => panels::ram::render(frame, rect, &state.sys, state.linux_console),
-        panels::disks::TITLE => panels::disks::render(frame, rect, &state.sys),
-        panels::processes::TITLE => panels::processes::render(frame, rect, &state.sys),
-        panels::temperature::TITLE => panels::temperature::render(frame, rect, &state.sys),
-        panels::sysinfo::TITLE => panels::sysinfo::render(frame, rect, &state.sys),
-        panels::nodeinfo::TITLE => {
-            panels::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
+        system::network::TITLE => system::network::render(frame, rect, &state.sys),
+        system::ram::TITLE => system::ram::render(frame, rect, &state.sys, state.linux_console),
+        system::disks::TITLE => system::disks::render(frame, rect, &state.sys),
+        system::processes::TITLE => system::processes::render(frame, rect, &state.sys),
+        system::temperature::TITLE => system::temperature::render(frame, rect, &state.sys),
+        system::sysinfo::TITLE => system::sysinfo::render(frame, rect, &state.sys),
+        bitcoin::nodeinfo::TITLE => {
+            bitcoin::nodeinfo::render(frame, rect, state.node.as_ref(), &state.node_address)
         }
-        panels::peers::TITLE => panels::peers::render(frame, rect, state.node.as_ref()),
-        panels::nodeaddress::TITLE => panels::nodeaddress::render(frame, rect, state.node.as_ref()),
-        panels::fees::TITLE => panels::fees::render(frame, rect, state.node.as_ref()),
-        panels::mempool::TITLE => {
-            panels::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
+        bitcoin::peers::TITLE => bitcoin::peers::render(frame, rect, state.node.as_ref()),
+        bitcoin::nodeaddress::TITLE => {
+            bitcoin::nodeaddress::render(frame, rect, state.node.as_ref())
         }
-        panels::blocks::TITLE => panels::blocks::render(
+        bitcoin::fees::TITLE => bitcoin::fees::render(frame, rect, state.node.as_ref()),
+        bitcoin::mempool::TITLE => {
+            bitcoin::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
+        }
+        bitcoin::blocks::TITLE => bitcoin::blocks::render(
             frame,
             rect,
             state.node.as_ref(),

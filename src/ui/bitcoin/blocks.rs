@@ -48,7 +48,7 @@ fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
 
 /// The newest block, first on the left, and its height under it: the color
 /// of the outgoing traffic in the Network panel.
-pub const NEWEST_COLOR: Color = super::network::TX_COLOR;
+pub const NEWEST_COLOR: Color = crate::ui::system::network::TX_COLOR;
 /// The newest block on the Linux console, which has no bright backgrounds:
 /// the text over a bright bar would sit on a darker blue than the bar.
 pub const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;

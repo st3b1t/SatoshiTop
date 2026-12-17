@@ -18,10 +18,8 @@ use crossterm::terminal::{Clear, ClearType};
 use ratatui::backend::IntoCrossterm;
 use ratatui::style::Color as TextColor;
 
-use crate::ui::panels::{
-    blocks, cpu, disks, fees, mempool, network, nodeaddress, nodeinfo, peers, processes, ram,
-    sysinfo, temperature,
-};
+use crate::ui::bitcoin::{blocks, fees, mempool, nodeaddress, nodeinfo, peers};
+use crate::ui::system::{cpu, disks, network, processes, ram, sysinfo, temperature};
 use crate::ui::{self, Palette, Swatch, about, settings};
 
 /// The environment shown in the first line.
