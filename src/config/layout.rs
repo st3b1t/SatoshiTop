@@ -3,8 +3,8 @@
 //!
 //! ```ini
 //! [layout]
-//! cpu = on 0 0 6 8
-//! ram = off 0 8 6 4
+//! cpu = on 0 0 8 16
+//! ram = off 0 16 10 7
 //! ```
 //!
 //! Each key is the name of a panel, as `--show` takes it; its value is `on`
@@ -31,7 +31,7 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// The value of the panel in `[layout]`: `on 0 0 6 8`.
+    /// The value of the panel in `[layout]`: `on 0 0 8 16`.
     pub fn value(&self) -> String {
         let Cell {
             row,
@@ -255,9 +255,9 @@ mod tests {
     fn panels_not_written_keep_their_place() {
         // Cpu and Disks swapped, Ram off.
         let layout = parse_ok(&[
-            ("CPU", "on 0 24 10 16"),
+            ("CPU", "on 0 23 10 17"),
             ("disks", "on  0  0  8  16"),
-            ("ram", "off 0 16 10 8"),
+            ("ram", "off 0 16 10 7"),
         ]);
         assert!(!layout.is_default());
         assert!(!layout.is_on("Ram") && layout.is_on("Cpu"));
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn panels_that_are_off_may_overlap() {
         // Cpu over the place of Ram, which is off.
-        let layout = parse_ok(&[("cpu", "on 0 0 12 24"), ("ram", "off 0 16 12 8")]);
+        let layout = parse_ok(&[("cpu", "on 0 0 8 23"), ("ram", "off 0 16 10 7")]);
         assert!(layout.is_on("Cpu"));
     }
 
@@ -303,14 +303,14 @@ mod tests {
     fn values_need_on_or_off_and_four_numbers() {
         let expected = "expected on|off row column height width";
         assert_eq!(
-            err(&[("cpu", "0 0 6 8")]),
-            format!("invalid layout cpu '0 0 6 8' in f: {expected}")
+            err(&[("cpu", "0 0 8 16")]),
+            format!("invalid layout cpu '0 0 8 16' in f: {expected}")
         );
         for value in [
-            "on 0 0 6",
-            "on 0 0 6 8 1",
-            "maybe 0 0 6 8",
-            "on 0 0 -6 8",
+            "on 0 0 8",
+            "on 0 0 8 16 1",
+            "maybe 0 0 8 16",
+            "on 0 0 -8 16",
             "",
         ] {
             assert!(err(&[("cpu", value)]).ends_with(expected), "{value:?}");
@@ -350,7 +350,7 @@ mod tests {
              rows, 0 to 39"
         );
         // Off, the place is checked all the same.
-        assert!(err(&[("ram", "off 0 16 60 8")]).contains("past row"));
+        assert!(err(&[("ram", "off 0 16 60 7")]).contains("past row"));
     }
 
     #[test]
@@ -360,7 +360,7 @@ mod tests {
             "invalid layout in f: cpu and network overlap at row 12 column 0"
         );
         assert_eq!(
-            err(&[("cpu", "on 0 0 12 18"), ("ram", "on 0 16 12 8")]),
+            err(&[("cpu", "on 0 0 8 18"), ("ram", "on 0 16 10 7")]),
             "invalid layout in f: cpu and ram overlap at row 0 column 16"
         );
     }

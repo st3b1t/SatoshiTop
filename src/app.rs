@@ -704,7 +704,7 @@ mod tests {
 
     #[test]
     fn the_arrows_skip_the_panels_that_are_off() {
-        let entries = [("ram".to_owned(), "off 0 16 12 8".to_owned())];
+        let entries = [("ram".to_owned(), "off 0 16 10 7".to_owned())];
         let mut state = AppState::for_tests();
         state.layout = crate::config::layout::parse(&entries, "in test").unwrap();
         state.move_focus(true);

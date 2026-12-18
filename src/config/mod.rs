@@ -706,7 +706,7 @@ mod tests {
 
     #[test]
     fn show_must_name_a_page_and_a_panel_that_are_on() {
-        let text = "[pages]\nsettings = off\n[layout]\nram = off 0 16 12 8\n";
+        let text = "[pages]\nsettings = off\n[layout]\nram = off 0 16 10 7\n";
         let file = file::parse(text, Path::new("f")).unwrap();
         let check = |name: &str, from_env: bool| {
             let cli = Cli {
@@ -766,7 +766,7 @@ mod tests {
             (config.pages_source(), config.layout_source()),
             (Source::File, Source::Default)
         );
-        let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 12 8\n";
+        let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 10 7\n";
         let file = file::parse(text, Path::new("f")).unwrap();
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.pages.names(), "dashboard tor settings");
@@ -776,7 +776,7 @@ mod tests {
             (Source::File, Source::File)
         );
         let json = config.verbose_json();
-        assert!(json.contains(r#""ram": "off 0 16 12 8""#), "{json}");
+        assert!(json.contains(r#""ram": "off 0 16 10 7""#), "{json}");
         assert!(json.contains(r#""tor","#), "{json}");
     }
 

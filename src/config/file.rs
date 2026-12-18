@@ -263,7 +263,7 @@ mod tests {
              [pages]\n\
              tor = on ; comment\n\
              [layout]\n\
-             ram = off 0 8 6 4 # comment\n",
+             ram = off 0 16 10 7 # comment\n",
         );
         assert_eq!(values.rpcport, Some(8333));
         let pages = values.pages.unwrap();
@@ -272,7 +272,7 @@ mod tests {
         // Without the sections, nothing is set.
         assert_eq!(parse_ok("rpcport = 8333\n").pages, None);
         let err = parse(
-            "[layout]\ncpuu = on 0 0 6 8\n",
+            "[layout]\ncpuu = on 0 0 8 16\n",
             Path::new("/home/u/.satoprc"),
         )
         .unwrap_err()

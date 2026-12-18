@@ -171,8 +171,8 @@ cell, its height and its width, in cells. These are the defaults:
 [layout]
 cpu         = on 0  0  8  16
 network     = on 8  0  8  16
-ram         = on 0  16 10 8
-disks       = on 0  24 10 16
+ram         = on 0  16 10 7
+disks       = on 0  23 10 17
 processes   = on 10 26 12 14
 temperature = on 10 16 6  10
 nodeinfo    = on 16 0  8  12
@@ -196,9 +196,9 @@ For example, Cpu and Disks swapped and Ram off, its place left empty:
 
 ```ini
 [layout]
-cpu   = on  0 24 10 16
+cpu   = on  0 23 10 17
 disks = on  0 0  8  16
-ram   = off 0 16 10 8
+ram   = off 0 16 10 7
 ```
 
 ### Rules of the sections

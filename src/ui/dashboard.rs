@@ -22,7 +22,7 @@ pub const PANELS: [Cell; 13] = [
     cell(system::cpu::TITLE, 0, 0, 8, 16),
     cell(system::network::TITLE, 8, 0, 8, 16),
     cell(system::ram::TITLE, 0, 16, 10, 7),
-    cell(system::disks::TITLE, 0, 23, 10, 18),
+    cell(system::disks::TITLE, 0, 23, 10, 17),
     cell(system::processes::TITLE, 10, 26, 12, 14),
     cell(system::temperature::TITLE, 10, 16, 6, 10),
     cell(bitcoin::nodeinfo::TITLE, 16, 0, 8, 12),
@@ -109,8 +109,8 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 40, 7)),
                 ("Network", r(0, 7, 40, 7)),
-                ("Ram", r(40, 0, 20, 9)),
-                ("Disks", r(60, 0, 40, 9)),
+                ("Ram", r(40, 0, 17, 9)),
+                ("Disks", r(57, 0, 43, 9)),
                 ("Processes", r(65, 9, 35, 10)),
                 ("Temperature", r(40, 9, 25, 5)),
                 ("NodeInfo", r(0, 14, 30, 7)),
@@ -159,8 +159,8 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 32, 4)),
                 ("Network", r(0, 4, 32, 5)),
-                ("Ram", r(32, 0, 16, 6)),
-                ("Disks", r(48, 0, 32, 6)),
+                ("Ram", r(32, 0, 14, 6)),
+                ("Disks", r(46, 0, 34, 6)),
                 ("Processes", r(52, 6, 28, 7)),
                 ("Temperature", r(32, 6, 20, 3)),
                 ("NodeInfo", r(0, 9, 24, 5)),
@@ -182,8 +182,8 @@ mod tests {
             [
                 ("Cpu", r(0, 0, 16, 3)),
                 ("Network", r(0, 3, 16, 3)),
-                ("Ram", r(16, 0, 8, 3)),
-                ("Disks", r(24, 0, 16, 3)),
+                ("Ram", r(16, 0, 7, 3)),
+                ("Disks", r(23, 0, 17, 3)),
                 ("Processes", r(26, 3, 14, 5)),
                 ("Temperature", r(16, 3, 10, 3)),
                 ("NodeInfo", r(0, 6, 12, 3)),
@@ -233,8 +233,8 @@ mod tests {
     fn panels_that_are_off_leave_their_place_empty() {
         // Ram off, Cpu and Disks swapped.
         let layout = layout(&[
-            ("ram", "off 0 16 10 8"),
-            ("cpu", "on 0 24 10 16"),
+            ("ram", "off 0 16 10 7"),
+            ("cpu", "on 0 23 10 17"),
             ("disks", "on 0 0 8 16"),
         ]);
         let area = Rect::new(0, 0, 100, 36);
@@ -242,7 +242,7 @@ mod tests {
         let titles: Vec<&str> = rects.iter().map(|(t, _)| *t).collect();
         assert_eq!(&titles[..3], ["Disks", "Cpu", "Network"]);
         assert_eq!(rects[0].1, Rect::new(0, 0, 40, 7));
-        assert_eq!(rects[1].1, Rect::new(60, 0, 40, 9));
+        assert_eq!(rects[1].1, Rect::new(57, 0, 43, 9));
         let mut state = AppState::for_tests();
         state.layout = layout;
         // The menu takes the first row: the page is 100x36, as `area`.
@@ -254,7 +254,7 @@ mod tests {
             .unwrap()
             .chars()
             .skip(40)
-            .take(20)
+            .take(17)
             .collect();
         assert_eq!(row.trim(), "", "{screen}");
     }
@@ -262,9 +262,9 @@ mod tests {
     #[test]
     fn panels_never_overlap_with_panels_off_and_gaps() {
         let layouts = [
-            layout(&[("cpu", "on 0 0 12 24"), ("ram", "off 0 16 12 8")]),
+            layout(&[("cpu", "on 0 0 8 23"), ("ram", "off 0 16 10 7")]),
             layout(&[
-                ("mempool", "off 24 0 10 12"),
+                ("mempool", "off 24 0 11 12"),
                 ("nodeaddress", "on 36 0 4 40"),
             ]),
             layout(&[
