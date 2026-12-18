@@ -103,6 +103,17 @@ pub struct TempSample {
     pub main: Option<f64>,
     /// Hottest CPU sensor.
     pub max: Option<f64>,
+    /// What `main` measures; `None` without sensors.
+    pub source: Option<TempSource>,
+}
+
+/// What the main CPU temperature measures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TempSource {
+    /// The package sensor (`Package id`, `Tctl`, `Tdie`).
+    Package,
+    /// The average of the CPU sensors.
+    Average,
 }
 
 /// Something that reads the system metrics.

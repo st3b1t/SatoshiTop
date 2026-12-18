@@ -1,4 +1,4 @@
-//! Mempool panel: the details, then a usage bar and its axis.
+//! Mempool panel: the details, a blank line, then a usage bar and its axis.
 
 use malevich::{Align, Bars, Color, Plot, Text};
 use ratatui::Frame;
@@ -103,6 +103,19 @@ fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'stati
         .collect()
 }
 
+/// Rows of the bar and of its axis, under the text.
+const BAR_ROWS: u16 = 3;
+
+/// The rows of text and of the blank line before the bar, out of `height`
+/// inside the border with `lines` lines of text: the bar and its axis come
+/// first, then the text, and the blank line only when every line fits.
+fn text_and_gap(lines: usize, height: u16) -> (u16, u16) {
+    let room = height.saturating_sub(BAR_ROWS);
+    let text = u16::try_from(lines).unwrap_or(u16::MAX).min(room);
+    let gap = u16::from(text > 0 && room > text);
+    (text, gap)
+}
+
 pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, linux_console: bool) {
     let Some(snapshot) = snapshot.filter(|s| s.connection_error().is_none()) else {
         frame.render_widget(panel_block(TITLE), area);
@@ -124,14 +137,14 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
     if inner.height == 0 || inner.width == 0 {
         return;
     }
-    // The text at the top, the bar and its axis right under it. On a short
-    // panel the bar and the axis stay, and the last lines of text go.
+    // The text at the top, a blank line, the bar and its axis. On a short
+    // panel the bar and the axis stay, the blank line goes first, then the
+    // last lines of text.
     let lines = styled_lines(mempool);
-    let text_rows = u16::try_from(lines.len())
-        .unwrap_or(u16::MAX)
-        .min(inner.height.saturating_sub(3));
-    let [text, bar, scale, _] = Layout::vertical([
+    let (text_rows, gap) = text_and_gap(lines.len(), inner.height);
+    let [text, _, bar, scale, _] = Layout::vertical([
         Constraint::Length(text_rows),
+        Constraint::Length(gap),
         Constraint::Length(1),
         Constraint::Length(2),
         Constraint::Fill(1),
@@ -183,6 +196,19 @@ mod tests {
                 (" 8.0 BTC", None),
             ]
         );
+    }
+
+    #[test]
+    fn the_blank_line_goes_before_the_text() {
+        // Four lines of text: the bar and its axis take 3 rows.
+        assert_eq!(text_and_gap(4, 8), (4, 1));
+        assert_eq!(text_and_gap(4, 12), (4, 1));
+        // 100x37: 7 rows inside the border, no room for the blank line.
+        assert_eq!(text_and_gap(4, 7), (4, 0));
+        assert_eq!(text_and_gap(4, 5), (2, 0));
+        assert_eq!(text_and_gap(4, 3), (0, 0));
+        assert_eq!(text_and_gap(4, 0), (0, 0));
+        assert_eq!(text_and_gap(0, 10), (0, 0));
     }
 
     #[test]

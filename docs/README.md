@@ -29,6 +29,12 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Starting on a panel](ui.md#starting-on-a-panel): `satop --show mempool`
 - [Panels](ui.md#panels): a picture of each panel and what it shows
 
+## [Electrum](electrum.md)
+
+- [Configuration](electrum.md#configuration): turning the page on, the values of `electrumserver`
+- [Panels](electrum.md#panels): what each panel of the Electrum page shows
+- [Electrum protocol: 1.4, 1.6 and 1.7](electrum-protocol.md): what changes between versions
+
 ## [Showing satop on the machine's console](console.md)
 
 - [With --tty](console.md#with---tty): `satop --tty /dev/tty1`

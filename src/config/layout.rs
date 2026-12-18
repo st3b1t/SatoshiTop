@@ -20,8 +20,8 @@ use serde::{Serialize, Serializer};
 
 use super::show::panel_name;
 use super::{ConfigError, invalid, parse_bool};
-use crate::ui::bitcoin::nodeaddress;
-use crate::ui::dashboard::{self, Cell, GRID_COLS, GRID_ROWS, PANELS};
+use crate::ui::dashboard::PANELS;
+use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
 
 /// A panel of the dashboard, its cell on the grid and whether it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl Layout {
     }
 
     /// The panels that are on, in reading order of the grid: by row, then
-    /// by column. NodeAddress, below the grid, comes last.
+    /// by column.
     pub fn on_cells(&self) -> Vec<Cell> {
         let mut cells: Vec<Cell> = self.slots.iter().filter(|s| s.on).map(|s| s.cell).collect();
         cells.sort_by_key(|c| (c.row, c.col));
@@ -76,15 +76,6 @@ impl Layout {
 
     pub fn is_on(&self, title: &str) -> bool {
         self.slots.iter().any(|s| s.on && s.cell.title == title)
-    }
-
-    /// The cell of NodeAddress when it is on: it then takes its fixed
-    /// height below the grid.
-    pub fn address(&self) -> Option<Cell> {
-        self.slots
-            .iter()
-            .find(|s| s.on && s.cell.title == nodeaddress::TITLE)
-            .map(|s| s.cell)
     }
 
     /// Whether this is the layout of [`PANELS`], every panel on.
@@ -175,22 +166,15 @@ fn parse_slot(
             GRID_COLS - 1
         )));
     }
-    if title == nodeaddress::TITLE {
-        if row != GRID_ROWS || rows != 1 {
-            return Err(error(&format!(
-                "{name} sits on row {GRID_ROWS}, below the grid, with height 1"
-            )));
-        }
-    } else if u32::from(row) + u32::from(rows) > u32::from(GRID_ROWS) {
+    if u32::from(row) + u32::from(rows) > u32::from(GRID_ROWS) {
         return Err(error(&format!(
-            "past row {}: the grid has {GRID_ROWS} rows, 0 to {}; row {GRID_ROWS} is \
-             only for nodeaddress",
+            "past row {}: the grid has {GRID_ROWS} rows, 0 to {}",
             u32::from(row) + u32::from(rows) - 1,
             GRID_ROWS - 1
         )));
     }
     Ok(Slot {
-        cell: dashboard::cell(title, row, col, rows, cols),
+        cell: gridset::cell(title, row, col, rows, cols),
         on,
     })
 }
@@ -255,7 +239,6 @@ mod tests {
         assert_eq!(parse_ok(&[]), layout);
         // Every panel on; their reading order is checked with the dashboard.
         assert_eq!(names(&layout).len(), PANELS.len());
-        assert_eq!(layout.address().map(|c| c.col), Some(6));
     }
 
     #[test]
@@ -272,9 +255,9 @@ mod tests {
     fn panels_not_written_keep_their_place() {
         // Cpu and Disks swapped, Ram off.
         let layout = parse_ok(&[
-            ("CPU", "on 0 12 6 8"),
-            ("disks", "on  0  0  6  8"),
-            ("ram", "off 0 8 6 4"),
+            ("CPU", "on 0 24 10 16"),
+            ("disks", "on  0  0  8  16"),
+            ("ram", "off 0 16 10 8"),
         ]);
         assert!(!layout.is_default());
         assert!(!layout.is_on("Ram") && layout.is_on("Cpu"));
@@ -285,10 +268,10 @@ mod tests {
     #[test]
     fn panels_not_written_give_way_to_written_ones() {
         // A layout written before SysInfo took the bottom of Mempool.
-        let layout = parse_ok(&[("mempool", "on 14 0 6 6")]);
+        let layout = parse_ok(&[("mempool", "on 28 0 12 12")]);
         assert!(layout.is_on("Mempool") && !layout.is_on("SysInfo"));
         // Cpu taller, over the default place of Network.
-        let layout = parse_ok(&[("cpu", "on 0 0 7 8")]);
+        let layout = parse_ok(&[("cpu", "on 0 0 14 16")]);
         assert!(layout.is_on("Cpu") && !layout.is_on("Network"));
         assert!(layout.is_on("Ram"));
     }
@@ -296,7 +279,7 @@ mod tests {
     #[test]
     fn panels_that_are_off_may_overlap() {
         // Cpu over the place of Ram, which is off.
-        let layout = parse_ok(&[("cpu", "on 0 0 6 12"), ("ram", "off 0 8 6 4")]);
+        let layout = parse_ok(&[("cpu", "on 0 0 12 24"), ("ram", "off 0 16 12 8")]);
         assert!(layout.is_on("Cpu"));
     }
 
@@ -314,7 +297,6 @@ mod tests {
             .collect();
         let layout = parse(&entries, "in f").unwrap();
         assert!(layout.on_cells().is_empty());
-        assert_eq!(layout.address(), None);
     }
 
     #[test]
@@ -338,7 +320,7 @@ mod tests {
     #[test]
     fn unknown_panels_are_errors() {
         assert_eq!(
-            err(&[("cpuu", "on 0 0 6 8")]),
+            err(&[("cpuu", "on 0 0 12 16")]),
             "invalid [layout] key 'cpuu' in f: expected one of cpu, network, ram, disks, \
              processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, \
              nodeaddress"
@@ -348,45 +330,46 @@ mod tests {
     #[test]
     fn panels_stay_inside_the_grid() {
         assert_eq!(
-            err(&[("cpu", "on 0 0 0 8")]),
-            "invalid layout cpu 'on 0 0 0 8' in f: height and width must be at least 1"
+            err(&[("cpu", "on 0 0 0 16")]),
+            "invalid layout cpu 'on 0 0 0 16' in f: height and width must be at least 1"
         );
         assert_eq!(
-            err(&[("cpu", "on 0 15 6 8")]),
-            "invalid layout cpu 'on 0 15 6 8' in f: past column 22: the grid has 20 columns, \
-             0 to 19"
+            err(&[("cpu", "on 0 30 12 16")]),
+            "invalid layout cpu 'on 0 30 12 16' in f: past column 45: the grid has 40 \
+             columns, 0 to 39"
         );
         assert_eq!(
-            err(&[("mempool", "on 14 0 7 6")]),
-            "invalid layout mempool 'on 14 0 7 6' in f: past row 20: the grid has 20 rows, \
-             0 to 19; row 20 is only for nodeaddress"
+            err(&[("mempool", "on 28 0 14 12")]),
+            "invalid layout mempool 'on 28 0 14 12' in f: past row 41: the grid has 40 \
+             rows, 0 to 39"
         );
+        // NodeAddress is on the grid as any other panel.
         assert_eq!(
-            err(&[("nodeaddress", "on 19 6 1 14")]),
-            "invalid layout nodeaddress 'on 19 6 1 14' in f: nodeaddress sits on row 20, \
-             below the grid, with height 1"
+            err(&[("nodeaddress", "on 40 12 2 28")]),
+            "invalid layout nodeaddress 'on 40 12 2 28' in f: past row 41: the grid has 40 \
+             rows, 0 to 39"
         );
         // Off, the place is checked all the same.
-        assert!(err(&[("ram", "off 0 8 30 4")]).contains("past row"));
+        assert!(err(&[("ram", "off 0 16 60 8")]).contains("past row"));
     }
 
     #[test]
     fn panels_that_are_on_must_not_overlap() {
         assert_eq!(
-            err(&[("cpu", "on 0 0 7 8"), ("network", "on 6 0 4 8")]),
-            "invalid layout in f: cpu and network overlap at row 6 column 0"
+            err(&[("cpu", "on 0 0 14 16"), ("network", "on 12 0 8 16")]),
+            "invalid layout in f: cpu and network overlap at row 12 column 0"
         );
         assert_eq!(
-            err(&[("cpu", "on 0 0 6 9"), ("ram", "on 0 8 6 4")]),
-            "invalid layout in f: cpu and ram overlap at row 0 column 8"
+            err(&[("cpu", "on 0 0 12 18"), ("ram", "on 0 16 12 8")]),
+            "invalid layout in f: cpu and ram overlap at row 0 column 16"
         );
     }
 
     #[test]
     fn serialized_as_in_the_file() {
         let json = serde_json::to_value(Layout::default()).unwrap();
-        assert_eq!(json["cpu"], "on 0 0 6 8");
-        assert_eq!(json["nodeaddress"], "on 20 6 1 14");
+        assert_eq!(json["cpu"], "on 0 0 8 16");
+        assert_eq!(json["nodeaddress"], "on 37 12 3 28");
         assert_eq!(json.as_object().unwrap().len(), PANELS.len());
     }
 }

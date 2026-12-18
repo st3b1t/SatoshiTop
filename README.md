@@ -18,6 +18,8 @@ low-resolution, low-refresh displays.
   kernel, last apt upgrade, Tor, SSH, glibc and OpenSSL versions
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, node address
+- **Electrum server:** an optional page for Electrs or Fulcrum: chain tip,
+  ping, fees, mempool, peers and address (see [Electrum](docs/electrum.md))
 - **Fault tolerant:** if the node cannot be reached, the NodeInfo panel
   shows the error and `satop` keeps retrying, while the system panels keep
   working
@@ -29,6 +31,7 @@ low-resolution, low-refresh displays.
   build does not need even that
 - Linux, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
+- Optional, for the Electrum page: an Electrum server (Electrs, Fulcrum) that speaks version 1.6 of the protocol, on its plain TCP port
 - A terminal of at least 40x13 characters. The layout is designed for a 12-inch
   display with a 100x37 terminal; it adapts reasonably well to other sizes, but
   on very small screens some panels cannot show all of their content
@@ -95,6 +98,15 @@ satop --show mempool
 ```
 
 The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel).
+
+To follow an Electrum server too, turn on its page and give its address, here in `~/.satoprc` (see [Electrum configuration](docs/electrum.md#configuration)):
+
+```ini
+electrumserver = 127.0.0.1:50001
+
+[pages]
+electrum = on
+```
 
 ## Documentation
 

@@ -47,7 +47,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell
 /// completion; a test keeps them equal to the names of [`all`].
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 25] = [
     "dashboard",
     "cpu",
     "network",
@@ -67,6 +67,7 @@ pub const NAMES: [&str; 24] = [
     "electrum_server",
     "electrum_fees",
     "electrum_peers",
+    "electrum_electrumaddress",
     "settings",
     "options",
     "pages",

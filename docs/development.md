@@ -66,7 +66,7 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `dashboard.rs` (grid and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -115,8 +115,8 @@ Read the method in the [Electrum protocol](https://electrum-protocol.readthedocs
 1. Create `src/ui/<source>/<name>.rs` with `TITLE` and `render(frame, area, …)`,
    where `<source>` is `system`, `bitcoin` or `electrum`, and declare it in
    `src/ui/<source>/mod.rs` (`src/ui/electrum.rs` for Electrum).
-2. Register it: its default place in `PANELS` (`src/ui/dashboard.rs`, 20x20
-   grid), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`,
+2. Register it: its default place in `PANELS` (`src/ui/dashboard.rs`, on the
+   40x40 grid of `src/ui/gridset.rs`), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`,
    its name in `NAMES` (`src/config/show.rs`), and its colors as `pub` constants
    listed in its `PALETTE`, added to `PALETTES` (`src/ui/colors.rs`), so
    `--dev-colors` shows them. The dashboard tests check

@@ -14,7 +14,7 @@ use crate::util::truncate;
 pub const TITLE: &str = "Peers";
 /// Columns after the host: name and width. On a narrow panel the last ones
 /// are left out, so the host keeps at least [`MIN_HOST`] columns.
-const COLUMNS: [(&str, u16); 4] = [("Ver", 4), ("TCP", 6), ("SSL", 6), ("Prune", 6)];
+const COLUMNS: [(&str, u16); 4] = [("Protocol", 9), ("TCP", 6), ("SSL", 6), ("Prune", 6)];
 const MIN_HOST: u16 = 12;
 /// The IP column, shown only when the host keeps at least
 /// [`HOST_WITH_IP`] columns beside it.
@@ -117,7 +117,7 @@ mod tests {
     async fn the_ip_only_when_the_host_keeps_room() {
         let wide = screen(80).await;
         assert!(wide.contains("│Host") && wide.contains(" IP "), "{wide}");
-        let narrow = screen(50).await;
+        let narrow = screen(55).await;
         assert!(!narrow.contains(" IP "), "{narrow}");
         assert!(narrow.contains("electrum1.example.org"), "{narrow}");
     }
@@ -126,8 +126,9 @@ mod tests {
     fn columns_left_out_on_narrow_panels() {
         assert_eq!(shown_columns(80), (4, true));
         assert_eq!(shown_columns(48), (4, false));
-        assert_eq!(shown_columns(22), (2, false));
+        assert_eq!(shown_columns(27), (2, false));
+        assert_eq!(shown_columns(26), (1, false));
         assert_eq!(shown_columns(21), (1, false));
-        assert_eq!(shown_columns(5), (0, false));
+        assert_eq!(shown_columns(20), (0, false));
     }
 }

@@ -1,16 +1,18 @@
-//! The Electrum page: the state of the Electrum server. On the left
-//! ChainTip above Server, on the right Fees above Peers.
+//! The Electrum page: the state of the Electrum server, its panels on the
+//! grid of [`gridset`]. On the left ChainTip above Server, on the right Fees
+//! above Peers, ElectrumAddress across the bottom.
 //!
 //! The panels are in its submodules; the colors and helpers they
 //! share are here.
 
+pub mod address;
 pub mod chaintip;
 pub mod fees;
 pub mod peers;
 pub mod server;
 
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
@@ -18,42 +20,61 @@ use ratatui::widgets::Paragraph;
 use crate::app::AppState;
 use crate::bitcoin::rpc::RpcError;
 use crate::electrum::snapshot::ElectrumSnapshot;
+use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 /// The titles of the panels of the page, in the order of the arrows.
-pub const TITLES: [&str; 4] = [chaintip::TITLE, server::TITLE, fees::TITLE, peers::TITLE];
+pub const TITLES: [&str; 5] = [
+    chaintip::TITLE,
+    server::TITLE,
+    fees::TITLE,
+    peers::TITLE,
+    address::TITLE,
+];
 
-/// Height of the ChainTip panel: its four lines and the border.
-const TIP_HEIGHT: u16 = 6;
+/// The place of each panel on the grid, in the order of [`TITLES`]: a
+/// narrower left column and a wider right one, each split in two, above a
+/// row as wide as the page.
+/// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
+pub const CELLS: [Cell; 5] = [
+    cell(chaintip::TITLE, 0, 0, 8, 16),
+    cell(server::TITLE, 8, 0, 29, 16),
+    cell(fees::TITLE, 0, 16, 18, 24),
+    cell(peers::TITLE, 18, 16, 19, 24),
+    cell(address::TITLE, 37, 0, 3, 40),
+];
 
-/// The places of the panels in `area`, in the order of [`TITLES`].
-pub fn panel_rects(area: Rect) -> [Rect; 4] {
-    let [left, right] =
-        Layout::horizontal([Constraint::Percentage(50), Constraint::Fill(1)]).areas(area);
-    let [tip, server] =
-        Layout::vertical([Constraint::Length(TIP_HEIGHT), Constraint::Fill(1)]).areas(left);
-    let [fees, peers] =
-        Layout::vertical([Constraint::Percentage(50), Constraint::Fill(1)]).areas(right);
-    [tip, server, fees, peers]
+/// The panels of the page, title and place in `area`, in the order of
+/// [`TITLES`].
+pub fn panel_rects(area: Rect) -> Vec<(&'static str, Rect)> {
+    gridset::panel_rects(area, &CELLS)
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
-    for (i, rect) in panel_rects(area).into_iter().enumerate() {
-        render_panel(frame, rect, i, state);
-    }
+    gridset::draw(frame, &panel_rects(area), |frame, title, rect| {
+        draw_panel(frame, title, rect, state)
+    });
 }
 
 /// Draws panel `i` of the page (in the order of [`TITLES`]) in `rect`.
 pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
+    if let Some(title) = TITLES.get(i) {
+        draw_panel(frame, title, rect, state);
+    }
+}
+
+/// Draws the panel titled `title` in `rect`.
+fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
     if rect.is_empty() {
         return;
     }
     let snapshot = state.electrum.as_ref();
-    match i {
-        0 => chaintip::render(frame, rect, snapshot, state.node.as_ref()),
-        1 => server::render(frame, rect, snapshot, &state.electrum_address),
-        2 => fees::render(frame, rect, snapshot),
-        3 => peers::render(frame, rect, snapshot),
+    match title {
+        chaintip::TITLE => chaintip::render(frame, rect, snapshot, state.node.as_ref()),
+        server::TITLE => server::render(frame, rect, snapshot, &state.electrum_address),
+        fees::TITLE => fees::render(frame, rect, snapshot),
+        peers::TITLE => peers::render(frame, rect, snapshot),
+        address::TITLE => address::render(frame, rect, snapshot, &state.electrum_address),
         _ => {}
     }
 }
@@ -159,7 +180,7 @@ mod tests {
     #[tokio::test]
     async fn every_panel_with_its_title() {
         let screen = screen(120, 40, &state().await);
-        for title in ["ChainTip", "Server", "Fees (", "Peers ("] {
+        for title in ["ChainTip", "Server", "Fees (", "Peers (", "ElectrumAddress"] {
             assert!(screen.contains(title), "{title}:\n{screen}");
         }
         assert!(!screen.contains("Latency"), "{screen}");
@@ -183,12 +204,26 @@ mod tests {
     }
 
     #[test]
-    fn chaintip_above_server_on_the_left() {
-        let [tip, server, fees, peers] = panel_rects(Rect::new(0, 1, 100, 36));
-        assert_eq!((tip.x, tip.y, tip.height), (0, 1, TIP_HEIGHT));
-        assert_eq!((server.x, server.y), (0, tip.bottom()));
-        assert_eq!(server.bottom(), 37);
-        assert!(fees.x > 0 && peers.y == fees.bottom());
+    fn cells_in_the_order_of_the_titles() {
+        let titles: Vec<&str> = CELLS.iter().map(|c| c.title).collect();
+        assert_eq!(titles, TITLES);
+    }
+
+    /// The size the page is designed for: a 100x37 terminal, whose first
+    /// row is the menu, leaves 100x36 to the page.
+    #[test]
+    fn rects_at_100x37() {
+        let r = |x, y, w, h| Rect::new(x, y, w, h);
+        assert_eq!(
+            panel_rects(Rect::new(0, 1, 100, 36)),
+            [
+                ("ChainTip", r(0, 1, 40, 7)),
+                ("Server", r(0, 8, 40, 26)),
+                ("Fees", r(40, 1, 60, 16)),
+                ("Peers", r(40, 17, 60, 17)),
+                ("ElectrumAddress", r(0, 34, 100, 3)),
+            ]
+        );
     }
 
     #[test]

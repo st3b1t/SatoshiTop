@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn pages_and_layout_as_in_effect() {
-        let text = "[pages]\ntor = on\n[layout]\nram = off 0 8 6 4\n";
+        let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 12 8\n";
         let state = state(Some(text));
         let pages = pages_rows(&state.pages);
         assert_eq!(
@@ -401,11 +401,11 @@ mod tests {
         assert_eq!(layout.len(), 13);
         assert_eq!(
             layout[0],
-            ["cpu", "on", "0", "0", "6", "8"].map(str::to_owned)
+            ["cpu", "on", "0", "0", "8", "16"].map(str::to_owned)
         );
         assert_eq!(
             layout[2],
-            ["ram", "off", "0", "8", "6", "4"].map(str::to_owned)
+            ["ram", "off", "0", "16", "12", "8"].map(str::to_owned)
         );
         assert_eq!(layout[12][0], "nodeaddress");
         assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn layout_and_pages_side_by_side_below_the_options() {
-        let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
+        let state = state(Some("[layout]\nram = off 0 16 12 8\n"));
         let area = Rect::new(0, 1, 100, 36);
         let [options, pages, layout] = panel_rects(area, &state);
         assert_eq!((options.x, options.y), (0, 1));
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn panels_that_are_off_are_dimmed() {
-        let state = state(Some("[layout]\nram = off 0 8 6 4\n"));
+        let state = state(Some("[layout]\nram = off 0 16 12 8\n"));
         let mut terminal = Terminal::new(TestBackend::new(100, 36)).unwrap();
         terminal
             .draw(|frame| render(frame, frame.area(), &state))

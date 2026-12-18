@@ -31,7 +31,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin and Electrum panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `settings`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -163,25 +163,25 @@ with a panel of a page that is off stops `satop` with an error.
 ## Dashboard layout
 
 The `[layout]` section turns the panels of the dashboard on or off and places
-them on a grid of 20 rows by 20 columns. Each line is a panel, named as for
+them on a grid of 40 rows by 40 columns. Each line is a panel, named as for
 `--show` (see [Starting on a panel](ui.md#starting-on-a-panel)), then `on` or `off`, the row and column of its top left
 cell, its height and its width, in cells. These are the defaults:
 
 ```ini
 [layout]
-cpu         = on 0  0  6 8
-network     = on 6  0  4 8
-ram         = on 0  8  6 4
-disks       = on 0  12 6 8
-processes   = on 6  13 6 7
-temperature = on 6  8  4 5
-nodeinfo    = on 10 0  4 6
-fees        = on 10 6  4 7
-mempool     = on 14 0  5 6
-sysinfo     = on 19 0  1 6
-blocks      = on 14 6  6 7
-peers       = on 12 13 8 7
-nodeaddress = on 20 6  1 14
+cpu         = on 0  0  8  16
+network     = on 8  0  8  16
+ram         = on 0  16 10 8
+disks       = on 0  24 10 16
+processes   = on 10 26 12 14
+temperature = on 10 16 6  10
+nodeinfo    = on 16 0  8  12
+fees        = on 16 12 8  14
+mempool     = on 24 0  11 12
+sysinfo     = on 35 0  5  12
+blocks      = on 24 12 13 14
+peers       = on 22 26 15 14
+nodeaddress = on 37 12 3  28
 ```
 
 - Only the panels to change need a line; the others keep their place, or
@@ -189,10 +189,6 @@ nodeaddress = on 20 6  1 14
 - A panel that is off keeps the numbers written after `off`: `on` brings it
   back there. Its place, and any cell no panel covers, stays empty.
 - Panels that are on must not overlap.
-- `nodeaddress` sits on row 20, below the grid, with height 1: its line of
-  text keeps a fixed height of 3 rows at the bottom of the screen, under its
-  columns. Panels on the last row of the grid beside it reach down to the
-  bottom. With `nodeaddress` off, the grid takes the whole height.
 - The rows and columns of the grid share the screen, so a panel grows and
   shrinks with the terminal.
 
@@ -200,9 +196,9 @@ For example, Cpu and Disks swapped and Ram off, its place left empty:
 
 ```ini
 [layout]
-cpu   = on  0 12 6 8
-disks = on  0 0  6 8
-ram   = off 0 8  6 4
+cpu   = on  0 24 10 16
+disks = on  0 0  8  16
+ram   = off 0 16 10 8
 ```
 
 ### Rules of the sections

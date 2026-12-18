@@ -7,6 +7,7 @@ pub mod console;
 pub mod dashboard;
 pub mod device;
 pub mod electrum;
+pub mod gridset;
 pub mod menu;
 pub mod settings;
 pub mod system;
@@ -185,7 +186,10 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
             .map(|(_, r)| r)
             .collect(),
         Tab::Settings => settings::panel_rects(page, state).to_vec(),
-        Tab::Electrum => electrum::panel_rects(page).to_vec(),
+        Tab::Electrum => electrum::panel_rects(page)
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect(),
         Tab::Tor | Tab::About => Vec::new(),
     }
 }

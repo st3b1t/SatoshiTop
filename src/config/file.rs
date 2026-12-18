@@ -340,7 +340,8 @@ mod tests {
             "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
              ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
              peers, nodeaddress, electrum, electrum_chaintip, electrum_server, \
-             electrum_fees, electrum_peers, settings, options, pages, layout, about"
+             electrum_fees, electrum_peers, electrum_electrumaddress, settings, options, \
+             pages, layout, about"
         );
     }
 

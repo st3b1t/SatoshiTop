@@ -12,13 +12,13 @@ what each panel of the dashboard shows.
 ┆┌panel 1───────────────────────────┐┌panel 2─────────┐┌panel 3─────────┐┆
 ┆│                                  ││                ││                │┆
 ┆│          layout config           ││ layout config  ││ layout config  │┆
-┆│            0,0,10,10             ││   0,10,10,5    ││   0,15,10,5    │┆
+┆│            0,0,20,20             ││   0,20,20,10   ││   0,30,20,10   │┆
 ┆│                                  ││                ││                │┆
 ┆└──────────────────────────────────┘└────────────────┘└────────────────┘┆
 ┆┌panel 4─────────────────────────────────────────────┐┌panel 5─────────┐┆
 ┆│                                                    ││                │┆
 ┆│                   layout config                    ││ layout config  │┆
-┆│                     10,0,10,15                     ││   10,15,10,5   │┆
+┆│                     20,0,20,30                     ││  20,30,20,10   │┆
 ┆│                                                    ││                │┆
 ┆└────────────────────────────────────────────────────┘└────────────────┘┆
 ╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
@@ -31,7 +31,7 @@ what each panel of the dashboard shows.
 | page | what is below the menu: the dashboard, Settings, About |
 | panel | a box with a border and a title: Cpu, Fees, `↑` `↓` move between panels |
 
-The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 20x20 grid (see [Dashboard layout](config.md#dashboard-layout)).
+The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 40x40 grid (see [Dashboard layout](config.md#dashboard-layout)).
 
 ## Pages
 
@@ -41,7 +41,7 @@ when there is room, a reminder of the keys.
 | tab | page |
 |---|---|
 | `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
-| Electrum | the state of an Electrum server: off by default (see [Electrum server](config.md#electrum-server)) |
+| Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
 | Tor | not written yet: off by default |
 | Settings | every option with its value and source, and the configuration file in use |
 | About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
@@ -67,30 +67,6 @@ and Pages, every page of `[pages]` `on` or `off` (About is not among them).
 Their titles say whether the values come from the file or are the default,
 such as `Layout (file)`; pages and panels that are off are dimmed. On a small
 screen Layout is cut at the bottom: `↓` and `Enter` show it whole.
-
-### Electrum
-
-Four panels. Before the first answer of the server they are empty; when the
-server cannot be reached, Server shows the error in red, such as
-`Connection error: 127.0.0.1:50001 Connection refused`, and the others stay
-empty until it answers again.
-
-- **ChainTip**, top left: the height of the server and of Bitcoin Core,
-  whether the server is in sync (`in sync`, `1 block behind`), and the time
-  since its last block. A new block shows at once, as the server announces it.
-- **Server**, below it: `Status: connected` with the time of a `server.ping`,
-  such as `(ping 1.5 ms)`, or its error in red; then the server software, the
-  protocol in use with the versions the server supports, its address,
-  network, the hosts and ports it announces, pruning, donation address, then
-  its banner.
-- **Fees**, top right: the fee estimates for the next 1, 3 and 6
-  blocks, the minimum fees of the mempool and of relay, then the size of the
-  mempool by fee rate, in bands of sat/vB. The title gives the size of the
-  whole mempool.
-- **Peers**: the other servers this one knows, by host: IP, protocol
-  version, TCP and SSL ports (`-` not offered, `def` on the default port),
-  pruning. Green are those with a TCP port. The title counts them. On a
-  narrow panel the IP is left out first, then the columns on the right.
 
 ### About
 
@@ -154,7 +130,7 @@ named by its title in lowercase without spaces; on the Electrum page, after
 | page | panels |
 |---|---|
 | `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
-| `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers` |
+| `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
 | `settings` | `options`, `pages`, `layout` |
 | `about` | — |
 
@@ -205,7 +181,10 @@ interface and the host, `Network (eth0, hostname: minibolt)`.
 ![Temperature](images/temperature.png)
 
 The CPU temperature on a seven-segment display; `--C` without sensors. The
-title gives the highest temperature seen since `satop` started.
+title says what it measures: `CPU pkg`, the package sensor, or `CPU avg`, the
+average of the CPU sensors where there is no package sensor. On the right,
+the highest (`max`) and the lowest (`min`) temperature seen since `satop`
+started.
 
 ### processes
 

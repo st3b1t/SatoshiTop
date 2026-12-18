@@ -1,6 +1,6 @@
 //! Server panel: whether the server answers and how fast, its software,
-//! protocol, network, hosts and banner; the connection error when it cannot
-//! be used.
+//! protocol, network and banner; the connection error when it cannot be
+//! used. Its hosts and address are in the ElectrumAddress panel.
 
 use std::time::Duration;
 
@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::bitcoin::rpc::RpcError;
-use crate::electrum::server::{banner_lines, hosts, ms_text, network, protocols, pruning};
+use crate::electrum::server::{banner_lines, ms_text, network, protocols, pruning};
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::ui::electrum::{LABEL_COLOR, VALUE_COLOR, labelled, labelled_result};
 use crate::ui::{ERROR_COLOR, panel_block};
@@ -67,21 +67,15 @@ pub fn text(snapshot: Option<&ElectrumSnapshot>, address: &str) -> Vec<Line<'sta
         };
         lines.push(labelled("Protocol", protocol, VALUE_COLOR));
     }
-    lines.push(labelled("Address", address.to_owned(), VALUE_COLOR));
     let features = snapshot.features.as_ref();
     lines.push(labelled_result(
         "Network",
         features.map(|f| network(&f.genesis_hash).to_owned()),
     ));
-    match features {
-        Ok(f) => {
-            for host in hosts(&f.hosts) {
-                lines.push(labelled("Host", host, VALUE_COLOR));
-            }
-            lines.push(labelled("Pruning", pruning(f.pruning), VALUE_COLOR));
-        }
-        Err(e) => lines.push(labelled_result("Hosts", Err(e))),
-    }
+    lines.push(labelled_result(
+        "Pruning",
+        features.map(|f| pruning(f.pruning)),
+    ));
     let donation = snapshot.donation.as_ref().map(|d| match d.trim() {
         "" => "-".to_owned(),
         d => d.to_owned(),
@@ -131,14 +125,19 @@ mod tests {
         for line in [
             "Software: Fulcrum 1.11.1",
             "Protocol: 1.6 (version 1.4 - 1.6)",
-            "Address: 127.0.0.1:50001",
             "Network: mainnet",
-            "Host: electrum.example.org tcp 50001 ssl 50002",
             "Pruning: none",
         ] {
             assert!(lines.contains(&line.to_owned()), "{line}: {lines:?}");
         }
         assert!(lines.iter().any(|l| l.contains("simulated Fulcrum")));
+        // The hosts and the address are in the ElectrumAddress panel.
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.starts_with("Host") || l.starts_with("Address")),
+            "{lines:?}"
+        );
     }
 
     #[test]

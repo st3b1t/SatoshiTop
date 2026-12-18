@@ -8,7 +8,7 @@ use serde::Deserialize;
 use super::Rng;
 use crate::system::info::{self, SysInfo};
 use crate::system::{
-    CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample,
+    CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample, TempSource,
 };
 
 const PROCESSES: &str = include_str!("fixtures/sys-processes.json");
@@ -167,6 +167,7 @@ impl SysSource for FakeSys {
         TempSample {
             main: Some(self.temperature.round()),
             max: Some(hottest.round()),
+            source: Some(TempSource::Package),
         }
     }
 

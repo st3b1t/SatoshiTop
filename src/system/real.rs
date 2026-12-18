@@ -7,7 +7,9 @@ use sysinfo::{
 };
 
 use super::info::{self, PackageReader, SysInfo};
-use super::{CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample};
+use super::{
+    CpuSample, DiskSample, NetSample, ProcSample, RamSample, SysSource, TempSample, TempSource,
+};
 
 /// File systems that are not real storage: snap images, memory, containers.
 const VIRTUAL_FILESYSTEMS: [&str; 6] = [
@@ -218,8 +220,8 @@ pub fn real_disks(disks: impl IntoIterator<Item = RawDisk>) -> Vec<DiskSample> {
 }
 
 /// CPU temperature from `(label, °C)` sensor readings: `main` is the package
-/// sensor if any, otherwise the average of the CPU sensors; `max` is the
-/// hottest CPU sensor.
+/// sensor if any, otherwise the average of the CPU sensors, as `source` says;
+/// `max` is the hottest CPU sensor.
 pub fn cpu_temperature(sensors: impl IntoIterator<Item = (String, f64)>) -> TempSample {
     let cpu: Vec<(String, f64)> = sensors
         .into_iter()
@@ -242,9 +244,15 @@ pub fn cpu_temperature(sensors: impl IntoIterator<Item = (String, f64)>) -> Temp
         .iter()
         .map(|(_, t)| *t)
         .fold(f64::NEG_INFINITY, f64::max);
+    let source = if package.is_some() {
+        TempSource::Package
+    } else {
+        TempSource::Average
+    };
     TempSample {
         main: Some(package.unwrap_or(average)),
         max: Some(max),
+        source: Some(source),
     }
 }
 
@@ -316,6 +324,7 @@ docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
         ]);
         assert_eq!(temp.main, Some(55.0));
         assert_eq!(temp.max, Some(60.0));
+        assert_eq!(temp.source, Some(TempSource::Package));
     }
 
     #[test]
@@ -323,6 +332,7 @@ docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
         let temp = cpu_temperature([("cpu_thermal".to_owned(), 40.0), ("CPU 2".to_owned(), 50.0)]);
         assert_eq!(temp.main, Some(45.0));
         assert_eq!(temp.max, Some(50.0));
+        assert_eq!(temp.source, Some(TempSource::Average));
     }
 
     #[test]

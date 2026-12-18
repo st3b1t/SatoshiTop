@@ -1,7 +1,9 @@
 //! Seven-segment display (malevich has no such mark).
 //!
-//! Digits scale to the area. Each segment is a separate
-//! line that never touches its neighbours, as on a liquid crystal display.
+//! From five rows up, digits scale to the area, never wider than tall. Each
+//! segment is a separate line that never touches its neighbours, as on a
+//! liquid crystal display. On three or four rows, the small font of the
+//! calculators: three columns by three rows, `_` and `│`.
 //! Supported characters: `0`–`9`, `C`, `-` and space; anything else is blank.
 
 use ratatui::buffer::Buffer;
@@ -12,13 +14,19 @@ use ratatui::widgets::{Paragraph, Widget};
 /// Glyphs used to draw the horizontal and the vertical segments.
 const HORIZONTAL: &str = "━";
 const VERTICAL: &str = "┃";
-/// Shortest digit whose vertical segments fit between the horizontal ones.
+/// Glyphs of the small font: a horizontal segment sits at the bottom of its
+/// cell, so it reads under the top of the vertical ones.
+const SMALL_HORIZONTAL: &str = "_";
+const SMALL_VERTICAL: &str = "│";
+/// Columns and rows of a character in the small font.
+const SMALL_SIZE: u16 = 3;
+/// Shortest digit whose vertical segments fit between the horizontal ones;
+/// shorter areas use the small font.
 const SEPARATE_HEIGHT: u16 = 5;
 /// Columns between two digits.
 const GAP: u16 = 1;
-/// Smallest digit that still reads as seven segments.
+/// Narrowest scaled digit that still reads as seven segments.
 const MIN_WIDTH: u16 = 3;
-const MIN_HEIGHT: u16 = 3;
 
 /// Segments of a character, in the usual order: a (top), b (top right),
 /// c (bottom right), d (bottom), e (bottom left), f (top left), g (middle).
@@ -66,18 +74,27 @@ impl Widget for Lcd<'_> {
         if count == 0 || area.is_empty() {
             return;
         }
-        let width = ((area.width + GAP) / count).saturating_sub(GAP);
         let height = area.height;
-        if width < MIN_WIDTH || height < MIN_HEIGHT {
-            // Too small for segments: plain text.
-            Paragraph::new(self.text)
-                .style(self.style)
-                .alignment(Alignment::Center)
-                .render(area, buf);
+        if height < SEPARATE_HEIGHT {
+            let total = count * SMALL_SIZE + (count - 1) * GAP;
+            if height < SMALL_SIZE || area.width < total {
+                return plain_text(self.text, self.style, area, buf);
+            }
+            // The small font, centered.
+            let left = area.x + (area.width - total) / 2;
+            let top = area.y + (height - SMALL_SIZE) / 2;
+            for (i, c) in self.text.chars().enumerate() {
+                let x0 = left + i as u16 * (SMALL_SIZE + GAP);
+                draw_small(buf, x0, top, c, self.style);
+            }
             return;
         }
-        // Keep digits from getting wider than tall-ish, and center them.
-        let width = width.min(height.saturating_mul(2));
+        let width = ((area.width + GAP) / count).saturating_sub(GAP);
+        if width < MIN_WIDTH {
+            return plain_text(self.text, self.style, area, buf);
+        }
+        // Digits never wider than tall, centered.
+        let width = width.min(height);
         let total = count * width + (count - 1) * GAP;
         let left = area.x + (area.width - total) / 2;
 
@@ -88,20 +105,44 @@ impl Widget for Lcd<'_> {
     }
 }
 
-/// Draws one character. Horizontal segments leave the corners free, so no
-/// two segments share a cell. Vertical segments run between the horizontal
-/// ones; a digit shorter than `SEPARATE_HEIGHT` has no rows left for that, so
-/// they stand beside the middle and the bottom segment instead.
+/// Too small for segments: `text` as it is, centered.
+fn plain_text(text: &str, style: Style, area: Rect, buf: &mut Buffer) {
+    Paragraph::new(text)
+        .style(style)
+        .alignment(Alignment::Center)
+        .render(area, buf);
+}
+
+/// Draws one character of the small font at `x0`, `y0`: the top segment in
+/// the first row, the middle one between the upper verticals, the bottom one
+/// between the lower verticals.
+fn draw_small(buf: &mut Buffer, x0: u16, y0: u16, c: char, style: Style) {
+    let [a, b, c_, d, e, f, g] = segments(c);
+    let cells = [
+        (a, 1, 0, SMALL_HORIZONTAL),
+        (f, 0, 1, SMALL_VERTICAL),
+        (g, 1, 1, SMALL_HORIZONTAL),
+        (b, 2, 1, SMALL_VERTICAL),
+        (e, 0, 2, SMALL_VERTICAL),
+        (d, 1, 2, SMALL_HORIZONTAL),
+        (c_, 2, 2, SMALL_VERTICAL),
+    ];
+    for (on, dx, dy, glyph) in cells {
+        if on {
+            buf[(x0 + dx, y0 + dy)].set_symbol(glyph).set_style(style);
+        }
+    }
+}
+
+/// Draws one character, at least `SEPARATE_HEIGHT` rows high. Horizontal
+/// segments leave the corners free, so no two segments share a cell; vertical
+/// segments run between the horizontal ones.
 fn draw_digit(buf: &mut Buffer, cell: Rect, c: char, style: Style) {
     let [a, b, c_, d, e, f, g] = segments(c);
     let (x0, x1) = (cell.x, cell.x + cell.width - 1);
     let (y0, y1) = (cell.y, cell.y + cell.height - 1);
     let ym = y0 + (cell.height - 1) / 2;
-    let (upper, lower) = if cell.height >= SEPARATE_HEIGHT {
-        (y0 + 1..ym, ym + 1..y1)
-    } else {
-        (y0 + 1..ym + 1, ym + 1..y1 + 1)
-    };
+    let (upper, lower) = (y0 + 1..ym, ym + 1..y1);
     let mut set = |x: u16, y: u16, glyph: &str| {
         buf[(x, y)].set_symbol(glyph).set_style(style);
     };
@@ -168,11 +209,30 @@ mod tests {
     }
 
     #[test]
-    fn short_digits_put_vertical_segments_beside_the_horizontal_ones() {
-        assert_eq!(draw("8", 3, 3), [" ━ ", "┃━┃", "┃━┃"]);
-        assert_eq!(draw("C", 3, 3), [" ━ ", "┃  ", "┃━ "]);
-        assert_eq!(draw("-", 3, 3), ["   ", " ━ ", "   "]);
-        assert_eq!(draw("4", 3, 4), ["   ", "┃━┃", "  ┃", "  ┃"]);
+    fn short_areas_use_the_small_font() {
+        assert_eq!(draw("8", 3, 3), [" _ ", "│_│", "│_│"]);
+        assert_eq!(draw("C", 3, 3), [" _ ", "│  ", "│_ "]);
+        assert_eq!(draw("-", 3, 3), ["   ", " _ ", "   "]);
+        assert_eq!(draw("4", 3, 4), ["   ", "│_│", "  │", "   "]);
+        // Centered, one column between the characters: 100x37 at 23 columns.
+        assert_eq!(
+            draw("62C", 23, 3),
+            [
+                "       _   _   _       ",
+                "      │_   _│ │        ",
+                "      │_│ │_  │_       ",
+            ]
+        );
+        // No room for three columns each: plain text.
+        assert_eq!(draw("62C", 10, 3)[0].trim(), "62C");
+    }
+
+    #[test]
+    fn scaled_digits_are_never_wider_than_tall() {
+        let rows = draw("8", 20, 5);
+        assert_eq!(rows[0], "        ━━━         ");
+        assert_eq!(rows[1], "       ┃   ┃        ");
+        assert_eq!(rows[2], "        ━━━         ");
     }
 
     #[test]

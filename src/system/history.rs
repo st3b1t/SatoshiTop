@@ -30,6 +30,8 @@ pub struct SysHistory {
     pub temperature: Option<TempSample>,
     /// Hottest CPU temperature seen since start.
     pub max_temperature: Option<f64>,
+    /// Lowest main temperature (the one on display) seen since start.
+    pub min_temperature: Option<f64>,
     /// Latest versions of the system; `None` until the first reading.
     pub info: Option<SysInfo>,
     rx_rate: Rate,
@@ -54,6 +56,7 @@ impl SysHistory {
             processes: Vec::new(),
             temperature: None,
             max_temperature: None,
+            min_temperature: None,
             info: None,
             rx_rate: Rate::new(),
             tx_rate: Rate::new(),
@@ -108,6 +111,9 @@ impl SysHistory {
         if let Some(max) = sample.max.or(sample.main) {
             self.max_temperature = Some(self.max_temperature.map_or(max, |m| m.max(max)));
         }
+        if let Some(main) = sample.main {
+            self.min_temperature = Some(self.min_temperature.map_or(main, |m| m.min(main)));
+        }
         self.temperature = Some(sample);
     }
 
@@ -121,6 +127,7 @@ impl SysHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system::TempSource;
 
     fn net(iface: &str, rx: u64, tx: u64) -> NetSample {
         NetSample {
@@ -176,20 +183,24 @@ mod tests {
     }
 
     #[test]
-    fn temperature_keeps_the_session_maximum() {
+    fn temperature_keeps_the_session_maximum_and_minimum() {
         let mut history = SysHistory::new();
         history.push_temperature(TempSample {
             main: Some(50.0),
             max: Some(60.0),
+            source: Some(TempSource::Package),
         });
         history.push_temperature(TempSample {
             main: Some(45.0),
             max: Some(52.0),
+            source: Some(TempSource::Package),
         });
         assert_eq!(history.max_temperature, Some(60.0));
+        assert_eq!(history.min_temperature, Some(45.0));
         assert_eq!(history.temperature.unwrap().main, Some(45.0));
         history.push_temperature(TempSample::default());
         assert_eq!(history.max_temperature, Some(60.0));
+        assert_eq!(history.min_temperature, Some(45.0));
     }
 
     #[test]
