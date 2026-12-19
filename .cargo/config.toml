@@ -5,7 +5,7 @@ dev = [
   "--config", "env.FAKEELECTRUM=\"1\"",
   "--config", "env.TERM.value=\"linux\"",
   "--config", "env.TERM.force=true",
-  "run", "--", "--verbose=true", "--intervalsys=500", "--intervalrpc=1000",
+  "run", "--", "--intervalsys=500", "--intervalrpc=1000",
 ]
 dev-watch = "watch -q -x dev"
 musl = [

@@ -96,6 +96,11 @@ pub struct Cli {
     #[arg(long, env = "INTERVALREDRAW", value_name = "MS", value_hint = ValueHint::Other)]
     pub intervalredraw: Option<u64>,
 
+    /// Exit after NUMBER iterations, each one with a new sample of the system and an answer of
+    /// the node (default: no limit)
+    #[arg(short = 'n', long, env = "MAXITERATIONS", value_name = "NUMBER", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u64).range(1..))]
+    pub maxiterations: Option<u64>,
+
     /// Draw on the terminal DEVICE, such as the console /dev/tty1, at its size
     #[arg(long, env = "TTY", value_name = "DEVICE", value_hint = ValueHint::FilePath)]
     pub tty: Option<PathBuf>,
@@ -309,6 +314,11 @@ mod tests {
         assert_eq!(cli.intervalsys, Some(1000));
         assert_eq!(cli.intervalrpc, Some(2000));
         assert_eq!(cli.intervalredraw, Some(0));
+        assert_eq!(parse(&["-n", "3"]).unwrap().maxiterations, Some(3));
+        assert_eq!(
+            parse(&["--maxiterations=7"]).unwrap().maxiterations,
+            Some(7)
+        );
         assert_eq!(cli.tty, Some(PathBuf::from("/dev/tty1")));
     }
 
@@ -356,6 +366,8 @@ mod tests {
         assert!(parse(&["--intervalsys", "0"]).is_err());
         assert!(parse(&["--rpcclienttimeout", "-1"]).is_err());
         assert!(parse(&["--intervalredraw", "-1"]).is_err());
+        assert!(parse(&["--maxiterations", "0"]).is_err());
+        assert!(parse(&["-n", "x"]).is_err());
         assert!(parse(&["--electrumserver", "127.0.0.1"]).is_err());
     }
 
@@ -389,6 +401,7 @@ mod tests {
             "--intervalsys",
             "--intervalrpc",
             "--intervalredraw",
+            "-n, --maxiterations <NUMBER>",
             "--tty",
             "--show <PANEL>",
             "--confgen [<FILE>]",
@@ -412,6 +425,7 @@ mod tests {
             "INTERVALSYS",
             "INTERVALRPC",
             "INTERVALREDRAW",
+            "MAXITERATIONS",
             "TTY",
             "HIDESHORTCUTS",
             "VERBOSE",

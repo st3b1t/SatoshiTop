@@ -14,7 +14,7 @@ use ini::{Ini, ParseOption};
 
 use super::{
     ConfigError, Layout, Pages, Show, invalid, layout, pages, parse_bool, parse_interval,
-    parse_port, parse_redraw, parse_server, parse_show, parse_timeout,
+    parse_iterations, parse_port, parse_redraw, parse_server, parse_show, parse_timeout,
 };
 
 /// Values read from the configuration file. Every field is optional: missing keys fall back to
@@ -31,6 +31,7 @@ pub struct FileValues {
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
     pub intervalredraw: Option<u64>,
+    pub maxiterations: Option<u64>,
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
     pub hideshortcuts: Option<bool>,
@@ -102,6 +103,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
             .transpose()?,
         intervalredraw: get("intervalredraw")
             .map(|v| parse_redraw(&v, &source()))
+            .transpose()?,
+        maxiterations: get("maxiterations")
+            .map(|v| parse_iterations(&v, &source()))
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
@@ -274,6 +278,7 @@ mod tests {
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
         assert_eq!(values.intervalredraw, Some(60000));
+        assert_eq!(values.maxiterations, Some(10));
         assert_eq!(values.hideshortcuts, Some(false));
         assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
@@ -413,6 +418,8 @@ mod tests {
         assert!(parse("intervalsys=0\n", Path::new("f")).is_err());
         assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
         assert!(parse("intervalredraw=never\n", Path::new("f")).is_err());
+        assert_eq!(parse_ok("maxiterations=5\n").maxiterations, Some(5));
+        assert!(parse("maxiterations=0\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
         assert!(parse("hideshortcuts=maybe\n", Path::new("f")).is_err());
         assert_eq!(parse_ok("hideshortcuts=off\n").hideshortcuts, Some(false));

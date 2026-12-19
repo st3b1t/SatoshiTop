@@ -99,6 +99,14 @@ satop --show mempool
 
 The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel).
 
+To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or in a file:
+
+```sh
+satop -n 1 > satop.txt     # show it again with: cat satop.txt
+```
+
+See [Capturing the screen](docs/config.md#capturing-the-screen) for the iterations, cron and more examples.
+
 To follow an Electrum server too, turn on its page and give its address, here in `~/.satoprc` (see [Electrum configuration](docs/electrum.md#configuration)):
 
 ```ini

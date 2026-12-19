@@ -4,7 +4,9 @@
 //! crossterm puts the terminal in raw mode and reads the keys on the standard input when it is a
 //! terminal, but always asks the size of the controlling terminal, the shell `satop` was started
 //! from. So the device takes the place of the standard output, and of the standard input when it
-//! can be read, and [`DeviceBackend`] asks the device for its size.
+//! can be read, and [`DeviceBackend`] asks the device for its size. With no terminal at all
+//! (`--maxiterations` from cron or a service), [`DeviceBackend::detached`] draws on the standard
+//! output at [`DETACHED_SIZE`].
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Stdout};
@@ -17,6 +19,9 @@ use ratatui::layout::{Position, Size};
 
 /// Size used when a terminal does not report one (a serial line reports 0x0).
 pub const FALLBACK_SIZE: (u16, u16) = (80, 24);
+
+/// Size drawn with no terminal to ask: the console of a node, 800x600 pixels in a font of 8x16.
+pub const DETACHED_SIZE: (u16, u16) = (100, 37);
 
 #[derive(Debug)]
 pub struct Tty {
@@ -88,17 +93,25 @@ pub fn redirect_stdio(tty: &Tty) -> io::Result<()> {
 }
 
 /// The crossterm backend on the standard output, with the size of the terminal device it was
-/// redirected to.
+/// redirected to, or [`DETACHED_SIZE`] without one.
 pub struct DeviceBackend {
     inner: CrosstermBackend<Stdout>,
-    device: File,
+    device: Option<File>,
 }
 
 impl DeviceBackend {
     pub fn new(device: File) -> Self {
         Self {
             inner: CrosstermBackend::new(io::stdout()),
-            device,
+            device: Some(device),
+        }
+    }
+
+    /// On the standard output with no terminal, at [`DETACHED_SIZE`].
+    pub fn detached() -> Self {
+        Self {
+            inner: CrosstermBackend::new(io::stdout()),
+            device: None,
         }
     }
 }
@@ -142,7 +155,7 @@ impl Backend for DeviceBackend {
     }
 
     fn size(&self) -> io::Result<Size> {
-        let (width, height) = tty_size(&self.device);
+        let (width, height) = self.device.as_ref().map_or(DETACHED_SIZE, tty_size);
         Ok(Size { width, height })
     }
 
@@ -180,6 +193,12 @@ mod tests {
         );
         let error = open_tty(&dir.path().join("missing")).unwrap_err();
         assert!(error.to_string().starts_with("cannot open "), "{error}");
+    }
+
+    #[test]
+    fn detached_has_the_size_of_a_console() {
+        let size = DeviceBackend::detached().size().unwrap();
+        assert_eq!((size.width, size.height), (100, 37));
     }
 
     #[test]

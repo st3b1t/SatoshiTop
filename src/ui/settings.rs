@@ -329,6 +329,7 @@ mod tests {
                 // The command line wins over the file.
                 row("intervalrpc", "2000", "command line"),
                 row("intervalredraw", "60000", "default"),
+                row("maxiterations", "-", "default"),
                 row("tty", "-", "default"),
                 row("show", "-", "default"),
                 row("hideshortcuts", "false", "default"),
@@ -402,13 +403,14 @@ mod tests {
         );
         assert!(lines[9].starts_with("│electrumserver "), "{text}");
         assert!(lines[12].starts_with("│intervalredraw "), "{text}");
-        assert!(lines[15].starts_with("│hideshortcuts "), "{text}");
-        assert!(lines[16].starts_with("│verbose "), "{text}");
-        assert!(lines[17].starts_with('└'), "{text}");
+        assert!(lines[13].starts_with("│maxiterations "), "{text}");
+        assert!(lines[16].starts_with("│hideshortcuts "), "{text}");
+        assert!(lines[17].starts_with("│verbose "), "{text}");
+        assert!(lines[18].starts_with('└'), "{text}");
         // Pages at its right, the two layouts below them.
         assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        assert!(lines[18].starts_with("┌Layout (default)"), "{text}");
-        assert!(lines[18].contains("┐┌Layout.electrum (default)"), "{text}");
+        assert!(lines[19].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[19].contains("┐┌Layout.electrum (default)"), "{text}");
     }
 
     #[test]

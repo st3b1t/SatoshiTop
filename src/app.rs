@@ -277,61 +277,183 @@ pub fn next_focus(focus: Option<usize>, count: usize, forward: bool) -> Option<u
     })
 }
 
-/// Runs the dashboard until the user quits. The terminal is restored on return and on panic.
+/// Counts the iterations of `--maxiterations`: one ends when both a sample of the system and an
+/// answer of the node have come since the previous one, so each has been drawn at least once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Iterations {
+    /// Iterations left before exiting; `None` for no limit.
+    left: Option<u64>,
+    /// Whether a sample of the system, an answer of the node came in this iteration.
+    sys: bool,
+    node: bool,
+    /// Whether the node can still answer: without it, iterations count the system only.
+    with_node: bool,
+}
+
+impl Iterations {
+    pub fn new(max: Option<u64>) -> Self {
+        Self {
+            left: max,
+            sys: false,
+            node: false,
+            with_node: true,
+        }
+    }
+
+    /// A new sample of the system: whether it was the last iteration.
+    pub fn sys(&mut self) -> bool {
+        self.sys = true;
+        self.step()
+    }
+
+    /// A new answer of the node, or its error: whether it was the last iteration.
+    pub fn node(&mut self) -> bool {
+        self.node = true;
+        self.step()
+    }
+
+    /// The node will never answer (its task is gone): iterations count the system only.
+    pub fn without_node(&mut self) -> bool {
+        self.with_node = false;
+        self.step()
+    }
+
+    fn step(&mut self) -> bool {
+        let Some(left) = self.left.as_mut() else {
+            return false;
+        };
+        if self.sys && (self.node || !self.with_node) {
+            *left = left.saturating_sub(1);
+            self.sys = false;
+            self.node = false;
+        }
+        *left == 0
+    }
+}
+
+/// Runs the dashboard until the user quits, or until the last of `--maxiterations`. The terminal is
+/// restored on return and on panic; with `--maxiterations` the last screen stays on it, as in htop,
+/// so the standard output can be kept in a file.
 pub fn run(config: Config) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     let term_is_linux = ui::console::is_linux_console(std::env::var("TERM").ok().as_deref());
+    let keep = config.maxiterations.is_some();
     runtime.block_on(async {
         match &config.tty {
+            // No terminal to draw on, such as from cron or a service: with an end in sight, draw
+            // on the standard output anyway, at a fixed size and without keys.
+            None if keep && !has_terminal() => {
+                let mut terminal = Terminal::new(ui::device::DeviceBackend::detached())?;
+                redraw_all(&mut terminal)?;
+                let result = event_loop(&mut terminal, &config, term_is_linux, false).await;
+                leave_in_place(&mut terminal)?;
+                result
+            }
             None => {
-                // Without a terminal (e.g. output redirected) report an error instead of panicking.
-                let mut terminal = ratatui::try_init().map_err(|e| {
-                    io::Error::new(e.kind(), format!("cannot open the terminal: {e}"))
-                })?;
+                let mut terminal = init(!keep)?;
                 // The Linux console has no alternate screen: without this, what was on it shows
                 // through the empty cells.
-                terminal.clear()?;
-                let result = event_loop(&mut terminal, &config, term_is_linux).await;
-                ratatui::restore();
+                redraw_all(&mut terminal)?;
+                let result = event_loop(&mut terminal, &config, term_is_linux, true).await;
+                restore(&mut terminal, keep)?;
                 result
             }
             Some(path) => {
                 let tty = ui::device::open_tty(path)?;
                 ui::device::redirect_stdio(&tty)?;
-                let mut terminal = init_on_device(tty.file)?;
+                let mut terminal = init_on_device(tty.file, !keep)?;
                 let linux_console = term_is_linux || ui::device::is_virtual_console(path);
-                let result = event_loop(&mut terminal, &config, linux_console).await;
-                ratatui::restore();
-                // Without an alternate screen the dashboard would stay on the console after
-                // quitting: leave it empty, cursor at the top.
-                crossterm::execute!(
-                    io::stdout(),
-                    crossterm::terminal::Clear(crossterm::terminal::ClearType::All),
-                    crossterm::cursor::MoveTo(0, 0)
-                )?;
+                let result = event_loop(&mut terminal, &config, linux_console, true).await;
+                restore(&mut terminal, keep)?;
+                if !keep {
+                    // Without an alternate screen the dashboard would stay on the console after
+                    // quitting: leave it empty, cursor at the top.
+                    crossterm::execute!(
+                        io::stdout(),
+                        crossterm::terminal::Clear(crossterm::terminal::ClearType::All),
+                        crossterm::cursor::MoveTo(0, 0)
+                    )?;
+                }
                 result
             }
         }
     })
 }
 
-/// What `ratatui::try_init` does, on a terminal device the standard output (and input, when
-/// readable) was redirected to: raw mode, the alternate screen, the terminal restored on a panic.
-/// The screen is cleared, since a console has no alternate screen.
-fn init_on_device(device: std::fs::File) -> io::Result<Terminal<ui::device::DeviceBackend>> {
+/// Whether `satop` has a controlling terminal, where crossterm reads the size and the keys.
+fn has_terminal() -> bool {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+        .is_ok()
+}
+
+/// Restores the terminal on a panic, before the message is printed.
+fn restore_on_panic() {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         ratatui::restore();
         hook(info);
     }));
+}
+
+/// Raw mode, with the alternate screen when `alternate`, the terminal restored on a panic.
+fn enter(alternate: bool) -> io::Result<()> {
+    restore_on_panic();
     crossterm::terminal::enable_raw_mode()
         .map_err(|e| io::Error::new(e.kind(), format!("cannot open the terminal: {e}")))?;
-    crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
+    if alternate {
+        crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
+    }
+    Ok(())
+}
+
+/// What `ratatui::try_init` does, with the alternate screen only when `alternate`. Without a
+/// terminal (e.g. no controlling one) an error instead of a panic.
+fn init(alternate: bool) -> io::Result<Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>> {
+    enter(alternate)?;
+    Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout()))
+}
+
+/// The same, on a terminal device the standard output (and input, when readable) was redirected to.
+/// The screen is cleared, since a console has no alternate screen.
+fn init_on_device(
+    device: std::fs::File,
+    alternate: bool,
+) -> io::Result<Terminal<ui::device::DeviceBackend>> {
+    enter(alternate)?;
     let mut terminal = Terminal::new(ui::device::DeviceBackend::new(device))?;
-    terminal.clear()?;
+    redraw_all(&mut terminal)?;
     Ok(terminal)
+}
+
+/// Gives the terminal back: as it was before (`ratatui::restore`), or, when `keep`, with the last
+/// screen on it.
+fn restore<B: Backend<Error = io::Error>>(
+    terminal: &mut Terminal<B>,
+    keep: bool,
+) -> io::Result<()> {
+    if !keep {
+        ratatui::restore();
+        return Ok(());
+    }
+    leave_in_place(terminal)?;
+    crossterm::terminal::disable_raw_mode()
+}
+
+/// Leaves the last screen where it is, the cursor shown on a new line below it, so the prompt of the
+/// shell does not cover it.
+fn leave_in_place<B: Backend<Error = io::Error>>(terminal: &mut Terminal<B>) -> io::Result<()> {
+    let bottom = terminal.size()?.height.saturating_sub(1);
+    terminal.set_cursor_position((0, bottom))?;
+    terminal.show_cursor()?;
+    use std::io::Write;
+    let mut stdout = io::stdout();
+    stdout.write_all(b"\r\n")?;
+    stdout.flush()
 }
 
 fn timer(period: Duration) -> Interval {
@@ -416,18 +538,20 @@ fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<Electrum
     (request_tx, event_rx)
 }
 
-/// Runs the dashboard on `terminal` until a quit key or a signal. `linux_console` replaces the
-/// glyphs the Linux console lacks.
+/// Runs the dashboard on `terminal` until a quit key, a signal or the last of `--maxiterations`.
+/// `linux_console` replaces the glyphs the Linux console lacks; `keys` reads the keyboard.
 async fn event_loop<B: Backend<Error = io::Error>>(
     terminal: &mut Terminal<B>,
     config: &Config,
     linux_console: bool,
+    keys: bool,
 ) -> io::Result<()> {
     let cadence = Cadence::from_config(config);
     let mut state = AppState::new(config);
     state.linux_console = linux_console;
     let mut sys = AnySys::from_env();
-    let mut events = EventStream::new();
+    // Without a terminal there are no keys to read.
+    let mut events = keys.then(EventStream::new);
     // Ctrl-C from a shell that is not in raw mode, `kill`, `systemctl stop`, a closed SSH session:
     // quit through the caller, which restores the terminal.
     let (mut interrupt, mut terminate, mut hangup) = (
@@ -469,15 +593,24 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // that changed, so anything else stays until then. Without a period the timer exists but its
     // branch never runs.
     let mut redraw = delayed_timer(cadence.redraw.unwrap_or(Duration::from_secs(86_400)));
+    let mut iterations = Iterations::new(config.maxiterations);
+    // Set once the last iteration has come: exit after drawing it.
+    let mut last = false;
+    if snapshots.is_none() {
+        last = iterations.without_node();
+    }
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &state))?;
+        if last {
+            return Ok(());
+        }
 
         tokio::select! {
             _ = interrupt.recv() => return Ok(()),
             _ = terminate.recv() => return Ok(()),
             _ = hangup.recv() => return Ok(()),
-            event = events.next() => match event {
+            event = async { events.as_mut()?.next().await }, if events.is_some() => match event {
                 Some(Ok(Event::Key(key))) => match action_for(&key) {
                     Action::Quit => return Ok(()),
                     Action::PrevTab => state.move_tab(false),
@@ -504,6 +637,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = slow.tick() => {
                 state.sys.push_processes(sys.processes());
                 state.sys.push_temperature(sys.temperature());
+                last = iterations.sys();
             }
             _ = disks.tick() => {
                 state.sys.push_disks(sys.disks());
@@ -543,9 +677,13 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                             slide_start = Instant::now();
                             frames.reset();
                         }
+                        last = iterations.node();
                     }
                     // The RPC task is gone (it only stops on errors of its channels): stop asking.
-                    None => snapshots = None,
+                    None => {
+                        snapshots = None;
+                        last = iterations.without_node();
+                    }
                 }
                 rpc_in_flight = false;
             }
@@ -559,6 +697,40 @@ mod tests {
 
     fn key(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
         KeyEvent::new(code, modifiers)
+    }
+
+    #[test]
+    fn an_iteration_needs_both_the_system_and_the_node() {
+        let mut it = Iterations::new(Some(2));
+        // Many samples of the system alone are one iteration in the making.
+        assert!(!it.sys());
+        assert!(!it.sys());
+        assert!(!it.node());
+        // The second, node first.
+        assert!(!it.node());
+        assert!(!it.node());
+        assert!(it.sys());
+    }
+
+    #[test]
+    fn without_a_node_the_system_alone_counts() {
+        let mut it = Iterations::new(Some(2));
+        assert!(!it.without_node());
+        assert!(!it.sys());
+        assert!(it.sys());
+        // The node gone in the middle of an iteration ends it.
+        let mut it = Iterations::new(Some(1));
+        assert!(!it.sys());
+        assert!(it.without_node());
+    }
+
+    #[test]
+    fn no_limit_never_exits() {
+        let mut it = Iterations::new(None);
+        for _ in 0..100 {
+            assert!(!it.sys() && !it.node());
+        }
+        assert!(!it.without_node());
     }
 
     #[test]

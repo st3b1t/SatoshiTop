@@ -74,6 +74,9 @@ pub struct Config {
     pub intervalrpc: u64,
     /// Interval between two full redraws of the screen, in milliseconds; 0 means never.
     pub intervalredraw: u64,
+    /// Iterations before `satop` exits, each with a new sample of the system and an answer of the
+    /// node; `None` for no limit.
+    pub maxiterations: Option<u64>,
     /// Terminal device to draw on, such as `/dev/tty1`; `None` for the terminal `satop` runs in.
     pub tty: Option<PathBuf>,
     /// The panel `satop` starts on, filling its page; `None` for the whole dashboard.
@@ -98,7 +101,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 14] = [
+pub const OPTIONS: [&str; 15] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -109,6 +112,7 @@ pub const OPTIONS: [&str; 14] = [
     "intervalsys",
     "intervalrpc",
     "intervalredraw",
+    "maxiterations",
     "tty",
     "show",
     "hideshortcuts",
@@ -177,6 +181,7 @@ impl Config {
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
+            (cli.maxiterations.is_some(), file.maxiterations.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
             (cli.hideshortcuts.is_some(), file.hideshortcuts.is_some()),
@@ -217,6 +222,7 @@ impl Config {
                 .intervalredraw
                 .or(file.intervalredraw)
                 .unwrap_or(DEFAULT_INTERVALREDRAW),
+            maxiterations: cli.maxiterations.or(file.maxiterations),
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
             hideshortcuts: cli.hideshortcuts.or(file.hideshortcuts).unwrap_or(false),
@@ -248,6 +254,7 @@ impl Config {
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
             self.intervalredraw.to_string(),
+            self.maxiterations.map_or_else(unset, |n| n.to_string()),
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
             self.hideshortcuts.to_string(),
@@ -514,6 +521,18 @@ pub(crate) fn parse_redraw(value: &str, source: &str) -> Result<u64, ConfigError
     })
 }
 
+/// Parses the number of iterations before `satop` exits (at least 1).
+pub(crate) fn parse_iterations(value: &str, source: &str) -> Result<u64, ConfigError> {
+    value.parse::<u64>().ok().filter(|&n| n > 0).ok_or_else(|| {
+        invalid(
+            "maxiterations",
+            value,
+            source,
+            "expected a number greater than 0",
+        )
+    })
+}
+
 /// Parses a refresh interval in milliseconds (at least 1).
 pub(crate) fn parse_interval(key: &str, value: &str, source: &str) -> Result<u64, ConfigError> {
     value
@@ -572,6 +591,7 @@ mod tests {
         assert_eq!(config.rpcpassword, None);
         assert_eq!(config.electrumserver, "127.0.0.1:50001");
         assert_eq!(config.tty, None);
+        assert_eq!(config.maxiterations, None);
         assert!(!config.hideshortcuts);
         assert!(!config.verbose);
     }
@@ -653,6 +673,7 @@ mod tests {
             rpcport: Some(18443),
             rpcuser: Some("file-user".into()),
             tty: Some("/dev/tty8".into()),
+            maxiterations: Some(9),
             hideshortcuts: Some(false),
             verbose: Some(true),
             ..FileValues::default()
@@ -661,6 +682,7 @@ mod tests {
             rpcport: Some(8333),
             rpcuser: Some("cli-user".into()),
             tty: Some("/dev/tty1".into()),
+            maxiterations: Some(2),
             hideshortcuts: Some(true),
             verbose: Some(false),
             ..Cli::default()
@@ -669,11 +691,13 @@ mod tests {
         assert_eq!(config.rpcport, 8333);
         assert_eq!(config.rpcuser.as_deref(), Some("cli-user"));
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty1")));
+        assert_eq!(config.maxiterations, Some(2));
         assert!(config.hideshortcuts);
         assert!(!config.verbose);
         // Only the file sets it.
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty8")));
+        assert_eq!(config.maxiterations, Some(9));
         assert!(!config.hideshortcuts);
     }
 

@@ -30,6 +30,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin and Electrum panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
+| `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
 | `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
@@ -257,6 +258,35 @@ satop --rpccookiefile /home/bitcoin/.bitcoin/.cookie --intervalsys 1000
 
 # Check which values are in effect
 satop --verbose
+```
+
+## Capturing the screen
+
+With `-n NUMBER` (`--maxiterations`) `satop` exits by itself after `NUMBER` iterations, as htop
+does. An iteration ends once both the system panels and the node have new data: the first as soon
+as the node answers, each of the others after the larger of `intervalsys` and `intervalrpc`.
+
+- The last screen stays on the terminal, with the prompt below it; `q` and `Ctrl-C` leave it there
+  too.
+- The standard output can go to a file: it gets the escape sequences of every frame drawn, so
+  `cat` on a terminal at least as large shows the last screen again.
+- With no terminal at all, such as from cron, the screen is drawn at 100x37 and no key is read.
+- In `~/.satoprc` or in `MAXITERATIONS` it applies at every start, the systemd unit too: keep it
+  on the command line.
+
+```sh
+# One screen, then back to the shell
+satop -n 1
+
+# Into a file, and shown again later
+satop -n 1 > satop.txt
+cat satop.txt
+
+# Only the Mempool panel, filling the screen
+satop -n 1 --show mempool > mempool.txt
+
+# Every ten minutes from cron, drawn at 100x37
+*/10 * * * * satop -n 1 > /tmp/satop.txt 2>&1
 ```
 
 ## Bitcoin Core RPC Configuration
