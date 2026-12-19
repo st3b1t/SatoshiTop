@@ -45,6 +45,9 @@
 ## layout, layout.electrum, about
 #show=mempool
 #
+## Show the key shortcuts on the right of the menu (MENUSHORTCUTS)
+#menushortcuts=true
+#
 ## Print the final configuration as JSON on stderr at start (VERBOSE)
 #verbose=false
 #

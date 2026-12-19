@@ -35,6 +35,7 @@ pub struct FileValues {
     pub intervalredraw: Option<u64>,
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
+    pub menushortcuts: Option<bool>,
     pub verbose: Option<bool>,
     /// The `[pages]` section, when the file has one.
     pub pages: Option<Pages>,
@@ -108,6 +109,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
+        menushortcuts: get("menushortcuts")
+            .map(|v| parse_bool("menushortcuts", &v, &source()))
+            .transpose()?,
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
             .transpose()?,
@@ -275,6 +279,7 @@ mod tests {
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
         assert_eq!(values.intervalredraw, Some(60000));
+        assert_eq!(values.menushortcuts, Some(true));
         assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
         assert_eq!(
@@ -414,6 +419,8 @@ mod tests {
         assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
         assert!(parse("intervalredraw=never\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
+        assert!(parse("menushortcuts=maybe\n", Path::new("f")).is_err());
+        assert_eq!(parse_ok("menushortcuts=off\n").menushortcuts, Some(false));
         let err = parse("show=server\n", Path::new("f")).unwrap_err();
         assert_eq!(
             err.to_string(),

@@ -82,6 +82,8 @@ pub struct Config {
     /// The panel `satop` starts on, filling its page; `None` for the whole
     /// dashboard.
     pub show: Option<Show>,
+    /// Whether the key shortcuts are shown on the right of the menu.
+    pub menushortcuts: bool,
     pub verbose: bool,
     /// The pages in the menu: the `[pages]` section of the file, or the
     /// default.
@@ -93,7 +95,7 @@ pub struct Config {
     pub layouts: Layouts,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
-    pub sources: [Source; 13],
+    pub sources: [Source; OPTIONS.len()],
     /// Where the path of the configuration file comes from: the default,
     /// `CONF` or `--conf` (never the file itself).
     #[serde(skip)]
@@ -101,7 +103,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 13] = [
+pub const OPTIONS: [&str; 14] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -114,6 +116,7 @@ pub const OPTIONS: [&str; 13] = [
     "intervalredraw",
     "tty",
     "show",
+    "menushortcuts",
     "verbose",
 ];
 
@@ -182,6 +185,7 @@ impl Config {
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
+            (cli.menushortcuts.is_some(), file.menushortcuts.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
         ];
         let sources =
@@ -221,6 +225,7 @@ impl Config {
                 .unwrap_or(DEFAULT_INTERVALREDRAW),
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
+            menushortcuts: cli.menushortcuts.or(file.menushortcuts).unwrap_or(true),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
             pages: file.pages.unwrap_or_default(),
             layouts: Layouts::with(&file.layouts),
@@ -251,6 +256,7 @@ impl Config {
             self.intervalredraw.to_string(),
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
+            self.menushortcuts.to_string(),
             self.verbose.to_string(),
         ];
         let conf = if self.file.is_some() {
@@ -573,6 +579,7 @@ mod tests {
         assert_eq!(config.rpcpassword, None);
         assert_eq!(config.electrumserver, "127.0.0.1:50001");
         assert_eq!(config.tty, None);
+        assert!(config.menushortcuts);
         assert!(!config.verbose);
     }
 
@@ -653,6 +660,7 @@ mod tests {
             rpcport: Some(18443),
             rpcuser: Some("file-user".into()),
             tty: Some("/dev/tty8".into()),
+            menushortcuts: Some(false),
             verbose: Some(true),
             ..FileValues::default()
         };
@@ -660,6 +668,7 @@ mod tests {
             rpcport: Some(8333),
             rpcuser: Some("cli-user".into()),
             tty: Some("/dev/tty1".into()),
+            menushortcuts: Some(true),
             verbose: Some(false),
             ..Cli::default()
         };
@@ -667,10 +676,12 @@ mod tests {
         assert_eq!(config.rpcport, 8333);
         assert_eq!(config.rpcuser.as_deref(), Some("cli-user"));
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty1")));
+        assert!(config.menushortcuts);
         assert!(!config.verbose);
         // Only the file sets it.
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty8")));
+        assert!(!config.menushortcuts);
     }
 
     #[test]

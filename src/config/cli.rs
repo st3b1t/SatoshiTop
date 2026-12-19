@@ -123,6 +123,20 @@ pub struct Cli {
     #[arg(long = "dev-colors", value_name = "DEVICE", num_args = 0..=1)]
     pub dev_colors: Option<Option<PathBuf>>,
 
+    /// Show the key shortcuts on the right of the menu; also accepts
+    /// --menushortcuts=true|false (default: true)
+    #[arg(
+        long,
+        env = "MENUSHORTCUTS",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true",
+        value_parser = BoolishValueParser::new(),
+        hide_possible_values = true
+    )]
+    pub menushortcuts: Option<bool>,
+
     /// Verbose mode on; also accepts --verbose=true|false
     #[arg(
         short = 'v',
@@ -319,6 +333,15 @@ mod tests {
     }
 
     #[test]
+    fn menushortcuts_accepts_an_optional_boolean() {
+        let menushortcuts = |args: &[&str]| parse(args).unwrap().menushortcuts;
+        assert_eq!(menushortcuts(&["--menushortcuts"]), Some(true));
+        assert_eq!(menushortcuts(&["--menushortcuts=false"]), Some(false));
+        assert_eq!(menushortcuts(&["--menushortcuts=off"]), Some(false));
+        assert!(parse(&["--menushortcuts=maybe"]).is_err());
+    }
+
+    #[test]
     fn short_flags() {
         assert_eq!(parse(&["-?"]).unwrap_err().kind(), ErrorKind::DisplayHelp);
         assert_eq!(
@@ -380,6 +403,7 @@ mod tests {
             "--show <PANEL>",
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
+            "--menushortcuts",
             "-v, --verbose",
             "-?, --help",
             "-V, --version",
@@ -399,6 +423,7 @@ mod tests {
             "INTERVALRPC",
             "INTERVALREDRAW",
             "TTY",
+            "MENUSHORTCUTS",
             "VERBOSE",
         ] {
             assert!(help.contains(&format!("[env: {env}")), "missing env {env}");

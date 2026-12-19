@@ -8,8 +8,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 pub const HEIGHT: u16 = 1;
-/// Key reminder on the right, shown when there is room for it.
-pub const HINT: &str = "←→ tabs  ↑↓ panels  enter +  esc -  q quit";
+/// Key shortcuts on the right, shown when there is room for them, unless
+/// turned off by the `menushortcuts` option.
+pub const SHORTCUTS: &str = "←→ tabs  ↑↓ panels  enter +  esc -  q quit";
 
 /// A page of the application.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -127,7 +128,8 @@ pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
     Line::from(spans)
 }
 
-pub fn render(frame: &mut Frame, area: Rect, selected: Tab, tabs: &[Tab]) {
+/// Draws the menu; `shortcuts` adds the key shortcuts on the right.
+pub fn render(frame: &mut Frame, area: Rect, selected: Tab, tabs: &[Tab], shortcuts: bool) {
     if area.is_empty() {
         return;
     }
@@ -138,10 +140,10 @@ pub fn render(frame: &mut Frame, area: Rect, selected: Tab, tabs: &[Tab]) {
     } else {
         tabs_line(selected, tabs, true)
     };
-    let hint_width = HINT.chars().count();
-    // The hint needs its own room, with a gap after the tabs.
-    if tabs.width() + 2 + hint_width <= usize::from(area.width) {
-        frame.render_widget(Paragraph::new(HINT).alignment(Alignment::Right), area);
+    let shortcuts_width = SHORTCUTS.chars().count();
+    // The shortcuts need their own room, with a gap after the tabs.
+    if shortcuts && tabs.width() + 2 + shortcuts_width <= usize::from(area.width) {
+        frame.render_widget(Paragraph::new(SHORTCUTS).alignment(Alignment::Right), area);
     }
     let tabs_area = Rect {
         width: area.width.min(tabs.width() as u16),
@@ -198,9 +200,18 @@ mod tests {
     }
 
     fn draw_tabs(width: u16, selected: Tab, tabs: &[Tab]) -> ratatui::buffer::Buffer {
+        draw_menu(width, selected, tabs, true)
+    }
+
+    fn draw_menu(
+        width: u16,
+        selected: Tab,
+        tabs: &[Tab],
+        shortcuts: bool,
+    ) -> ratatui::buffer::Buffer {
         let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), selected, tabs))
+            .draw(|frame| render(frame, frame.area(), selected, tabs, shortcuts))
             .unwrap();
         terminal.backend().buffer().clone()
     }
@@ -233,11 +244,18 @@ mod tests {
             .collect();
         assert_eq!(reversed, " About ");
         assert!(line.contains(" Settings "), "{line}");
-        assert!(line.trim_end().ends_with(HINT), "{line}");
+        assert!(line.trim_end().ends_with(SHORTCUTS), "{line}");
     }
 
     #[test]
-    fn the_hint_gives_way_on_narrow_screens() {
+    fn the_shortcuts_can_be_turned_off() {
+        let line = text(&draw_menu(100, Tab::Dashboard, &Tab::ALL, false));
+        assert!(line.contains("About"), "{line}");
+        assert!(!line.contains("quit"), "{line}");
+    }
+
+    #[test]
+    fn the_shortcuts_give_way_on_narrow_screens() {
         let line = text(&draw(60, Tab::Dashboard));
         assert!(
             line.contains("SatoshiTop v") && line.contains("About"),

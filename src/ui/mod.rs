@@ -263,7 +263,13 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         height: area.height - menu::HEIGHT,
         ..area
     };
-    menu::render(frame, menu_area, state.tab, state.pages.tabs());
+    menu::render(
+        frame,
+        menu_area,
+        state.tab,
+        state.pages.tabs(),
+        state.menushortcuts,
+    );
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);
         highlight(frame.buffer_mut(), page);

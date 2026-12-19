@@ -36,7 +36,7 @@ The numbers in each panel are its place in `[layout]`: row, column, height and w
 ## Pages
 
 The tab of the selected page is in reverse video. On the right of the menu,
-when there is room, a reminder of the keys.
+when there is room, the key shortcuts; `menushortcuts=false` hides them (see [Options](config.md#options)).
 
 | tab | page |
 |---|---|
@@ -50,7 +50,7 @@ Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` tur
 The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.electrum]` those of the Electrum page (see [Layouts](config.md#layouts)).
 
 On narrow terminals the dashboard tab shows only the version, and the key
-reminder is left out. Below 40x13 characters `satop` shows only
+shortcuts are left out. Below 40x13 characters `satop` shows only
 `Terminal too small` with the current and the minimum size.
 
 ### Settings

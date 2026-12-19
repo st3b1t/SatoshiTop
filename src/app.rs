@@ -102,6 +102,8 @@ pub struct AppState {
     /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
     /// some glyphs of the charts.
     pub linux_console: bool,
+    /// Whether the key shortcuts are shown on the right of the menu.
+    pub menushortcuts: bool,
 }
 
 impl AppState {
@@ -130,6 +132,7 @@ impl AppState {
                     .is_some()
             }),
             linux_console: false,
+            menushortcuts: config.menushortcuts,
         }
     }
 
