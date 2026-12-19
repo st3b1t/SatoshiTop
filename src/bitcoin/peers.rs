@@ -4,8 +4,7 @@ use super::types::PeerInfo;
 use crate::util::human::human_subver;
 use crate::util::truncate;
 
-/// `N connected, I in O out`: the total with the inbound and outbound
-/// connections, for the title.
+/// `N connected, I in O out`: the total with the inbound and outbound connections, for the title.
 pub fn connections(peers: &[PeerInfo]) -> String {
     let inbound = peers.iter().filter(|p| p.inbound).count();
     format!(
@@ -25,14 +24,13 @@ pub enum PeerType {
     Inbound,
     /// Opened by this node, relaying blocks, transactions and addresses.
     Outbound,
-    /// Any other kind: block relay only, manual, feeler, address fetch, or
-    /// one newer than this code; its short name.
+    /// Any other kind: block relay only, manual, feeler, address fetch, or one newer than this
+    /// code; its short name.
     Other(String),
 }
 
 impl PeerType {
-    /// From `connection_type`; without it, nodes before Bitcoin Core 0.21,
-    /// from `inbound`.
+    /// From `connection_type`; without it, nodes before Bitcoin Core 0.21, from `inbound`.
     pub fn of(peer: &PeerInfo) -> Self {
         match peer.connection_type.as_deref() {
             Some("inbound") => Self::Inbound,
@@ -73,11 +71,10 @@ impl PeerType {
     }
 }
 
-/// Table rows `[type, user agent, address]` with the type of each peer: by
-/// type, outbound first, then inbound, then the other kinds ([`PeerType::rank`]),
-/// and in each type the most recently active peer first (by the later of last
-/// send and last receive). User agents are shortened to one character less
-/// than `agent_width`, so a space is left before the address; addresses to
+/// Table rows `[type, user agent, address]` with the type of each peer: by type, outbound first,
+/// then inbound, then the other kinds ([`PeerType::rank`]), and in each type the most recently
+/// active peer first (by the later of last send and last receive). User agents are shortened to one
+/// character less than `agent_width`, so a space is left before the address; addresses to
 /// `address_width`.
 pub fn peer_rows(
     peers: &[PeerInfo],

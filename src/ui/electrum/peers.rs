@@ -12,12 +12,11 @@ use crate::ui::panel_block;
 use crate::util::truncate;
 
 pub const TITLE: &str = "Peers";
-/// Columns after the host: name and width. On a narrow panel the last ones
-/// are left out, so the host keeps at least [`MIN_HOST`] columns.
+/// Columns after the host: name and width. On a narrow panel the last ones are left out, so the
+/// host keeps at least [`MIN_HOST`] columns.
 const COLUMNS: [(&str, u16); 4] = [("Protocol", 9), ("TCP", 6), ("SSL", 6), ("Prune", 6)];
 const MIN_HOST: u16 = 12;
-/// The IP column, shown only when the host keeps at least
-/// [`HOST_WITH_IP`] columns beside it.
+/// The IP column, shown only when the host keeps at least [`HOST_WITH_IP`] columns beside it.
 const IP_WIDTH: u16 = 16;
 const HOST_WITH_IP: u16 = 24;
 
@@ -25,9 +24,8 @@ const HOST_WITH_IP: u16 = 24;
 pub const TCP_COLOR: Color = Color::Green;
 pub const OTHER_COLOR: Color = Color::White;
 
-/// The cells of a row: the host cut to `host_width` columns leaving one
-/// blank, the IP only when `with_ip`, then the first `columns` of
-/// [`COLUMNS`].
+/// The cells of a row: the host cut to `host_width` columns leaving one blank, the IP only when
+/// `with_ip`, then the first `columns` of [`COLUMNS`].
 fn cells(row: &PeerRow, host_width: u16, with_ip: bool, columns: usize) -> Vec<String> {
     let host = truncate(&row.host, usize::from(host_width.saturating_sub(1)));
     let mut cells = vec![host];
@@ -39,8 +37,7 @@ fn cells(row: &PeerRow, host_width: u16, with_ip: bool, columns: usize) -> Vec<S
     cells
 }
 
-/// How many of [`COLUMNS`] fit in `inner` columns beside the host, and
-/// whether the IP fits too.
+/// How many of [`COLUMNS`] fit in `inner` columns beside the host, and whether the IP fits too.
 fn shown_columns(inner: u16) -> (usize, bool) {
     let width = |n: usize| COLUMNS[..n].iter().map(|(_, w)| w).sum::<u16>();
     let with_ip = inner >= width(COLUMNS.len()) + IP_WIDTH + HOST_WITH_IP;

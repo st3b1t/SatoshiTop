@@ -1,6 +1,5 @@
-//! The grid pages place their panels on: 40 rows by 40 columns that share
-//! the area of the page. A [`Cell`] is a panel and the rows and columns it
-//! spans; each page keeps its own list of cells.
+//! The grid pages place their panels on: 40 rows by 40 columns that share the area of the page. A
+//! [`Cell`] is a panel and the rows and columns it spans; each page keeps its own list of cells.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -30,9 +29,8 @@ pub const fn cell(title: &'static str, row: u16, col: u16, rows: u16, cols: u16)
     }
 }
 
-/// The place of `cell` in `grid`. Edges are computed from cumulative
-/// positions, so adjacent cells never overlap or leave gaps; a cell past
-/// the last row or column has no height or width.
+/// The place of `cell` in `grid`. Edges are computed from cumulative positions, so adjacent cells
+/// never overlap or leave gaps; a cell past the last row or column has no height or width.
 pub fn cell_rect(grid: Rect, cell: &Cell) -> Rect {
     let edge = |start: u16, size: u16, index: u16, count: u16| {
         start + (u32::from(size) * u32::from(index.min(count)) / u32::from(count)) as u16
@@ -52,8 +50,8 @@ pub fn panel_rects(area: Rect, cells: &[Cell]) -> Vec<(&'static str, Rect)> {
         .collect()
 }
 
-/// Draws each panel of `places` with `draw_panel`, in the order given,
-/// leaving out those with no room.
+/// Draws each panel of `places` with `draw_panel`, in the order given, leaving out those with no
+/// room.
 pub fn draw(
     frame: &mut Frame,
     places: &[(&'static str, Rect)],

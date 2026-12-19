@@ -1,9 +1,7 @@
-//! The Settings page: at the top left the Options panel, every option with
-//! the configuration file first, the value in effect and where it comes
-//! from; at its right the Pages panel, the `[pages]` section of the file as
-//! it is in effect; below them, side by side, the Layout and Layout.electrum
-//! panels, the `[layout]` and `[layout.electrum]` sections. Read-only for
-//! now.
+//! The Settings page: at the top left the Options panel, every option with the configuration file
+//! first, the value in effect and where it comes from; at its right the Pages panel, the `[pages]`
+//! section of the file as it is in effect; below them, side by side, the Layout and Layout.electrum
+//! panels, the `[layout]` and `[layout.electrum]` sections. Read-only for now.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -24,8 +22,7 @@ pub const OPTIONS_TITLE: &str = "Options";
 pub const PAGES_TITLE: &str = "Pages";
 /// Title of the panel with the layout of the dashboard, before its source.
 pub const LAYOUT_TITLE: &str = "Layout";
-/// Title of the panel with the layout of the Electrum page, before its
-/// source.
+/// Title of the panel with the layout of the Electrum page, before its source.
 pub const ELECTRUM_LAYOUT_TITLE: &str = "Layout.electrum";
 
 /// The titles of the panels of the page, in the order of the arrows.
@@ -76,17 +73,16 @@ pub fn rows(settings: &[Setting]) -> Vec<[String; 3]> {
         .collect()
 }
 
-/// The pages table as text: every page of `[pages]` in menu order, `on` or
-/// `off`; not the pages apart, such as About.
+/// The pages table as text: every page of `[pages]` in menu order, `on` or `off`; not the pages
+/// apart, such as About.
 pub fn pages_rows(pages: &Pages) -> Vec<[String; 2]> {
     Tab::configurable()
         .map(|tab| [tab.name().to_owned(), on_off(pages.is_on(tab))])
         .collect()
 }
 
-/// The layout table of a page as text: every panel in the order of the
-/// file, named as in its section, `on` or `off`, then row, column, height
-/// and width.
+/// The layout table of a page as text: every panel in the order of the file, named as in its
+/// section, `on` or `off`, then row, column, height and width.
 pub fn layout_rows(layout: &Layout) -> Vec<[String; 6]> {
     layout
         .slots()
@@ -109,14 +105,12 @@ fn on_off(on: bool) -> String {
     if on { "on" } else { "off" }.to_owned()
 }
 
-/// The title of a panel with where its values come from: `Pages (file)`,
-/// `Layout (default)`.
+/// The title of a panel with where its values come from: `Pages (file)`, `Layout (default)`.
 pub fn title(base: &str, source: Source) -> String {
     format!("{base} ({})", source.name())
 }
 
-/// One panel of the page: a table with its header, as wide and tall as its
-/// cells.
+/// One panel of the page: a table with its header, as wide and tall as its cells.
 struct Sheet {
     title: String,
     header: Vec<&'static str>,
@@ -151,8 +145,8 @@ impl Sheet {
         (width, self.rows.len() as u16 + 1 + 2)
     }
 
-    /// The table in its panel: the header, then one row per entry,
-    /// its name colored, or the whole row dimmed when it is off.
+    /// The table in its panel: the header, then one row per entry, its name colored, or the whole
+    /// row dimmed when it is off.
     fn table(self) -> Table<'static> {
         let widths = self.widths();
         let header = Row::new(self.header);
@@ -219,12 +213,11 @@ fn sheets(state: &AppState) -> [Sheet; 4] {
     ]
 }
 
-/// The places of the four panels in `area`, in the order of [`TITLES`]:
-/// Options at the top left, as large as its table, and Pages at its right;
-/// below them Layout and Layout.electrum side by side, half of the width
-/// each, as tall as their tables. When Pages is not whole at the right of
-/// Options, it goes below Options, and the layouts below Pages. Each is cut
-/// to `area`, empty when there is no room left.
+/// The places of the four panels in `area`, in the order of [`TITLES`]: Options at the top left, as
+/// large as its table, and Pages at its right; below them Layout and Layout.electrum side by side,
+/// half of the width each, as tall as their tables. When Pages is not whole at the right of
+/// Options, it goes below Options, and the layouts below Pages. Each is cut to `area`, empty when
+/// there is no room left.
 pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 4] {
     let [options, pages, layout, electrum] = sheets(state).map(|s| s.size());
     let options = Rect::new(
@@ -338,7 +331,7 @@ mod tests {
                 row("intervalredraw", "60000", "default"),
                 row("tty", "-", "default"),
                 row("show", "-", "default"),
-                row("menushortcuts", "true", "default"),
+                row("hideshortcuts", "false", "default"),
                 row("verbose", "false", "default"),
             ]
         );
@@ -409,7 +402,7 @@ mod tests {
         );
         assert!(lines[9].starts_with("│electrumserver "), "{text}");
         assert!(lines[12].starts_with("│intervalredraw "), "{text}");
-        assert!(lines[15].starts_with("│menushortcuts "), "{text}");
+        assert!(lines[15].starts_with("│hideshortcuts "), "{text}");
         assert!(lines[16].starts_with("│verbose "), "{text}");
         assert!(lines[17].starts_with('└'), "{text}");
         // Pages at its right, the two layouts below them.

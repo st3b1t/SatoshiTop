@@ -1,7 +1,7 @@
 //! The dashboard: its panels on the grid of [`gridset`].
 //!
-//! [`PANELS`] is the default place of each panel; the configuration may move
-//! them and turn them off (see [`Layout`]).
+//! [`PANELS`] is the default place of each panel; the configuration may move them and turn them off
+//! (see [`Layout`]).
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -16,8 +16,8 @@ use crate::ui::{bitcoin, system};
 pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 12;
 
-/// Every panel at its default place, in drawing order.
-/// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
+/// Every panel at its default place, in drawing order. `cell(title, row, column, height, width)`,
+/// in cells of the 40x40 grid.
 pub const PANELS: [Cell; 13] = [
     cell(system::cpu::TITLE, 0, 0, 8, 16),
     cell(system::network::TITLE, 8, 0, 8, 16),
@@ -34,8 +34,7 @@ pub const PANELS: [Cell; 13] = [
     cell(bitcoin::nodeaddress::TITLE, 37, 12, 3, 28),
 ];
 
-/// Draws every panel that is on inside `area`; the places of the others stay
-/// empty.
+/// Draws every panel that is on inside `area`; the places of the others stay empty.
 pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     gridset::draw(
         frame,
@@ -80,9 +79,8 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
     }
 }
 
-/// The panels of `layout` that are on, title and place in `area`, in reading
-/// order of the grid: top to bottom, then left to right. The order is the
-/// same at every size.
+/// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: top
+/// to bottom, then left to right. The order is the same at every size.
 pub fn panel_rects(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
     gridset::panel_rects(area, &layout.on_cells())
 }
@@ -100,8 +98,8 @@ mod tests {
         gridset::panel_rects(Rect::new(0, 0, width, height), &PANELS)
     }
 
-    /// The size the layout is designed for: a 100x37 terminal, whose first
-    /// row is the menu, leaves 100x36 to the dashboard.
+    /// The size the layout is designed for: a 100x37 terminal, whose first row is the menu, leaves
+    /// 100x36 to the dashboard.
     #[test]
     fn rects_at_100x37() {
         let r = |x, y, w, h| Rect::new(x, y, w, h);

@@ -1,6 +1,5 @@
-//! Typed JSON-RPC results. Only the fields used by the panels are kept;
-//! unknown fields are ignored, and fields missing in some Bitcoin Core
-//! versions have defaults.
+//! Typed JSON-RPC results. Only the fields used by the panels are kept; unknown fields are ignored,
+//! and fields missing in some Bitcoin Core versions have defaults.
 
 use serde::Deserialize;
 
@@ -65,8 +64,8 @@ pub struct PeerInfo {
     /// Whether the peer connected to us; `false` is a connection we opened.
     #[serde(default)]
     pub inbound: bool,
-    /// Kind of connection (`inbound`, `outbound-full-relay`,
-    /// `block-relay-only`, …). Added in Bitcoin Core 0.21.
+    /// Kind of connection (`inbound`, `outbound-full-relay`, `block-relay-only`, …). Added in
+    /// Bitcoin Core 0.21.
     #[serde(default)]
     pub connection_type: Option<String>,
 }
@@ -85,21 +84,20 @@ pub struct MempoolInfo {
     /// Added in Bitcoin Core 0.21.
     #[serde(default)]
     pub total_fee: Option<f64>,
-    /// Transactions of this node no peer has confirmed receiving yet. Added
-    /// in Bitcoin Core 0.21.
+    /// Transactions of this node no peer has confirmed receiving yet. Added in Bitcoin Core 0.21.
     #[serde(default)]
     pub unbroadcastcount: Option<u64>,
     /// Lowest fee rate the node relays, in BTC/kvB.
     #[serde(default)]
     pub minrelaytxfee: Option<f64>,
-    /// True if the node replaces transactions without their signaling it:
-    /// the `-mempoolfullrbf` option. Added in Bitcoin Core 24.0.
+    /// True if the node replaces transactions without their signaling it: the `-mempoolfullrbf`
+    /// option. Added in Bitcoin Core 24.0.
     #[serde(default)]
     pub fullrbf: Option<bool>,
 }
 
-/// `estimatesmartfee`. The node omits `feerate` (and sets `errors`) when it
-/// has not seen enough blocks to estimate.
+/// `estimatesmartfee`. The node omits `feerate` (and sets `errors`) when it has not seen enough
+/// blocks to estimate.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SmartFee {
     /// Fee rate in BTC/kvB.

@@ -1,9 +1,8 @@
 //! Configuration of `satop`: defaults, file, environment and command line.
 //!
-//! Precedence, lowest to highest: defaults < configuration file < environment
-//! variables < command line. Environment and command line are merged by clap
-//! (see [`cli`]); this module adds the file and the defaults, validates the
-//! values and generates the configuration file.
+//! Precedence, lowest to highest: defaults < configuration file < environment variables < command
+//! line. Environment and command line are merged by clap (see [`cli`]); this module adds the file
+//! and the defaults, validates the values and generates the configuration file.
 
 pub mod auth;
 pub mod cli;
@@ -50,8 +49,8 @@ pub const EXAMPLE_CONF: &str = include_str!("dot.satoprc.example");
 
 /// Final configuration, after merging every source.
 ///
-/// Field names match the options; it serializes to the JSON printed
-/// by `--verbose`, with the password masked.
+/// Field names match the options; it serializes to the JSON printed by `--verbose`, with the
+/// password masked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Config {
     /// Absolute path of the configuration file (it may not exist).
@@ -73,31 +72,27 @@ pub struct Config {
     pub intervalsys: u64,
     /// Refresh interval of the Bitcoin panels, in milliseconds (never 0).
     pub intervalrpc: u64,
-    /// Interval between two full redraws of the screen, in milliseconds;
-    /// 0 means never.
+    /// Interval between two full redraws of the screen, in milliseconds; 0 means never.
     pub intervalredraw: u64,
-    /// Terminal device to draw on, such as `/dev/tty1`; `None` for the
-    /// terminal `satop` runs in.
+    /// Terminal device to draw on, such as `/dev/tty1`; `None` for the terminal `satop` runs in.
     pub tty: Option<PathBuf>,
-    /// The panel `satop` starts on, filling its page; `None` for the whole
-    /// dashboard.
+    /// The panel `satop` starts on, filling its page; `None` for the whole dashboard.
     pub show: Option<Show>,
-    /// Whether the key shortcuts are shown on the right of the menu.
-    pub menushortcuts: bool,
+    /// Whether the key shortcuts on the right of the menu are hidden.
+    pub hideshortcuts: bool,
     pub verbose: bool,
-    /// The pages in the menu: the `[pages]` section of the file, or the
-    /// default.
+    /// The pages in the menu: the `[pages]` section of the file, or the default.
     pub pages: Pages,
-    /// The panels of each page on the grid that are on, and their places:
-    /// the `[layout]` and `[layout.<page>]` sections of the file, or the
-    /// defaults. In `--verbose`, one key per section.
+    /// The panels of each page on the grid that are on, and their places: the `[layout]` and
+    /// `[layout.<page>]` sections of the file, or the defaults. In `--verbose`, one key per
+    /// section.
     #[serde(flatten)]
     pub layouts: Layouts,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
     pub sources: [Source; OPTIONS.len()],
-    /// Where the path of the configuration file comes from: the default,
-    /// `CONF` or `--conf` (never the file itself).
+    /// Where the path of the configuration file comes from: the default, `CONF` or `--conf` (never
+    /// the file itself).
     #[serde(skip)]
     pub conf_source: Source,
 }
@@ -116,7 +111,7 @@ pub const OPTIONS: [&str; 14] = [
     "intervalredraw",
     "tty",
     "show",
-    "menushortcuts",
+    "hideshortcuts",
     "verbose",
 ];
 
@@ -130,9 +125,8 @@ pub enum Source {
 }
 
 impl Source {
-    /// The source of an option set by clap (`cli`: command line or, when
-    /// `env`, its environment variable) or in the file (`file`); clap wins
-    /// over the file.
+    /// The source of an option set by clap (`cli`: command line or, when `env`, its environment
+    /// variable) or in the file (`file`); clap wins over the file.
     fn of((cli, file): (bool, bool), env: bool) -> Self {
         match (cli, env, file) {
             (true, true, _) => Self::Environment,
@@ -163,8 +157,8 @@ pub struct Setting {
 }
 
 impl Config {
-    /// Builds the configuration from the parsed command line (which already
-    /// includes environment variables) and the configuration file, if any.
+    /// Builds the configuration from the parsed command line (which already includes environment
+    /// variables) and the configuration file, if any.
     pub fn merge(cli: &Cli, file: Option<&FileValues>, conf: PathBuf) -> Self {
         let loaded = file.cloned();
         let file = file.cloned().unwrap_or_default();
@@ -185,7 +179,7 @@ impl Config {
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
-            (cli.menushortcuts.is_some(), file.menushortcuts.is_some()),
+            (cli.hideshortcuts.is_some(), file.hideshortcuts.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
         ];
         let sources =
@@ -225,7 +219,7 @@ impl Config {
                 .unwrap_or(DEFAULT_INTERVALREDRAW),
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
-            menushortcuts: cli.menushortcuts.or(file.menushortcuts).unwrap_or(true),
+            hideshortcuts: cli.hideshortcuts.or(file.hideshortcuts).unwrap_or(false),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
             pages: file.pages.unwrap_or_default(),
             layouts: Layouts::with(&file.layouts),
@@ -234,9 +228,9 @@ impl Config {
         }
     }
 
-    /// The configuration file (`conf`, with `(not found)` when it does not
-    /// exist), then every option with the value in effect and its source, in
-    /// the order of [`OPTIONS`]; the password is masked as in `--verbose`.
+    /// The configuration file (`conf`, with `(not found)` when it does not exist), then every
+    /// option with the value in effect and its source, in the order of [`OPTIONS`]; the password is
+    /// masked as in `--verbose`.
     pub fn settings(&self) -> Vec<Setting> {
         let unset = || "-".to_owned();
         let text = |v: &Option<String>| v.clone().unwrap_or_else(unset);
@@ -256,7 +250,7 @@ impl Config {
             self.intervalredraw.to_string(),
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
-            self.menushortcuts.to_string(),
+            self.hideshortcuts.to_string(),
             self.verbose.to_string(),
         ];
         let conf = if self.file.is_some() {
@@ -280,14 +274,13 @@ impl Config {
             .collect()
     }
 
-    /// [`Source::File`] when the file has a `[pages]` section, otherwise
-    /// [`Source::Default`].
+    /// [`Source::File`] when the file has a `[pages]` section, otherwise [`Source::Default`].
     pub fn pages_source(&self) -> Source {
         self.section_source(|f| f.pages.is_some())
     }
 
-    /// [`Source::File`] when the file has the layout section of `tab`,
-    /// otherwise [`Source::Default`].
+    /// [`Source::File`] when the file has the layout section of `tab`, otherwise
+    /// [`Source::Default`].
     pub fn layout_source(&self, tab: Tab) -> Source {
         self.section_source(|f| f.layouts.iter().any(|l| l.tab() == tab))
     }
@@ -300,8 +293,8 @@ impl Config {
         }
     }
 
-    /// An error if `show` names a page that is off in `[pages]`, or a panel
-    /// that is off in the layout section of its page.
+    /// An error if `show` names a page that is off in `[pages]`, or a panel that is off in the
+    /// layout section of its page.
     pub fn check_show(&self) -> Result<(), ConfigError> {
         let Some(show) = self.show else {
             return Ok(());
@@ -322,8 +315,8 @@ impl Config {
         Ok(())
     }
 
-    /// Resolves the configuration file against `home`, reads it if it exists
-    /// and merges it with the command line.
+    /// Resolves the configuration file against `home`, reads it if it exists and merges it with the
+    /// command line.
     pub fn load(cli: &Cli, home: &Path) -> Result<Self, ConfigError> {
         let conf = conf_path(cli, home);
         let file = file::load(&conf)?;
@@ -365,8 +358,8 @@ impl Config {
     }
 }
 
-/// Path of the configuration file: `--conf`/`CONF` or the default, relative
-/// to `home` unless absolute.
+/// Path of the configuration file: `--conf`/`CONF` or the default, relative to `home` unless
+/// absolute.
 pub fn conf_path(cli: &Cli, home: &Path) -> PathBuf {
     let conf = cli
         .conf
@@ -383,8 +376,8 @@ pub fn home_dir() -> Result<PathBuf, ConfigError> {
         .ok_or_else(|| ConfigError::new("cannot find the home directory: $HOME is not set"))
 }
 
-/// Reads a boolean flag from an environment variable value: unset, empty,
-/// `0`, `false`, `no` and `off` (any case) are false, anything else is true.
+/// Reads a boolean flag from an environment variable value: unset, empty, `0`, `false`, `no` and
+/// `off` (any case) are false, anything else is true.
 ///
 /// Used for `FAKERPC` and `FAKESYS`.
 pub fn env_flag(value: Option<&str>) -> bool {
@@ -403,8 +396,8 @@ pub fn env_flag_var(name: &str) -> bool {
 
 /// Writes the example configuration to `path`, as `--confgen` does.
 ///
-/// If the file exists, asks on `out` whether to overwrite it and reads the
-/// answer from `input`; only `y` overwrites. The file is created with mode
+/// If the file exists, asks on `out` whether to overwrite it and reads the answer from `input`;
+/// only `y` overwrites. The file is created with mode
 /// 0600. Returns whether the file was written.
 pub fn confgen(
     path: &Path,
@@ -469,8 +462,8 @@ pub(crate) fn parse_port(value: &str, source: &str) -> Result<u16, ConfigError> 
         .ok_or_else(|| invalid("rpcport", value, source, "expected a port number (1-65535)"))
 }
 
-/// Parses the address of the Electrum server: `host:port`, with an IPv6
-/// address between brackets (`[::1]:50001`) and a port from 1 to 65535.
+/// Parses the address of the Electrum server: `host:port`, with an IPv6 address between brackets
+/// (`[::1]:50001`) and a port from 1 to 65535.
 pub fn parse_server(value: &str, source: &str) -> Result<String, ConfigError> {
     let error = || {
         invalid(
@@ -579,7 +572,7 @@ mod tests {
         assert_eq!(config.rpcpassword, None);
         assert_eq!(config.electrumserver, "127.0.0.1:50001");
         assert_eq!(config.tty, None);
-        assert!(config.menushortcuts);
+        assert!(!config.hideshortcuts);
         assert!(!config.verbose);
     }
 
@@ -660,7 +653,7 @@ mod tests {
             rpcport: Some(18443),
             rpcuser: Some("file-user".into()),
             tty: Some("/dev/tty8".into()),
-            menushortcuts: Some(false),
+            hideshortcuts: Some(false),
             verbose: Some(true),
             ..FileValues::default()
         };
@@ -668,7 +661,7 @@ mod tests {
             rpcport: Some(8333),
             rpcuser: Some("cli-user".into()),
             tty: Some("/dev/tty1".into()),
-            menushortcuts: Some(true),
+            hideshortcuts: Some(true),
             verbose: Some(false),
             ..Cli::default()
         };
@@ -676,12 +669,12 @@ mod tests {
         assert_eq!(config.rpcport, 8333);
         assert_eq!(config.rpcuser.as_deref(), Some("cli-user"));
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty1")));
-        assert!(config.menushortcuts);
+        assert!(config.hideshortcuts);
         assert!(!config.verbose);
         // Only the file sets it.
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.tty, Some(PathBuf::from("/dev/tty8")));
-        assert!(!config.menushortcuts);
+        assert!(!config.hideshortcuts);
     }
 
     #[test]

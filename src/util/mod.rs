@@ -4,8 +4,8 @@ pub mod human;
 
 /// Shortens `s` to at most `max` characters, ending with `...` when cut.
 ///
-/// Counts characters. The result never exceeds `max` characters: below 3
-/// the text is cut without the ellipsis.
+/// Counts characters. The result never exceeds `max` characters: below 3 the text is cut without
+/// the ellipsis.
 pub fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         return s.to_owned();

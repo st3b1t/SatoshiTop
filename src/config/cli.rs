@@ -1,19 +1,17 @@
 //! Command-line options.
 //!
-//! Every value option is an `Option` without a clap default: clap fills it from
-//! the command line or, failing that, from its environment variable, and the
-//! merge in the parent module falls back to the file and then to the defaults.
-//! Defaults are therefore written by hand in the help text; a test checks that
-//! they match the constants.
+//! Every value option is an `Option` without a clap default: clap fills it from the command line
+//! or, failing that, from its environment variable, and the merge in the parent module falls back
+//! to the file and then to the defaults. Defaults are therefore written by hand in the help text; a
+//! test checks that they match the constants.
 
 use std::path::PathBuf;
 
-use clap::builder::BoolishValueParser;
 use clap::parser::ValueSource;
-use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser};
+use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueHint};
 
 use super::OPTIONS;
-use super::completion::ShowValues;
+use super::completion::{BoolValues, ShowValues};
 use super::show::Show;
 
 /// First lines of `--help` and the whole output of `--version`.
@@ -27,13 +25,11 @@ pub const HEADER: &str = concat!(
     "https://github.com/st3b1t/SatoshiTop",
 );
 
-/// Options of `satop`. Field names match the options and the keys of
-/// the configuration file.
+/// Options of `satop`. Field names match the options and the keys of the configuration file.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Parser)]
 #[command(
     name = "satop",
-    // The doc comment above is for Rust readers; the header already describes
-    // the program.
+    // The doc comment above is for Rust readers; the header already describes the program.
     about = None,
     long_about = None,
     help_template = "{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}",
@@ -42,18 +38,17 @@ pub const HEADER: &str = concat!(
     disable_version_flag = true,
 )]
 pub struct Cli {
-    /// Specify configuration file. Relative path will be prefixed by $HOME
-    /// location (default: .satoprc)
-    #[arg(long, env = "CONF", value_name = "FILE")]
+    /// Specify configuration file. Relative path will be prefixed by $HOME location (default:
+    /// .satoprc)
+    #[arg(long, env = "CONF", value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub conf: Option<PathBuf>,
 
     /// Send commands to node running on <ip> (default: 127.0.0.1)
-    #[arg(long, env = "RPCCONNECT", value_name = "IP")]
+    #[arg(long, env = "RPCCONNECT", value_name = "IP", value_hint = ValueHint::Other)]
     pub rpcconnect: Option<String>,
 
-    /// Timeout in milliseconds during HTTP requests, or 0 for no timeout
-    /// (default: 5000)
-    #[arg(long, env = "RPCCLIENTTIMEOUT", value_name = "MS")]
+    /// Timeout in milliseconds during HTTP requests, or 0 for no timeout (default: 5000)
+    #[arg(long, env = "RPCCLIENTTIMEOUT", value_name = "MS", value_hint = ValueHint::Other)]
     pub rpcclienttimeout: Option<u64>,
 
     /// Location of the auth cookie. Absolute path
@@ -61,12 +56,13 @@ pub struct Cli {
         long,
         env = "RPCCOOKIEFILE",
         value_name = "FILE",
+        value_hint = ValueHint::FilePath,
         hide_env_values = true
     )]
     pub rpccookiefile: Option<PathBuf>,
 
     /// Username for JSON-RPC connections
-    #[arg(long, env = "RPCUSER", value_name = "USER", hide_env_values = true)]
+    #[arg(long, env = "RPCUSER", value_name = "USER", value_hint = ValueHint::Other, hide_env_values = true)]
     pub rpcuser: Option<String>,
 
     /// Password for JSON-RPC connections
@@ -74,68 +70,66 @@ pub struct Cli {
         long,
         env = "RPCPASSWORD",
         value_name = "PASSWORD",
+        value_hint = ValueHint::Other,
         hide_env_values = true
     )]
     pub rpcpassword: Option<String>,
 
-    /// Connect to the Electrum server at <host:port>, plain TCP
-    /// (default: 127.0.0.1:50001)
-    #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_parser = parse_server_arg)]
+    /// Connect to the Electrum server at <host:port>, plain TCP (default: 127.0.0.1:50001)
+    #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_hint = ValueHint::Other, value_parser = parse_server_arg)]
     pub electrumserver: Option<String>,
 
     /// Connect to JSON-RPC on <port> (default: 8332)
-    #[arg(long, env = "RPCPORT", value_name = "PORT", value_parser = clap::value_parser!(u16).range(1..))]
+    #[arg(long, env = "RPCPORT", value_name = "PORT", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
     pub rpcport: Option<u16>,
 
     /// Delay interval for system pick data, value in ms (default: 3000)
-    #[arg(long, env = "INTERVALSYS", value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, env = "INTERVALSYS", value_name = "MS", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u64).range(1..))]
     pub intervalsys: Option<u64>,
 
     /// Delay interval for rpc pick data, value in ms (default: 5000)
-    #[arg(long, env = "INTERVALRPC", value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, env = "INTERVALRPC", value_name = "MS", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u64).range(1..))]
     pub intervalrpc: Option<u64>,
 
-    /// Delay interval for clearing and redrawing the whole screen, value in
-    /// ms, or 0 for never (default: 60000)
-    #[arg(long, env = "INTERVALREDRAW", value_name = "MS")]
+    /// Delay interval for clearing and redrawing the whole screen, value in ms, or 0 for never
+    /// (default: 60000)
+    #[arg(long, env = "INTERVALREDRAW", value_name = "MS", value_hint = ValueHint::Other)]
     pub intervalredraw: Option<u64>,
 
     /// Draw on the terminal DEVICE, such as the console /dev/tty1, at its size
-    #[arg(long, env = "TTY", value_name = "DEVICE")]
+    #[arg(long, env = "TTY", value_name = "DEVICE", value_hint = ValueHint::FilePath)]
     pub tty: Option<PathBuf>,
 
-    /// Start with PANEL filling its page, or on a whole page: dashboard,
-    /// electrum, settings, about
+    /// Start with PANEL filling its page, or on a whole page: dashboard, electrum, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
-    /// Generate new configuration file (.satoprc) in your own $HOME directory,
-    /// or at FILE, or at the path given by --conf
-    #[arg(long, value_name = "FILE", num_args = 0..=1)]
+    /// Generate new configuration file (.satoprc) in your own $HOME directory, or at FILE, or at
+    /// the path given by --conf
+    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath, num_args = 0..=1)]
     pub confgen: Option<Option<PathBuf>>,
 
     /// Print the bash completion script and exit
     #[arg(long)]
     pub completion: bool,
 
-    /// Show the colors a terminal can draw, and those of satop, on the
-    /// current terminal or on DEVICE (such as /dev/tty1), and exit
-    #[arg(long = "dev-colors", value_name = "DEVICE", num_args = 0..=1)]
+    /// Show the colors a terminal can draw, and those of satop, on the current terminal or on
+    /// DEVICE (such as /dev/tty1), and exit
+    #[arg(long = "dev-colors", value_name = "DEVICE", value_hint = ValueHint::FilePath, num_args = 0..=1)]
     pub dev_colors: Option<Option<PathBuf>>,
 
-    /// Show the key shortcuts on the right of the menu; also accepts
-    /// --menushortcuts=true|false (default: true)
+    /// Hide the key shortcuts on the right of the menu; also accepts --hideshortcuts=true|false
     #[arg(
         long,
-        env = "MENUSHORTCUTS",
+        env = "HIDESHORTCUTS",
         value_name = "BOOL",
         num_args = 0..=1,
         require_equals = true,
         default_missing_value = "true",
-        value_parser = BoolishValueParser::new(),
-        hide_possible_values = true
+        value_parser = BoolValues,
+        value_hint = ValueHint::Other
     )]
-    pub menushortcuts: Option<bool>,
+    pub hideshortcuts: Option<bool>,
 
     /// Verbose mode on; also accepts --verbose=true|false
     #[arg(
@@ -146,9 +140,8 @@ pub struct Cli {
         num_args = 0..=1,
         require_equals = true,
         default_missing_value = "true",
-        value_parser = BoolishValueParser::new(),
-        // The help already says true|false.
-        hide_possible_values = true
+        value_parser = BoolValues,
+        value_hint = ValueHint::Other
     )]
     pub verbose: Option<bool>,
 
@@ -160,9 +153,8 @@ pub struct Cli {
     #[arg(short = 'V', long)]
     pub version: bool,
 
-    /// The options (`conf` included) whose value comes from their environment
-    /// variable rather than from the command line; set by
-    /// [`Cli::parse_with_sources`].
+    /// The options (`conf` included) whose value comes from their environment variable rather than
+    /// from the command line; set by [`Cli::parse_with_sources`].
     #[arg(skip)]
     pub from_env: Vec<&'static str>,
 }
@@ -174,14 +166,13 @@ fn parse_server_arg(value: &str) -> Result<String, String> {
 }
 
 impl Cli {
-    /// Parses the arguments of the process like `Cli::parse`, and notes
-    /// which options were read from the environment.
+    /// Parses the arguments of the process like `Cli::parse`, and notes which options were read
+    /// from the environment.
     pub fn parse_with_sources() -> Self {
         Self::from_matches(&Self::command().get_matches())
     }
 
-    /// The options in `matches`, with those read from the environment noted
-    /// in [`Cli::from_env`].
+    /// The options in `matches`, with those read from the environment noted in [`Cli::from_env`].
     fn from_matches(matches: &ArgMatches) -> Self {
         let mut cli = Self::from_arg_matches(matches).unwrap_or_else(|e| e.exit());
         cli.from_env = std::iter::once("conf")
@@ -203,9 +194,8 @@ mod tests {
         DEFAULT_INTERVALSYS, DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
     };
 
-    // Environment variables could leak into these tests through clap's `env`
-    // support; the options used here are always given on the command line, or
-    // are checked only for the error kind.
+    // Environment variables could leak into these tests through clap's `env` support; the options
+    // used here are always given on the command line, or are checked only for the error kind.
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("satop").chain(args.iter().copied()))
     }
@@ -333,12 +323,12 @@ mod tests {
     }
 
     #[test]
-    fn menushortcuts_accepts_an_optional_boolean() {
-        let menushortcuts = |args: &[&str]| parse(args).unwrap().menushortcuts;
-        assert_eq!(menushortcuts(&["--menushortcuts"]), Some(true));
-        assert_eq!(menushortcuts(&["--menushortcuts=false"]), Some(false));
-        assert_eq!(menushortcuts(&["--menushortcuts=off"]), Some(false));
-        assert!(parse(&["--menushortcuts=maybe"]).is_err());
+    fn hideshortcuts_accepts_an_optional_boolean() {
+        let hideshortcuts = |args: &[&str]| parse(args).unwrap().hideshortcuts;
+        assert_eq!(hideshortcuts(&["--hideshortcuts"]), Some(true));
+        assert_eq!(hideshortcuts(&["--hideshortcuts=false"]), Some(false));
+        assert_eq!(hideshortcuts(&["--hideshortcuts=off"]), Some(false));
+        assert!(parse(&["--hideshortcuts=maybe"]).is_err());
     }
 
     #[test]
@@ -403,7 +393,7 @@ mod tests {
             "--show <PANEL>",
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
-            "--menushortcuts",
+            "--hideshortcuts",
             "-v, --verbose",
             "-?, --help",
             "-V, --version",
@@ -423,7 +413,7 @@ mod tests {
             "INTERVALRPC",
             "INTERVALREDRAW",
             "TTY",
-            "MENUSHORTCUTS",
+            "HIDESHORTCUTS",
             "VERBOSE",
         ] {
             assert!(help.contains(&format!("[env: {env}")), "missing env {env}");

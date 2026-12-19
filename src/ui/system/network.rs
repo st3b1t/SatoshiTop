@@ -1,5 +1,5 @@
-//! Network panel: received and transmitted
-//! rates of the default interface, each with a label and a sparkline.
+//! Network panel: received and transmitted rates of the default interface, each with a label and a
+//! sparkline.
 
 use malevich::{Bars, Color, Plot};
 use ratatui::Frame;
@@ -12,8 +12,8 @@ use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Network";
 pub const RX_COLOR: Color = Color::Blue;
-/// Color of the transmitted traffic: a lighter shade, to tell the two
-/// sparklines apart. A named color, so it also works on a 16-color console.
+/// Color of the transmitted traffic: a lighter shade, to tell the two sparklines apart. A named
+/// color, so it also works on a 16-color console.
 pub const TX_COLOR: Color = Color::BrightBlue;
 
 pub const PALETTE: Palette = &[
@@ -21,8 +21,8 @@ pub const PALETTE: Palette = &[
     ("tx", Swatch::Chart(TX_COLOR)),
 ];
 
-/// Panel title, with the interface and the host name when known:
-/// `Network (enp2s0, hostname: minibolt)`.
+/// Panel title, with the interface and the host name when known: `Network (enp2s0, hostname:
+/// minibolt)`.
 pub fn title(history: &SysHistory) -> String {
     let mut parts = Vec::new();
     if let Some(iface) = history.net.as_ref().and_then(|n| n.iface.as_deref()) {
@@ -59,9 +59,9 @@ pub fn labels(history: &SysHistory) -> (String, String) {
     )
 }
 
-/// A sparkline (bars without axes, like `malevich::sparkline`) in `color`.
-/// The x axis always spans the whole window, newest sample on the
-/// right, so the line does not stretch while the history fills up.
+/// A sparkline (bars without axes, like `malevich::sparkline`) in `color`. The x axis always spans
+/// the whole window, newest sample on the right, so the line does not stretch while the history
+/// fills up.
 pub fn sparkline(values: Vec<f64>, color: Color) -> Plot<'static> {
     let start = HISTORY_LEN.saturating_sub(values.len()) as f64;
     Plot::new()

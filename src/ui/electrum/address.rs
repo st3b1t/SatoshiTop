@@ -1,5 +1,5 @@
-//! ElectrumAddress panel: the hosts the server announces, then the address
-//! `satop` connects to, on one line.
+//! ElectrumAddress panel: the hosts the server announces, then the address `satop` connects to, on
+//! one line.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -13,9 +13,9 @@ use crate::ui::panel_block;
 
 pub const TITLE: &str = "ElectrumAddress";
 
-/// `Host: a.example tcp 50001 ssl 50002, b.example ssl 50002  Address:
-/// 127.0.0.1:50001`. The hosts come from the server, `-` when it announces
-/// none, its error in red; without an answer, only the address.
+/// `Host: a.example tcp 50001 ssl 50002, b.example ssl 50002  Address: 127.0.0.1:50001`. The
+/// hosts come from the server, `-` when it announces none, its error in red; without an answer,
+/// only the address.
 pub fn line(snapshot: Option<&ElectrumSnapshot>, address: &str) -> Line<'static> {
     let mut spans = Vec::new();
     if let Some(snapshot) = snapshot.filter(|s| s.connection_error().is_none()) {

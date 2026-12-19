@@ -1,12 +1,10 @@
 //! The application: state, scheduler and event loop.
 //!
-//! Everything runs on one tokio `current_thread` runtime, in a single
-//! `tokio::select!` over keys, the system timers, the RPC timer, the redraw
-//! timer and the RPC results. System metrics are sampled directly in the loop (sysinfo is
-//! synchronous and fast); node snapshots come from a separate task, so a slow
-//! node never blocks keys or redraws. The Electrum server has a task of its
-//! own, which keeps the connection and forwards the new chain tips it
-//! announces.
+//! Everything runs on one tokio `current_thread` runtime, in a single `tokio::select!` over keys,
+//! the system timers, the RPC timer, the redraw timer and the RPC results. System metrics are
+//! sampled directly in the loop (sysinfo is synchronous and fast); node snapshots come from a
+//! separate task, so a slow node never blocks keys or redraws. The Electrum server has a task of
+//! its own, which keeps the connection and forwards the new chain tips it announces.
 
 use std::io;
 use std::time::{Duration, Instant};
@@ -47,8 +45,7 @@ pub struct Cadence {
     pub disks: Duration,
     /// `intervalrpc`: every Bitcoin and Electrum panel.
     pub rpc: Duration,
-    /// `intervalredraw`: the whole screen cleared and drawn again; `None`
-    /// for never.
+    /// `intervalredraw`: the whole screen cleared and drawn again; `None` for never.
     pub redraw: Option<Duration>,
 }
 
@@ -76,8 +73,8 @@ pub struct AppState {
     pub cadence: Cadence,
     /// `rpcconnect:rpcport`, shown in the connection error.
     pub node_address: String,
-    /// Latest snapshot of the Electrum server; `None` until the first one
-    /// arrives, and while the Electrum page is off.
+    /// Latest snapshot of the Electrum server; `None` until the first one arrives, and while the
+    /// Electrum page is off.
     pub electrum: Option<ElectrumSnapshot>,
     /// `electrumserver`, shown in the connection error.
     pub electrum_address: String,
@@ -87,23 +84,22 @@ pub struct AppState {
     pub pages: Pages,
     /// The panels of each page on the grid that are on, and their places.
     pub layouts: Layouts,
-    /// Whether the pages and the layout of each page on the grid, in the
-    /// order of [`GRID_PAGES`], come from the file or are the default, for
-    /// the Settings page.
+    /// Whether the pages and the layout of each page on the grid, in the order of [`GRID_PAGES`],
+    /// come from the file or are the default, for the Settings page.
     pub pages_source: Source,
     pub layout_sources: [Source; GRID_PAGES.len()],
     /// The page selected in the menu.
     pub tab: Tab,
-    /// The panel of the page picked with the up and down arrows, highlighted;
-    /// `None` until an arrow is pressed and after a change of tab.
+    /// The panel of the page picked with the up and down arrows, highlighted; `None` until an arrow
+    /// is pressed and after a change of tab.
     pub focus: Option<usize>,
     /// Whether the highlighted panel fills the whole page, the others hidden.
     pub zoomed: bool,
-    /// Drawing on the Linux text console (`TERM=linux`), whose font lacks
-    /// some glyphs of the charts.
+    /// Drawing on the Linux text console (`TERM=linux`), whose font lacks some glyphs of the
+    /// charts.
     pub linux_console: bool,
-    /// Whether the key shortcuts are shown on the right of the menu.
-    pub menushortcuts: bool,
+    /// Whether the key shortcuts on the right of the menu are hidden.
+    pub hideshortcuts: bool,
 }
 
 impl AppState {
@@ -132,13 +128,12 @@ impl AppState {
                     .is_some()
             }),
             linux_console: false,
-            menushortcuts: config.menushortcuts,
+            hideshortcuts: config.hideshortcuts,
         }
     }
 
-    /// Keeps `snapshot` as the latest, and starts the slide of the Blocks
-    /// panel if it brings one more block than the previous one: whether a
-    /// slide started.
+    /// Keeps `snapshot` as the latest, and starts the slide of the Blocks panel if it brings one
+    /// more block than the previous one: whether a slide started.
     pub fn set_node(&mut self, snapshot: NodeSnapshot) -> bool {
         let blocks = |node: Option<&NodeSnapshot>| {
             node.and_then(|n| n.blocks.as_deref().ok())
@@ -161,16 +156,15 @@ impl AppState {
         self.electrum = Some(snapshot);
     }
 
-    /// A new chain tip announced by the Electrum server between two
-    /// snapshots.
+    /// A new chain tip announced by the Electrum server between two snapshots.
     pub fn set_electrum_tip(&mut self, header: Header) {
         if let Some(snapshot) = &mut self.electrum {
             snapshot.tip = Ok(header);
         }
     }
 
-    /// Moves the slide of the Blocks panel to `elapsed` from its start, and
-    /// drops it once over. Whether a slide is running.
+    /// Moves the slide of the Blocks panel to `elapsed` from its start, and drops it once over.
+    /// Whether a slide is running.
     pub fn advance_slide(&mut self, elapsed: Duration) -> bool {
         if let Some(slide) = &mut self.block_slide {
             slide.elapsed = elapsed;
@@ -181,8 +175,8 @@ impl AppState {
         self.block_slide.is_some()
     }
 
-    /// Selects the tab on the left (`forward` false) or on the right among
-    /// the pages that are on, with no panel highlighted.
+    /// Selects the tab on the left (`forward` false) or on the right among the pages that are on,
+    /// with no panel highlighted.
     pub fn move_tab(&mut self, forward: bool) {
         let tabs = self.pages.tabs();
         self.tab = if forward {
@@ -199,8 +193,8 @@ impl AppState {
         self.zoomed = self.focus.is_some();
     }
 
-    /// One step back: from the panel filling the page to the whole page with
-    /// that panel still highlighted, then to no panel highlighted.
+    /// One step back: from the panel filling the page to the whole page with that panel still
+    /// highlighted, then to no panel highlighted.
     pub fn back(&mut self) {
         if self.zoomed {
             self.zoomed = false;
@@ -242,16 +236,14 @@ pub enum Action {
     Zoom,
     /// Back from the panel filling the page, then from the highlighted one.
     Back,
-    /// Clear the screen and draw it again in full, removing what other
-    /// programs wrote on it.
+    /// Clear the screen and draw it again in full, removing what other programs wrote on it.
     Redraw,
     Nothing,
 }
 
-/// `q` and `Ctrl-C` quit; the left and right arrows move between the menu
-/// tabs, the up and down arrows between the panels of the page; `Enter`
-/// makes the highlighted panel fill the page and `Esc` goes back; `Ctrl-L`
-/// redraws the whole screen.
+/// `q` and `Ctrl-C` quit; the left and right arrows move between the menu tabs, the up and down
+/// arrows between the panels of the page; `Enter` makes the highlighted panel fill the page and
+/// `Esc` goes back; `Ctrl-L` redraws the whole screen.
 pub fn action_for(key: &KeyEvent) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
@@ -270,9 +262,9 @@ pub fn action_for(key: &KeyEvent) -> Action {
     }
 }
 
-/// The panel highlighted after an arrow, out of `count` panels: the next one
-/// (`forward`) or the previous one, round from one end to the other. With
-/// none highlighted yet, the first or the last; with no panels, none.
+/// The panel highlighted after an arrow, out of `count` panels: the next one (`forward`) or the
+/// previous one, round from one end to the other. With none highlighted yet, the first or the last;
+/// with no panels, none.
 pub fn next_focus(focus: Option<usize>, count: usize, forward: bool) -> Option<usize> {
     if count == 0 {
         return None;
@@ -285,8 +277,7 @@ pub fn next_focus(focus: Option<usize>, count: usize, forward: bool) -> Option<u
     })
 }
 
-/// Runs the dashboard until the user quits. The terminal is restored on
-/// return and on panic.
+/// Runs the dashboard until the user quits. The terminal is restored on return and on panic.
 pub fn run(config: Config) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -295,13 +286,12 @@ pub fn run(config: Config) -> io::Result<()> {
     runtime.block_on(async {
         match &config.tty {
             None => {
-                // Without a terminal (e.g. output redirected) report an error
-                // instead of panicking.
+                // Without a terminal (e.g. output redirected) report an error instead of panicking.
                 let mut terminal = ratatui::try_init().map_err(|e| {
                     io::Error::new(e.kind(), format!("cannot open the terminal: {e}"))
                 })?;
-                // The Linux console has no alternate screen: without this,
-                // what was on it shows through the empty cells.
+                // The Linux console has no alternate screen: without this, what was on it shows
+                // through the empty cells.
                 terminal.clear()?;
                 let result = event_loop(&mut terminal, &config, term_is_linux).await;
                 ratatui::restore();
@@ -314,8 +304,8 @@ pub fn run(config: Config) -> io::Result<()> {
                 let linux_console = term_is_linux || ui::device::is_virtual_console(path);
                 let result = event_loop(&mut terminal, &config, linux_console).await;
                 ratatui::restore();
-                // Without an alternate screen the dashboard would stay on
-                // the console after quitting: leave it empty, cursor at the top.
+                // Without an alternate screen the dashboard would stay on the console after
+                // quitting: leave it empty, cursor at the top.
                 crossterm::execute!(
                     io::stdout(),
                     crossterm::terminal::Clear(crossterm::terminal::ClearType::All),
@@ -327,10 +317,9 @@ pub fn run(config: Config) -> io::Result<()> {
     })
 }
 
-/// What `ratatui::try_init` does, on a terminal device the standard output
-/// (and input, when readable) was redirected to: raw mode, the alternate
-/// screen, the terminal restored on a panic. The screen is cleared, since a
-/// console has no alternate screen.
+/// What `ratatui::try_init` does, on a terminal device the standard output (and input, when
+/// readable) was redirected to: raw mode, the alternate screen, the terminal restored on a panic.
+/// The screen is cleared, since a console has no alternate screen.
 fn init_on_device(device: std::fs::File) -> io::Result<Terminal<ui::device::DeviceBackend>> {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -351,8 +340,7 @@ fn timer(period: Duration) -> Interval {
     timer
 }
 
-/// Like [`timer`], but the first tick comes after one `period` instead of at
-/// once.
+/// Like [`timer`], but the first tick comes after one `period` instead of at once.
 fn delayed_timer(period: Duration) -> Interval {
     let start = tokio::time::Instant::now() + period;
     let mut timer = tokio::time::interval_at(start, period);
@@ -360,20 +348,19 @@ fn delayed_timer(period: Duration) -> Interval {
     timer
 }
 
-/// Clears the screen and makes the next draw send every cell, removing what
-/// other programs wrote on it. Not `Terminal::clear`: that reads the cursor
-/// position from the input, where the key stream takes the answer, and fails
-/// after a timeout.
+/// Clears the screen and makes the next draw send every cell, removing what other programs wrote on
+/// it. Not `Terminal::clear`: that reads the cursor position from the input, where the key stream
+/// takes the answer, and fails after a timeout.
 fn redraw_all<B: Backend>(terminal: &mut Terminal<B>) -> Result<(), B::Error> {
     terminal.backend_mut().clear_region(ClearType::All)?;
-    // A blank frame becomes the previous one: the next draw differs from it,
-    // and sends again, every cell that is not blank.
+    // A blank frame becomes the previous one: the next draw differs from it, and sends again, every
+    // cell that is not blank.
     terminal.draw(|_| {})?;
     Ok(())
 }
 
-/// Starts the task that fetches node snapshots on request. Returns the request
-/// and result channels, or the error if no backend can be built.
+/// Starts the task that fetches node snapshots on request. Returns the request and result channels,
+/// or the error if no backend can be built.
 fn spawn_rpc(
     config: &Config,
 ) -> Result<(mpsc::Sender<()>, mpsc::Receiver<NodeSnapshot>), RpcError> {
@@ -400,9 +387,9 @@ enum ElectrumEvent {
     Tip(Header),
 }
 
-/// Starts the task that keeps the connection to the Electrum server: it
-/// fetches a snapshot on request and, in between, forwards the chain tips
-/// the server announces. Returns the request and event channels.
+/// Starts the task that keeps the connection to the Electrum server: it fetches a snapshot on
+/// request and, in between, forwards the chain tips the server announces. Returns the request and
+/// event channels.
 fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<ElectrumEvent>) {
     let connector = AnyConnector::from_env(config);
     let (request_tx, mut request_rx) = mpsc::channel::<()>(1);
@@ -417,8 +404,7 @@ fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<Electrum
                 },
                 tip = fetcher.next_tip() => match tip {
                     Ok(header) => ElectrumEvent::Tip(header),
-                    // The connection is gone: show it now, not at the next
-                    // tick.
+                    // The connection is gone: show it now, not at the next tick.
                     Err(e) => ElectrumEvent::Snapshot(Box::new(ElectrumSnapshot::failed(e))),
                 },
             };
@@ -430,8 +416,8 @@ fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<Electrum
     (request_tx, event_rx)
 }
 
-/// Runs the dashboard on `terminal` until a quit key or a signal.
-/// `linux_console` replaces the glyphs the Linux console lacks.
+/// Runs the dashboard on `terminal` until a quit key or a signal. `linux_console` replaces the
+/// glyphs the Linux console lacks.
 async fn event_loop<B: Backend<Error = io::Error>>(
     terminal: &mut Terminal<B>,
     config: &Config,
@@ -442,9 +428,8 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     state.linux_console = linux_console;
     let mut sys = AnySys::from_env();
     let mut events = EventStream::new();
-    // Ctrl-C from a shell that is not in raw mode, `kill`, `systemctl stop`,
-    // a closed SSH session: quit through the caller, which restores the
-    // terminal.
+    // Ctrl-C from a shell that is not in raw mode, `kill`, `systemctl stop`, a closed SSH session:
+    // quit through the caller, which restores the terminal.
     let (mut interrupt, mut terminate, mut hangup) = (
         signal(SignalKind::interrupt())?,
         signal(SignalKind::terminate())?,
@@ -466,8 +451,8 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     };
     // A tick does not start while the previous snapshot is still on its way.
     let mut rpc_in_flight = false;
-    // The Electrum server, only with its page on: otherwise nobody would see
-    // it, and a missing server would be tried at every tick.
+    // The Electrum server, only with its page on: otherwise nobody would see it, and a missing
+    // server would be tried at every tick.
     let mut electrum_timer = timer(cadence.rpc);
     let (electrum_requests, mut electrum_events) = if config.pages.is_on(Tab::Electrum) {
         let (requests, events) = spawn_electrum(config);
@@ -480,9 +465,9 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // Frames of the Blocks slide, only while one is running.
     let mut frames = timer(FRAME_TIME);
     let mut slide_start = Instant::now();
-    // Full redraws, against what other programs write on the screen: ratatui
-    // only sends the cells that changed, so anything else stays until then.
-    // Without a period the timer exists but its branch never runs.
+    // Full redraws, against what other programs write on the screen: ratatui only sends the cells
+    // that changed, so anything else stays until then. Without a period the timer exists but its
+    // branch never runs.
     let mut redraw = delayed_timer(cadence.redraw.unwrap_or(Duration::from_secs(86_400)));
 
     loop {
@@ -559,8 +544,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                             frames.reset();
                         }
                     }
-                    // The RPC task is gone (it only stops on errors of its
-                    // channels): stop asking.
+                    // The RPC task is gone (it only stops on errors of its channels): stop asking.
                     None => snapshots = None,
                 }
                 rpc_in_flight = false;
@@ -686,8 +670,7 @@ mod tests {
         // A page is shown whole, with no panel highlighted.
         assert_eq!(start("settings"), (Tab::Settings, None, false));
         assert_eq!(start("dashboard"), (Tab::Dashboard, None, false));
-        // Server is the third panel of the Electrum page in reading order,
-        // after ChainTip and Fees.
+        // Server is the third panel of the Electrum page in reading order, after ChainTip and Fees.
         assert_eq!(start("electrum_server"), (Tab::Electrum, Some(2), true));
         // Mempool is the tenth panel of the dashboard in reading order.
         assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));

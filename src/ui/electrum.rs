@@ -1,10 +1,8 @@
-//! The Electrum page: the state of the Electrum server, its panels on the
-//! grid of [`gridset`], at the places of its layout (`[layout.electrum]`).
-//! By default, on the left ChainTip above Server, on the right Fees above
-//! Peers, ElectrumAddress across the bottom.
+//! The Electrum page: the state of the Electrum server, its panels on the grid of [`gridset`], at
+//! the places of its layout (`[layout.electrum]`). By default, on the left ChainTip above Server,
+//! on the right Fees above Peers, ElectrumAddress across the bottom.
 //!
-//! The panels are in its submodules; the colors and helpers they
-//! share are here.
+//! The panels are in its submodules; the colors and helpers they share are here.
 
 pub mod address;
 pub mod chaintip;
@@ -25,8 +23,8 @@ use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
-/// The titles of the panels of the page, in the order of `[layout.electrum]`
-/// and of the names of `--show`.
+/// The titles of the panels of the page, in the order of `[layout.electrum]` and of the names of
+/// `--show`.
 pub const TITLES: [&str; 5] = [
     chaintip::TITLE,
     server::TITLE,
@@ -35,10 +33,9 @@ pub const TITLES: [&str; 5] = [
     address::TITLE,
 ];
 
-/// The default place of each panel on the grid, in the order of [`TITLES`]:
-/// a narrower left column and a wider right one, each split in two, above a
-/// row as wide as the page.
-/// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
+/// The default place of each panel on the grid, in the order of [`TITLES`]: a narrower left column
+/// and a wider right one, each split in two, above a row as wide as the page. `cell(title, row,
+/// column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 5] = [
     cell(chaintip::TITLE, 0, 0, 8, 16),
     cell(server::TITLE, 8, 0, 29, 16),
@@ -47,8 +44,8 @@ pub const CELLS: [Cell; 5] = [
     cell(address::TITLE, 37, 0, 3, 40),
 ];
 
-/// The panels of `layout` that are on, title and place in `area`, in reading
-/// order of the grid: the order of the arrows.
+/// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
+/// order of the arrows.
 pub fn panel_rects(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
     gridset::panel_rects(area, &layout.on_cells())
 }
@@ -97,9 +94,8 @@ pub const PALETTE: Palette = &[
     ("peer", Swatch::Text(peers::OTHER_COLOR)),
 ];
 
-/// The snapshot, when the server answered. Otherwise draws the panel empty,
-/// before the first snapshot and when the server cannot be reached (the
-/// Server panel shows why), and gives `None`.
+/// The snapshot, when the server answered. Otherwise draws the panel empty, before the first
+/// snapshot and when the server cannot be reached (the Server panel shows why), and gives `None`.
 pub fn answered<'a>(
     frame: &mut Frame,
     area: Rect,
@@ -113,8 +109,7 @@ pub fn answered<'a>(
     answered
 }
 
-/// The value of `field`, or draws its error in red in the panel and gives
-/// `None`.
+/// The value of `field`, or draws its error in red in the panel and gives `None`.
 pub fn field<'a, T>(
     frame: &mut Frame,
     area: Rect,
@@ -215,9 +210,8 @@ mod tests {
         assert_eq!(titles, TITLES);
     }
 
-    /// The size the page is designed for: a 100x37 terminal, whose first
-    /// row is the menu, leaves 100x36 to the page. The panels in reading
-    /// order of the grid.
+    /// The size the page is designed for: a 100x37 terminal, whose first row is the menu, leaves
+    /// 100x36 to the page. The panels in reading order of the grid.
     #[test]
     fn rects_at_100x37() {
         let r = |x, y, w, h| Rect::new(x, y, w, h);

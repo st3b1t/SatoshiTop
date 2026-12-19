@@ -1,5 +1,4 @@
-//! Cpu panel: the
-//! load of every core as dots, axis pinned to 0–100%, no legend.
+//! Cpu panel: the load of every core as dots, axis pinned to 0–100%, no legend.
 
 use malevich::{Charset, Color, Plot, Points, Viewport};
 use ratatui::Frame;
@@ -24,8 +23,7 @@ pub fn title(history: &SysHistory) -> String {
     }
 }
 
-/// The colors of the cores, in core order: past the sixth core they start
-/// again.
+/// The colors of the cores, in core order: past the sixth core they start again.
 pub const CORE_COLORS: [Color; 6] = [
     Color::Magenta,
     Color::Cyan,
@@ -49,8 +47,8 @@ pub fn core_color(index: usize) -> Color {
     CORE_COLORS[index % CORE_COLORS.len()]
 }
 
-/// "Seconds ago" x positions for `len` samples taken every `interval`
-/// seconds: the newest sample is at 0.
+/// "Seconds ago" x positions for `len` samples taken every `interval` seconds: the newest sample is
+/// at 0.
 fn seconds_ago(len: usize, interval: f64) -> Vec<f64> {
     (0..len)
         .map(|i| (i as f64 - len.saturating_sub(1) as f64) * interval)
@@ -71,9 +69,8 @@ fn core_dots(history: &SysHistory, interval: f64) -> Vec<Points<'static>> {
         .collect()
 }
 
-/// The chart: one series of dots per core. The x axis is pinned to the whole window
-/// (61 samples) from the first sample on, so it does not rescale while the
-/// history fills up.
+/// The chart: one series of dots per core. The x axis is pinned to the whole window (61 samples)
+/// from the first sample on, so it does not rescale while the history fills up.
 pub fn cpu_plot(history: &SysHistory, interval: f64) -> Plot<'static> {
     let window = Viewport::auto().tail(0.0, (HISTORY_LEN - 1) as f64 * interval);
     core_dots(history, interval)
@@ -83,8 +80,8 @@ pub fn cpu_plot(history: &SysHistory, interval: f64) -> Plot<'static> {
         .viewport(window)
 }
 
-/// Replaces the half blocks malevich draws for the dots with [`DOT`],
-/// keeping their color. The axes use box-drawing glyphs and stay as they are.
+/// Replaces the half blocks malevich draws for the dots with [`DOT`], keeping their color. The axes
+/// use box-drawing glyphs and stay as they are.
 fn dots_to_glyph(buf: &mut Buffer, area: Rect) {
     for y in area.top()..area.bottom() {
         for x in area.left()..area.right() {
@@ -103,8 +100,8 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory, interval: f64
     if inner.width < 2 || inner.height < 2 {
         return;
     }
-    // No x axis, so the dots fill the whole height. Half blocks, one dot per
-    // cell, then the dots as a plain glyph.
+    // No x axis, so the dots fill the whole height. Half blocks, one dot per cell, then the dots as
+    // a plain glyph.
     draw_without_x_axis(frame, inner, |chart, buf| {
         cpu_plot(history, interval)
             .widget()
@@ -169,8 +166,8 @@ mod tests {
         let text: String = cells.iter().map(|c| c.symbol()).collect();
         assert!(text.contains("100") && text.contains('┤'), "{text}");
         let row = |y: u16| -> String { (0..width).map(|x| buffer[(x, y)].symbol()).collect() };
-        // The bottom border is whole; right above it the 0 of the y axis,
-        // with no x axis line, corner or tick labels anywhere.
+        // The bottom border is whole; right above it the 0 of the y axis, with no x axis line,
+        // corner or tick labels anywhere.
         assert_eq!(row(height - 1), format!("└{}┘", "─".repeat(38)));
         assert!(row(height - 2).contains("0 ┤"), "{}", row(height - 2));
         let inside: String = (1..height - 1).map(row).collect::<Vec<_>>().join("\n");

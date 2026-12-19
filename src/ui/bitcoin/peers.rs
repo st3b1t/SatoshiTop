@@ -1,5 +1,4 @@
-//! Peers panel: the connected peers by type, outbound first, then the most
-//! recently active.
+//! Peers panel: the connected peers by type, outbound first, then the most recently active.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -16,8 +15,8 @@ pub const HEADERS: [&str; 3] = ["Type", "UserAgent", "Address"];
 const TYPE_WIDTH: u16 = TYPE_LEN as u16 + 1;
 const AGENT_WIDTH: u16 = 15;
 
-/// Color of the row of a peer: green for inbound connections, yellow for
-/// outbound ones, white for the other kinds.
+/// Color of the row of a peer: green for inbound connections, yellow for outbound ones, white for
+/// the other kinds.
 pub fn type_color(kind: &PeerType) -> Color {
     match kind {
         PeerType::Inbound => IN_COLOR,

@@ -1,5 +1,5 @@
-//! The menu on the first row of the screen: one tab per page, the selected
-//! one highlighted, chosen with the left and right arrow keys.
+//! The menu on the first row of the screen: one tab per page, the selected one highlighted, chosen
+//! with the left and right arrow keys.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
@@ -8,8 +8,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 pub const HEIGHT: u16 = 1;
-/// Key shortcuts on the right, shown when there is room for them, unless
-/// turned off by the `menushortcuts` option.
+/// Key shortcuts on the right, shown when there is room for them, unless hidden by the
+/// `hideshortcuts` option.
 pub const SHORTCUTS: &str = "←→ tabs  ↑↓ panels  enter +  esc -  q quit";
 
 /// A page of the application.
@@ -37,22 +37,19 @@ impl Tab {
     /// Pages that cannot be turned off in `[pages]`.
     pub const ALWAYS_ON: [Tab; 1] = [Tab::Dashboard];
 
-    /// Pages apart, with fixed settings: always shown and not part of
-    /// `[pages]`.
+    /// Pages apart, with fixed settings: always shown and not part of `[pages]`.
     pub const FIXED: [Tab; 1] = [Tab::About];
 
-    /// The pages of `[pages]`: every tab but those [`Tab::FIXED`], in menu
-    /// order.
+    /// The pages of `[pages]`: every tab but those [`Tab::FIXED`], in menu order.
     pub fn configurable() -> impl Iterator<Item = Tab> {
         Tab::ALL.into_iter().filter(|t| !Tab::FIXED.contains(t))
     }
 
-    /// Pages off unless turned on in `[pages]`: Electrum needs a server,
-    /// Tor is not written yet.
+    /// Pages off unless turned on in `[pages]`: Electrum needs a server, Tor is not written yet.
     pub const OFF_BY_DEFAULT: [Tab; 2] = [Tab::Electrum, Tab::Tor];
 
-    /// The name of the page in `[pages]`: its label in lowercase, and
-    /// `dashboard` for the dashboard.
+    /// The name of the page in `[pages]`: its label in lowercase, and `dashboard` for the
+    /// dashboard.
     pub fn name(self) -> &'static str {
         match self {
             Tab::Dashboard => "dashboard",
@@ -73,8 +70,7 @@ impl Tab {
         }
     }
 
-    /// A shorter label, for menus that would not fit: the dashboard keeps
-    /// only its version.
+    /// A shorter label, for menus that would not fit: the dashboard keeps only its version.
     pub fn short_label(self) -> &'static str {
         match self {
             Tab::Dashboard => concat!("v", env!("CARGO_PKG_VERSION")),
@@ -82,9 +78,8 @@ impl Tab {
         }
     }
 
-    /// The tab after this one among `tabs` (`forward`) or before it, round
-    /// from one end to the other; the first of `tabs` if this one is not
-    /// among them, itself if `tabs` is empty.
+    /// The tab after this one among `tabs` (`forward`) or before it, round from one end to the
+    /// other; the first of `tabs` if this one is not among them, itself if `tabs` is empty.
     fn step(self, tabs: &[Tab], forward: bool) -> Self {
         let count = tabs.len();
         match (tabs.iter().position(|&t| t == self), forward) {
@@ -95,8 +90,7 @@ impl Tab {
         }
     }
 
-    /// The tab on the right among `tabs`, the pages that are on; the last
-    /// one wraps to the first.
+    /// The tab on the right among `tabs`, the pages that are on; the last one wraps to the first.
     pub fn next(self, tabs: &[Tab]) -> Self {
         self.step(tabs, true)
     }
@@ -107,9 +101,8 @@ impl Tab {
     }
 }
 
-/// The tabs of the pages `tabs` as one line: each label padded with a space
-/// on both sides, so two spaces between labels, the selected one in reverse
-/// video. `short` uses the shorter labels.
+/// The tabs of the pages `tabs` as one line: each label padded with a space on both sides, so two
+/// spaces between labels, the selected one in reverse video. `short` uses the shorter labels.
 pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
     let mut spans = Vec::new();
     for &tab in tabs {

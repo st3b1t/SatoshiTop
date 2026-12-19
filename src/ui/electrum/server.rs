@@ -1,6 +1,6 @@
-//! Server panel: whether the server answers and how fast, its software,
-//! protocol, network and banner; the connection error when it cannot be
-//! used. Its hosts and address are in the ElectrumAddress panel.
+//! Server panel: whether the server answers and how fast, its software, protocol, network and
+//! banner; the connection error when it cannot be used. Its hosts and address are in the
+//! ElectrumAddress panel.
 
 use std::time::Duration;
 
@@ -28,8 +28,8 @@ pub fn connection_error(snapshot: &ElectrumSnapshot, address: &str) -> Option<St
         .map(|e| format!("Connection error: {address} {e}"))
 }
 
-/// `Status: connected (ping 1.5 ms)`, with the time of `server.ping`; its
-/// error in red in place of the time.
+/// `Status: connected (ping 1.5 ms)`, with the time of `server.ping`; its error in red in place of
+/// the time.
 pub fn status(ping: &Result<Duration, RpcError>) -> Line<'static> {
     let (time, color) = match ping {
         Ok(ping) => (
@@ -45,8 +45,8 @@ pub fn status(ping: &Result<Duration, RpcError>) -> Line<'static> {
     ])
 }
 
-/// The panel text: nothing before the first snapshot, the error when the
-/// server cannot be used, the lines otherwise.
+/// The panel text: nothing before the first snapshot, the error when the server cannot be used, the
+/// lines otherwise.
 pub fn text(snapshot: Option<&ElectrumSnapshot>, address: &str) -> Vec<Line<'static>> {
     let Some(snapshot) = snapshot else {
         return Vec::new();

@@ -1,5 +1,5 @@
-//! Electrum server access: TCP client, result types and per-tick snapshots;
-//! one file per panel with its pure logic.
+//! Electrum server access: TCP client, result types and per-tick snapshots; one file per panel with
+//! its pure logic.
 
 pub mod chaintip;
 pub mod client;

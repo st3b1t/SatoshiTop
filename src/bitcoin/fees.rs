@@ -23,11 +23,11 @@ impl FeeColumn {
     }
 }
 
-/// The four columns: slow, then the estimates for 6, 3 and
-/// 1 blocks. `fees` are the estimates for [`FEE_TARGETS`] (1, 3, 6).
+/// The four columns: slow, then the estimates for 6, 3 and 1 blocks. `fees` are the estimates for
+/// [`FEE_TARGETS`] (1, 3, 6).
 ///
-/// Slow is `min(2 * mempoolminfee, estimate for 6 blocks)`; without a 6-block
-/// estimate it is `2 * mempoolminfee`, without mempool info the estimate.
+/// Slow is `min(2 * mempoolminfee, estimate for 6 blocks)`; without a 6-block estimate it is `2 *
+/// mempoolminfee`, without mempool info the estimate.
 pub fn fee_columns(mempool: Option<&MempoolInfo>, fees: &[SmartFee; 3]) -> [FeeColumn; 4] {
     let [one, three, six] = fees;
     let min_fee = mempool.map(|m| 2.0 * m.mempoolminfee);
@@ -36,8 +36,8 @@ pub fn fee_columns(mempool: Option<&MempoolInfo>, fees: &[SmartFee; 3]) -> [FeeC
         (min, six) => min.or(six),
     };
     let column = |fee: &SmartFee, target: u64| FeeColumn {
-        // The node answers with the target it could estimate for; fall back
-        // to the requested one when it does not say.
+        // The node answers with the target it could estimate for; fall back to the requested one
+        // when it does not say.
         title: human_blocks(
             if fee.blocks > 0 {
                 i64::from(fee.blocks)

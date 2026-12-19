@@ -1,9 +1,8 @@
-//! The Linux text console (`TERM=linux`): its font holds at most 512 glyphs.
-//! The fonts of Debian's console (`Lat15-Fixed16` and the others of
-//! console-setup) have the full block but no partial ones, neither the eighth
-//! blocks that the charts end their bars with nor the half blocks; the font
-//! built into the kernel has no heavy lines. They would show up as diamonds;
-//! here they become glyphs every console font has.
+//! The Linux text console (`TERM=linux`): its font holds at most 512 glyphs. The fonts of Debian's
+//! console (`Lat15-Fixed16` and the others of console-setup) have the full block but no partial
+//! ones, neither the eighth blocks that the charts end their bars with nor the half blocks; the
+//! font built into the kernel has no heavy lines. They would show up as diamonds; here they become
+//! glyphs every console font has.
 
 use ratatui::buffer::Buffer;
 
@@ -12,9 +11,9 @@ pub fn is_linux_console(term: Option<&str>) -> bool {
     term == Some("linux")
 }
 
-/// The glyph the console draws in place of `symbol`, `None` when the console
-/// has it. Partial blocks round to an empty or a full cell: below a half
-/// empty, from a half full, so a bar keeps its length within half a cell.
+/// The glyph the console draws in place of `symbol`, `None` when the console has it. Partial blocks
+/// round to an empty or a full cell: below a half empty, from a half full, so a bar keeps its
+/// length within half a cell.
 pub fn console_glyph(symbol: &str) -> Option<&'static str> {
     Some(match symbol {
         // From the bottom and from the left: below a half, nothing.
@@ -29,8 +28,8 @@ pub fn console_glyph(symbol: &str) -> Option<&'static str> {
     })
 }
 
-/// The glyphs above ASCII of `Lat15-Fixed16`, the default font of Debian's
-/// console, from its Unicode table: what the console can draw.
+/// The glyphs above ASCII of `Lat15-Fixed16`, the default font of Debian's console, from its
+/// Unicode table: what the console can draw.
 #[cfg(test)]
 pub const LAT15_FIXED16: &str = "¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿĐĞğİıŒœŞşŠšŸŽžƒˆˉ˜ΑΒΕΖΗΙΚΜΝΟΡΤΧμπЁЅІЇЈАВЕКМНОРСТХаеорсухёѕіїјҮ‐‑‒–—―‘’‚“”„†‡•…‰‹›‼ⁿ₧€₮№™KÅ←↑→↓∅∈−∞∩≈≠≡≤≥≪≫⊕⊖⊘⊙⊛⊜①②③④⑤⑥⑦⑧⑨ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ⓪─━│┃┄┅┆┇┈┉┊┋┌┍┎┏┐┑┒┓└┕┖┗┘┙┚┛├┝┞┟┠┡┢┣┤┥┦┧┨┩┪┫┬┭┮┯┰┱┲┳┴┵┶┷┸┹┺┻┼┽┾┿╀╁╂╃╄╅╆╇╈╉╊╋╌╍╎╏═║╒╓╔╕╖╗╘╙╚╛╜╝╞╟╠╡╢╣╤╥╦╧╨╩╪╫╬╭╮╯╰╱╲╳╴╵╶╷╸╹╺╻╼╽╾╿█░▒■▮▲▴▶▸▼▾◀◂◈●☐☑☒♦✗✘⮽�";
 

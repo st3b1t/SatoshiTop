@@ -1,12 +1,10 @@
-//! `satop --dev-colors`: the colors a terminal can draw, range by range
-//! (8, 16, 256), each with its code, then every color the panels and pages
-//! of satop draw with, to see how they look on another terminal (a Linux
-//! console, a serial display, ...).
+//! `satop --dev-colors`: the colors a terminal can draw, range by range (8, 16, 256), each with its
+//! code, then every color the panels and pages of satop draw with, to see how they look on another
+//! terminal (a Linux console, a serial display, ...).
 //!
-//! The screen fits the terminal: narrower columns on narrow terminals, and
-//! the comparison of the bright backgrounds, then the 256-color table, left
-//! out where the height is not enough; past that the list of the satop
-//! colors is cut. Lines end with `\r\n`, so they stay aligned on a terminal
+//! The screen fits the terminal: narrower columns on narrow terminals, and the comparison of the
+//! bright backgrounds, then the 256-color table, left out where the height is not enough; past that
+//! the list of the satop colors is cut. Lines end with `\r\n`, so they stay aligned on a terminal
 //! left in raw mode.
 
 use std::fmt::Write;
@@ -47,8 +45,8 @@ const LABEL: usize = 8;
 /// The most blank lines between two sections.
 const MAX_GAP: usize = 2;
 
-/// Every palette, in the order of the list: the colors shared by the panels,
-/// the panels as in the default grid, then the pages.
+/// Every palette, in the order of the list: the colors shared by the panels, the panels as in the
+/// default grid, then the pages.
 pub const PALETTES: [(&str, Palette); 17] = [
     ("Panels", ui::PALETTE),
     (cpu::TITLE, cpu::PALETTE),
@@ -77,9 +75,8 @@ pub fn swatch_color(swatch: Swatch) -> TextColor {
     }
 }
 
-/// The satop colors, `width` columns wide: each palette as the name of its
-/// panel or page and a two-column sample of each of its colors, side by side
-/// in columns as many as fit.
+/// The satop colors, `width` columns wide: each palette as the name of its panel or page and a
+/// two-column sample of each of its colors, side by side in columns as many as fit.
 pub fn satop_lines(width: usize) -> Vec<String> {
     let reset = ansi(ResetColor);
     let name_width = PALETTES
@@ -89,8 +86,7 @@ pub fn satop_lines(width: usize) -> Vec<String> {
         .unwrap_or(0)
         + 1;
     let most = PALETTES.iter().map(|(_, p)| p.len()).max().unwrap_or(0);
-    // A sample and a space each, the last without; two spaces between
-    // columns.
+    // A sample and a space each, the last without; two spaces between columns.
     let column = name_width + 3 * most - 1;
     let entries: Vec<String> = PALETTES
         .iter()
@@ -112,8 +108,7 @@ pub fn satop_lines(width: usize) -> Vec<String> {
         .collect()
 }
 
-/// How the screen is laid out for a terminal `cols` by `rows`, with
-/// `satop` lines of satop colors.
+/// How the screen is laid out for a terminal `cols` by `rows`, with `satop` lines of satop colors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
     /// Width of a column of the 8- and 16-color tables.
@@ -124,8 +119,7 @@ pub struct Layout {
     /// The row that sets each bright background beside its basic one.
     pub show_compare: bool,
     pub show_256: bool,
-    /// Lines of satop colors shown; the rest is left out, with a line that
-    /// says so.
+    /// Lines of satop colors shown; the rest is left out, with a line that says so.
     pub satop_shown: usize,
     /// Blank lines between sections: up to [`MAX_GAP`], as many as fit.
     pub gap: usize,
@@ -142,8 +136,8 @@ impl Layout {
         let basic = (cols.saturating_sub(LABEL) / 8).clamp(3, 11);
         // One line stays free for the prompt.
         let height = rows.saturating_sub(1);
-        // Header; 8 colors: title, names, fg, bg; 16 colors: title, fg brt,
-        // bg brt; satop colors: title and lines.
+        // Header; 8 colors: title, names, fg, bg; 16 colors: title, fg brt, bg brt; satop colors:
+        // title and lines.
         let fixed = 1 + 4 + 3 + 1;
         let lines_256 = |per: usize| 1 + 16usize.div_ceil(per) + 240usize.div_ceil(per);
         let (mut cell, mut per_row) = (4, fit_count(cols, 4, 24));
@@ -160,8 +154,7 @@ impl Layout {
         if !show_256 {
             total -= lines_256(per_row);
         }
-        // Still too tall: as many satop lines as fit, one of them saying
-        // how many are left out.
+        // Still too tall: as many satop lines as fit, one of them saying how many are left out.
         let satop_shown = if total <= height {
             satop
         } else {
@@ -169,8 +162,7 @@ impl Layout {
             total -= satop - room;
             room.saturating_sub(1)
         };
-        // After the header, before the 16 colors, the 256 colors and the
-        // satop colors.
+        // After the header, before the 16 colors, the 256 colors and the satop colors.
         let gaps = 3 + usize::from(show_256);
         Self {
             basic,
@@ -229,8 +221,8 @@ fn fit(text: &str, width: usize) -> String {
     format!("{text:<width$.width$}")
 }
 
-/// The whole screen for a terminal `cols` by `rows`: it clears the screen,
-/// then writes the sections, every line ending with `\r\n`.
+/// The whole screen for a terminal `cols` by `rows`: it clears the screen, then writes the
+/// sections, every line ending with `\r\n`.
 pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
     let width = usize::from(cols);
     let satop = satop_lines(width);
@@ -254,9 +246,8 @@ pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
     ));
     gap(&mut lines);
 
-    // One row of the 8 basic colors from `first`: as text, or as a background
-    // under a percent as in the bars of satop, white on the dark colors and
-    // black on the light ones.
+    // One row of the 8 basic colors from `first`: as text, or as a background under a percent as in
+    // the bars of satop, white on the dark colors and black on the light ones.
     let row = |label: &str, first: u8, foreground: bool| {
         let mut line = fit(label, LABEL);
         for i in 0..8 {
@@ -307,8 +298,8 @@ pub fn screen(cols: u16, rows: u16, env: &Env, linux_console: bool) -> String {
     ));
     lines.push(row("fg brt", 90, true));
     lines.push(row("bg brt", 100, false));
-    // Each bright background beside its basic one: two halves of one color
-    // where the terminal has no bright backgrounds, as the Linux console.
+    // Each bright background beside its basic one: two halves of one color where the terminal has
+    // no bright backgrounds, as the Linux console.
     if layout.show_compare {
         let mut line = fit("bg|brt", LABEL);
         let half = (layout.basic - 1).div_ceil(2);

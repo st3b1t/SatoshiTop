@@ -1,14 +1,12 @@
 //! Reading of the `.satoprc` configuration file.
 //!
-//! The file is parsed with `rust-ini`, with quoting and escaping turned off, and
-//! each value is then cleaned up: matching
-//! quotes are stripped, otherwise the value ends at the first unescaped `;` or
+//! The file is parsed with `rust-ini`, with quoting and escaping turned off, and each value is then
+//! cleaned up: matching quotes are stripped, otherwise the value ends at the first unescaped `;` or
 //! `#` (inline comment).
 //!
-//! The options are the keys of the general section, before any `[section]`.
-//! The sections follow them, at the end of the file: `[pages]` (see
-//! [`super::pages`]), `[layout]` and `[layout.<page>]` (see
-//! [`super::layout`]); other sections are ignored.
+//! The options are the keys of the general section, before any `[section]`. The sections follow
+//! them, at the end of the file: `[pages]` (see [`super::pages`]), `[layout]` and `[layout.<page>]`
+//! (see [`super::layout`]); other sections are ignored.
 
 use std::path::{Path, PathBuf};
 
@@ -19,8 +17,8 @@ use super::{
     parse_port, parse_redraw, parse_server, parse_show, parse_timeout,
 };
 
-/// Values read from the configuration file. Every field is optional: missing
-/// keys fall back to environment variables, then to defaults.
+/// Values read from the configuration file. Every field is optional: missing keys fall back to
+/// environment variables, then to defaults.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct FileValues {
     pub rpcconnect: Option<String>,
@@ -35,17 +33,16 @@ pub struct FileValues {
     pub intervalredraw: Option<u64>,
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
-    pub menushortcuts: Option<bool>,
+    pub hideshortcuts: Option<bool>,
     pub verbose: Option<bool>,
     /// The `[pages]` section, when the file has one.
     pub pages: Option<Pages>,
-    /// The `[layout]` and `[layout.<page>]` sections, in the order of the
-    /// file; the pages without a section keep their default.
+    /// The `[layout]` and `[layout.<page>]` sections, in the order of the file; the pages without a
+    /// section keep their default.
     pub layouts: Vec<Layout>,
 }
 
-/// Loads the configuration file at `path`. A missing file is not an error and
-/// gives `None`.
+/// Loads the configuration file at `path`. A missing file is not an error and gives `None`.
 pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
     match std::fs::read_to_string(path) {
         Ok(text) => parse(&text, path).map(Some),
@@ -57,10 +54,9 @@ pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
     }
 }
 
-/// Parses the text of a configuration file; `path` is only used in error
-/// messages. Unknown keys of the general section are ignored; in `[pages]`
-/// and in the layout sections they are errors, as a `[layout.<page>]` of a
-/// page not on the grid, since a typo would turn off or move a page or a
+/// Parses the text of a configuration file; `path` is only used in error messages. Unknown keys of
+/// the general section are ignored; in `[pages]` and in the layout sections they are errors, as a
+/// `[layout.<page>]` of a page not on the grid, since a typo would turn off or move a page or a
 /// panel without a word.
 pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     let options = ParseOption {
@@ -109,8 +105,8 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
-        menushortcuts: get("menushortcuts")
-            .map(|v| parse_bool("menushortcuts", &v, &source()))
+        hideshortcuts: get("hideshortcuts")
+            .map(|v| parse_bool("hideshortcuts", &v, &source()))
             .transpose()?,
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
@@ -122,8 +118,8 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     })
 }
 
-/// The layouts of the layout sections of `ini`, in the order of the file.
-/// `source` says where they come from.
+/// The layouts of the layout sections of `ini`, in the order of the file. `source` says where they
+/// come from.
 fn layouts(ini: &Ini, source: &str) -> Result<Vec<Layout>, ConfigError> {
     let mut layouts = Vec::new();
     for (name, section) in ini.iter() {
@@ -233,8 +229,7 @@ mod tests {
     /// Where the example layouts start in the example file.
     const EXAMPLE_LAYOUTS: &str = "## Example layouts";
 
-    /// `text` uncommented: lines with one `#` become values, lines with two
-    /// are dropped.
+    /// `text` uncommented: lines with one `#` become values, lines with two are dropped.
     fn uncomment(text: &str) -> String {
         text.lines()
             .filter(|l| !l.starts_with("##") && l.len() > 1)
@@ -279,7 +274,7 @@ mod tests {
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
         assert_eq!(values.intervalredraw, Some(60000));
-        assert_eq!(values.menushortcuts, Some(true));
+        assert_eq!(values.hideshortcuts, Some(false));
         assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
         assert_eq!(
@@ -419,8 +414,8 @@ mod tests {
         assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
         assert!(parse("intervalredraw=never\n", Path::new("f")).is_err());
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
-        assert!(parse("menushortcuts=maybe\n", Path::new("f")).is_err());
-        assert_eq!(parse_ok("menushortcuts=off\n").menushortcuts, Some(false));
+        assert!(parse("hideshortcuts=maybe\n", Path::new("f")).is_err());
+        assert_eq!(parse_ok("hideshortcuts=off\n").hideshortcuts, Some(false));
         let err = parse("show=server\n", Path::new("f")).unwrap_err();
         assert_eq!(
             err.to_string(),

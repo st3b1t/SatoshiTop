@@ -1,11 +1,9 @@
-//! A connection to an Electrum server, over plain TCP, speaking protocol
-//! [`PROTOCOL_VERSION`].
+//! A connection to an Electrum server, over plain TCP, speaking protocol [`PROTOCOL_VERSION`].
 //!
-//! Messages are JSON-RPC 2.0 objects, one per line. [`ElectrumBackend`] is
-//! an open connection: [`TcpElectrum`] to a real server, [`FakeElectrum`]
-//! simulated. A [`Connect`] opens one, sending `server.version` first, as the
-//! protocol requires; [`AnyConnector`] picks the real or the simulated server
-//! at runtime (`FAKEELECTRUM`).
+//! Messages are JSON-RPC 2.0 objects, one per line. [`ElectrumBackend`] is an open connection:
+//! [`TcpElectrum`] to a real server, [`FakeElectrum`] simulated. A [`Connect`] opens one, sending
+//! `server.version` first, as the protocol requires; [`AnyConnector`] picks the real or the
+//! simulated server at runtime (`FAKEELECTRUM`).
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -25,8 +23,7 @@ use crate::tests::electrum_fake::FakeElectrum;
 pub const PROTOCOL_VERSION: &str = "1.6";
 /// The client name sent with `server.version`.
 pub const CLIENT_NAME: &str = concat!("satop/", env!("CARGO_PKG_VERSION"));
-/// Longest message accepted from the server: a longer one closes the
-/// connection.
+/// Longest message accepted from the server: a longer one closes the connection.
 pub const MAX_MESSAGE: usize = 1 << 20;
 
 /// A method and its positional parameters.
@@ -41,19 +38,18 @@ pub struct Notification {
 
 /// An open connection to an Electrum server.
 ///
-/// An `Err` of the outer `Result` means the connection itself failed and is
-/// no longer usable; the inner ones are the errors of single calls.
+/// An `Err` of the outer `Result` means the connection itself failed and is no longer usable; the
+/// inner ones are the errors of single calls.
 pub trait ElectrumBackend: Send {
-    /// Sends every call at once and waits for all their results, in the
-    /// order of `calls`. Notifications read meanwhile are kept for
-    /// [`Self::take_notifications`] and [`Self::notification`].
+    /// Sends every call at once and waits for all their results, in the order of `calls`.
+    /// Notifications read meanwhile are kept for [`Self::take_notifications`] and
+    /// [`Self::notification`].
     fn call_many(
         &mut self,
         calls: &[Call],
     ) -> impl Future<Output = Result<Vec<Result<Value, RpcError>>, RpcError>> + Send;
 
-    /// The next notification, waiting for it as long as needed. Cancelling
-    /// the wait loses nothing.
+    /// The next notification, waiting for it as long as needed. Cancelling the wait loses nothing.
     fn notification(&mut self) -> impl Future<Output = Result<Notification, RpcError>> + Send;
 
     /// The notifications already read, oldest first, without waiting.
@@ -96,14 +92,13 @@ pub struct TcpElectrum {
     buffer: Vec<u8>,
     notifications: VecDeque<Notification>,
     next_id: u64,
-    /// For connecting and for each [`ElectrumBackend::call_many`]; `None`
-    /// for none.
+    /// For connecting and for each [`ElectrumBackend::call_many`]; `None` for none.
     timeout: Option<Duration>,
 }
 
 impl TcpElectrum {
-    /// Connects to `address` (`host:port`) and negotiates protocol
-    /// [`PROTOCOL_VERSION`] with `server.version`, the first message.
+    /// Connects to `address` (`host:port`) and negotiates protocol [`PROTOCOL_VERSION`] with
+    /// `server.version`, the first message.
     pub async fn connect(
         address: &str,
         timeout: Option<Duration>,
@@ -140,9 +135,8 @@ impl TcpElectrum {
         Ok((connection, version))
     }
 
-    /// The next message from the server, reading from the socket only when
-    /// the buffer has no whole line. Cancel safe: bytes already read stay in
-    /// the buffer.
+    /// The next message from the server, reading from the socket only when the buffer has no whole
+    /// line. Cancel safe: bytes already read stay in the buffer.
     async fn read_message(&mut self) -> Result<Value, RpcError> {
         loop {
             if let Some(end) = self.buffer.iter().position(|&b| b == b'\n') {
@@ -331,8 +325,7 @@ pub enum AnyConnector {
         address: String,
         timeout: Option<Duration>,
     },
-    /// The simulated server, started once: a new connection finds it as the
-    /// last one left it.
+    /// The simulated server, started once: a new connection finds it as the last one left it.
     Fake {
         seed: u64,
         start: std::time::Instant,
@@ -340,8 +333,8 @@ pub enum AnyConnector {
 }
 
 impl AnyConnector {
-    /// The simulated server when `FAKEELECTRUM` is set (see
-    /// [`crate::config::env_flag`]), otherwise `electrumserver`.
+    /// The simulated server when `FAKEELECTRUM` is set (see [`crate::config::env_flag`]), otherwise
+    /// `electrumserver`.
     pub fn from_env(config: &Config) -> Self {
         if crate::config::env_flag_var("FAKEELECTRUM") {
             Self::Fake {
@@ -387,9 +380,8 @@ mod tests {
     /// What the test server does with each request it reads.
     type Handler = dyn Fn(&Value) -> Vec<String> + Send + Sync;
 
-    /// A server on a local port for one connection: for each request line it
-    /// reads, it writes the lines `handler` returns. Returns the address and
-    /// the requests received.
+    /// A server on a local port for one connection: for each request line it reads, it writes the
+    /// lines `handler` returns. Returns the address and the requests received.
     async fn serve(handler: Arc<Handler>) -> (SocketAddr, Arc<Mutex<Vec<Value>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();

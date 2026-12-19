@@ -9,8 +9,8 @@ pub struct PeerRow {
     pub ip: String,
     /// The highest protocol version, `?` when not given.
     pub version: String,
-    /// The TCP and SSL ports: `-` when not offered, `def` when offered on
-    /// the default port of the network.
+    /// The TCP and SSL ports: `-` when not offered, `def` when offered on the default port of the
+    /// network.
     pub tcp: String,
     pub ssl: String,
     /// The pruning limit, `-` without one.

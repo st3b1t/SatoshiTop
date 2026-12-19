@@ -1,8 +1,7 @@
 //! One consistent view of the node per refresh tick.
 //!
-//! One [`SnapshotFetcher::fetch`] makes each call once, in parallel, and
-//! caches `getblockstats` by height, so panels never poll the node on their
-//! own.
+//! One [`SnapshotFetcher::fetch`] makes each call once, in parallel, and caches `getblockstats` by
+//! height, so panels never poll the node on their own.
 
 use std::collections::BTreeMap;
 
@@ -14,15 +13,14 @@ use super::types::{
     BlockStats, BlockchainInfo, MempoolInfo, NetTotals, NetworkInfo, PeerInfo, SmartFee,
 };
 
-/// Number of `getblockstats` fetched: the Blocks panel shows 4 blocks and uses
-/// the 5th (oldest) one only to compute the time to the next.
+/// Number of `getblockstats` fetched: the Blocks panel shows 4 blocks and uses the 5th (oldest) one
+/// only to compute the time to the next.
 pub const LAST_BLOCKS: u64 = 5;
-/// Block targets passed to `estimatesmartfee`, in this order in
-/// [`NodeSnapshot::fees`].
+/// Block targets passed to `estimatesmartfee`, in this order in [`NodeSnapshot::fees`].
 pub const FEE_TARGETS: [u64; 3] = [1, 3, 6];
 
-/// Everything the Bitcoin panels show. Each field fails on its own, so one
-/// failing call only affects its panel.
+/// Everything the Bitcoin panels show. Each field fails on its own, so one failing call only
+/// affects its panel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeSnapshot {
     pub blockchain: Result<BlockchainInfo, RpcError>,
@@ -31,8 +29,8 @@ pub struct NodeSnapshot {
     pub traffic: Result<NetTotals, RpcError>,
     /// Node uptime in seconds.
     pub uptime: Result<u64, RpcError>,
-    /// When the snapshot was taken, in seconds since the Unix epoch: with
-    /// [`Self::uptime`] it gives when the node started.
+    /// When the snapshot was taken, in seconds since the Unix epoch: with [`Self::uptime`] it gives
+    /// when the node started.
     pub time: u64,
     pub peers: Result<Vec<PeerInfo>, RpcError>,
     pub mempool: Result<MempoolInfo, RpcError>,
@@ -58,8 +56,8 @@ impl NodeSnapshot {
         }
     }
 
-    /// The error that made the whole node unusable (connection, timeout,
-    /// authentication), if any: shown as "Connection error" by the UI.
+    /// The error that made the whole node unusable (connection, timeout, authentication), if any:
+    /// shown as "Connection error" by the UI.
     pub fn connection_error(&self) -> Option<&RpcError> {
         self.blockchain
             .as_ref()
@@ -95,8 +93,8 @@ impl<B: RpcBackend> SnapshotFetcher<B> {
 
     /// Fetches a full snapshot.
     ///
-    /// `getblockchaininfo` goes first, since the block height is needed for
-    /// `getblockstats`; if it fails at connection level, nothing else is tried.
+    /// `getblockchaininfo` goes first, since the block height is needed for `getblockstats`; if it
+    /// fails at connection level, nothing else is tried.
     pub async fn fetch(&mut self) -> NodeSnapshot {
         let blockchain: Result<BlockchainInfo, RpcError> =
             call_as(&self.backend, "getblockchaininfo", vec![]).await;
@@ -146,8 +144,8 @@ async fn fetch_fees(backend: &impl RpcBackend) -> Result<[SmartFee; 3], RpcError
     Ok([a, b, c])
 }
 
-/// The last [`LAST_BLOCKS`] blocks below `tip` (included), newest first,
-/// asking the node only for heights missing from `cache`.
+/// The last [`LAST_BLOCKS`] blocks below `tip` (included), newest first, asking the node only for
+/// heights missing from `cache`.
 async fn fetch_blocks(
     backend: &impl RpcBackend,
     cache: &BTreeMap<u64, BlockStats>,

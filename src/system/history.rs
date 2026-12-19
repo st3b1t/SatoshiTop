@@ -1,8 +1,8 @@
-//! What the system panels show: sliding windows for the charts (cpu,
-//! network) and the latest readings for the rest.
+//! What the system panels show: sliding windows for the charts (cpu, network) and the latest
+//! readings for the rest.
 //!
-//! Pure state: samples come from a [`super::SysSource`], and the time between
-//! network samples is passed in, so everything can be tested without a clock.
+//! Pure state: samples come from a [`super::SysSource`], and the time between network samples is
+//! passed in, so everything can be tested without a clock.
 
 use malevich::stream::{Rate, Ring};
 
@@ -77,8 +77,8 @@ impl SysHistory {
 
     /// Records a network reading taken `elapsed_secs` after the previous one.
     ///
-    /// The first reading only sets the baseline. A counter that goes back
-    /// (interface reset, or a switch to another interface) counts as 0.
+    /// The first reading only sets the baseline. A counter that goes back (interface reset, or a
+    /// switch to another interface) counts as 0.
     pub fn push_net(&mut self, sample: NetSample, elapsed_secs: f64) {
         if self.net.as_ref().map(|n| &n.iface) != Some(&sample.iface) {
             // New interface: its counters are unrelated to the previous ones.

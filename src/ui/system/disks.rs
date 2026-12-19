@@ -1,5 +1,4 @@
-//! Disks panel: one horizontal bar per mount point, each on its own axis in
-//! gigabytes.
+//! Disks panel: one horizontal bar per mount point, each on its own axis in gigabytes.
 
 use malevich::scale::Unit;
 use malevich::{Align, Bars, Color, Plot, Text};
@@ -24,8 +23,8 @@ pub fn visible(disks: &[DiskSample]) -> Vec<&DiskSample> {
         .collect()
 }
 
-/// `Disks (free/total)`, summed over the disks shown, e.g.
-/// `Disks (1.2TB/4.0TB)`; just `Disks` without disks.
+/// `Disks (free/total)`, summed over the disks shown, e.g. `Disks (1.2TB/4.0TB)`; just `Disks`
+/// without disks.
 pub fn title(disks: &[DiskSample]) -> String {
     let disks = visible(disks);
     if disks.is_empty() {
@@ -40,8 +39,8 @@ pub fn title(disks: &[DiskSample]) -> String {
     )
 }
 
-/// The mount point, written under the device left of the axis. The percent is
-/// written inside the bar.
+/// The mount point, written under the device left of the axis. The percent is written inside the
+/// bar.
 pub fn label(disk: &DiskSample) -> String {
     disk.mount.clone()
 }
@@ -51,12 +50,12 @@ pub fn percent(disk: &DiskSample) -> String {
     format!("{:.0}%", disk.use_percent())
 }
 
-/// Color of every bar: a mid gray from the 256-color palette (`#8a8a8a`),
-/// light enough for the black percent.
+/// Color of every bar: a mid gray from the 256-color palette (`#8a8a8a`), light enough for the
+/// black percent.
 pub const BAR_COLOR: Color = Color::Ansi256(245);
 
-/// Color of the percent: black, readable on the bars. Text over a bar takes
-/// the bar's color as its background.
+/// Color of the percent: black, readable on the bars. Text over a bar takes the bar's color as its
+/// background.
 pub const PERCENT_COLOR: Color = Color::Black;
 
 /// Color of the device beside each bar, to tell it from the mount point.
@@ -71,18 +70,17 @@ pub const PALETTE: Palette = &[
 /// Bytes in a gigabyte, the unit of the x axis.
 const GB: f64 = 1e9;
 
-/// The labels of a disk left of its axis: the device beside the bar, the
-/// mount point under it, beside the axis line.
+/// The labels of a disk left of its axis: the device beside the bar, the mount point under it,
+/// beside the axis line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labels {
     pub device: String,
     pub mount: String,
 }
 
-/// The labels of `disks` for plots `width` columns wide, right-aligned to one
-/// width so that every bar starts in the same column. Each plot sizes its own
-/// gutter, so the labels are cut here as malevich would cut them: to a third
-/// of the width, ending with `…`.
+/// The labels of `disks` for plots `width` columns wide, right-aligned to one width so that every
+/// bar starts in the same column. Each plot sizes its own gutter, so the labels are cut here as
+/// malevich would cut them: to a third of the width, ending with `…`.
 pub fn labels(disks: &[&DiskSample], width: u16) -> Vec<Labels> {
     let budget = usize::from(width / 3).max(1);
     let cut = |text: &str| -> String {
@@ -109,9 +107,9 @@ pub fn labels(disks: &[&DiskSample], width: u16) -> Vec<Labels> {
         .collect()
 }
 
-/// One disk: a bar as long as the space in use, with its percent inside at
-/// the left, on its own x axis in gigabytes up to the size of the disk, so a
-/// small disk stays readable next to a large one.
+/// One disk: a bar as long as the space in use, with its percent inside at the left, on its own x
+/// axis in gigabytes up to the size of the disk, so a small disk stays readable next to a large
+/// one.
 pub fn disk_plot(disk: &DiskSample, label: String, color: Color) -> Plot<'static> {
     Plot::new()
         .layer(
@@ -128,10 +126,10 @@ pub fn disk_plot(disk: &DiskSample, label: String, color: Color) -> Plot<'static
         .x_unit(Unit::suffix("GB"))
 }
 
-/// `area` split into `n` bands of the same height, top to bottom, with an
-/// empty row between two bands; the rows left over stay empty at the bottom,
-/// so every disk is drawn alike. Without room for the empty rows they are
-/// dropped, and with fewer rows than disks the top disks get one row each.
+/// `area` split into `n` bands of the same height, top to bottom, with an empty row between two
+/// bands; the rows left over stay empty at the bottom, so every disk is drawn alike. Without room
+/// for the empty rows they are dropped, and with fewer rows than disks the top disks get one row
+/// each.
 pub fn bands(area: Rect, n: usize) -> Vec<Rect> {
     if n == 0 {
         return Vec::new();
@@ -198,8 +196,8 @@ fn color_bar_label(buf: &mut Buffer, band: Rect, color: TextColor) {
     }
 }
 
-/// Writes `text` in `band` left of the corner of the x axis, right-aligned
-/// like the label of the bar above it and in its style.
+/// Writes `text` in `band` left of the corner of the x axis, right-aligned like the label of the
+/// bar above it and in its style.
 fn write_beside_axis_line(buf: &mut Buffer, band: Rect, text: &str) {
     let corner = (band.y..band.bottom()).find_map(|y| {
         (band.x..band.right())
@@ -210,8 +208,8 @@ fn write_beside_axis_line(buf: &mut Buffer, band: Rect, text: &str) {
         return;
     };
     let len = text.chars().count() as u16;
-    // One space between the text and the corner, as malevich leaves one
-    // between the label and its tick.
+    // One space between the text and the corner, as malevich leaves one between the label and its
+    // tick.
     let Some(start) = corner_x.checked_sub(len + 1).filter(|&x| x >= band.x) else {
         return;
     };
@@ -225,10 +223,9 @@ fn write_beside_axis_line(buf: &mut Buffer, band: Rect, text: &str) {
     }
 }
 
-/// Draws `plot` one row taller than `band` and drops its top row: a bar one
-/// row thinner leaves room for the tick labels of the x axis in bands of 3
-/// rows. The band label, when on the dropped row, moves down onto the bar.
-/// A band of one row has room for the bar only, drawn as it is.
+/// Draws `plot` one row taller than `band` and drops its top row: a bar one row thinner leaves room
+/// for the tick labels of the x axis in bands of 3 rows. The band label, when on the dropped row,
+/// moves down onto the bar. A band of one row has room for the bar only, drawn as it is.
 fn render_without_top_row(plot: &Plot<'_>, band: Rect, buf: &mut Buffer) {
     if band.height < 2 {
         plot.widget().render(band, buf);
@@ -353,8 +350,8 @@ mod tests {
 
     #[test]
     fn three_rows_hold_a_bar_its_labels_and_a_labeled_axis() {
-        // The dashboard of a 100x37 terminal: 7 rows inside, 3 a disk and
-        // an empty one between them.
+        // The dashboard of a 100x37 terminal: 7 rows inside, 3 a disk and an empty one between
+        // them.
         let disks = [sized("/", 29, 8), sized("/media/Blockchain", 1800, 1200)];
         let (rows, _) = drawn(&disks, 40, 9);
         let text = rows.join("\n");
@@ -392,8 +389,7 @@ mod tests {
 
     #[test]
     fn a_small_disk_is_drawn_on_its_own_scale() {
-        // 6 GB of 8 GB next to 2600 GB of 4000 GB: on one shared axis the
-        // small bar would be empty.
+        // 6 GB of 8 GB next to 2600 GB of 4000 GB: on one shared axis the small bar would be empty.
         let disks = [sized("/", 4000, 2600), sized("/mnt/usb", 8, 6)];
         let (rows, _) = drawn(&disks, 60, 10);
         let text = rows.join("\n");
@@ -474,8 +470,7 @@ mod tests {
         let disks = [disk("/", 80), disk("/data", 60), disk("/srv", 40)];
         let (_, buf) = drawn(&disks, 50, 14);
         let area = buf.area;
-        // The colors of the bar cells, row by row, top to bottom; a bar may
-        // take more than one row.
+        // The colors of the bar cells, row by row, top to bottom; a bar may take more than one row.
         let mut rows: Vec<Fg> = (0..area.height)
             .filter_map(|y| {
                 let mut colors = (0..area.width)

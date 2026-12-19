@@ -15,16 +15,15 @@ pub const PALETTE: Palette = &[
 /// Lightning (Bolt12) offer for donations, the same as in the README.
 pub const DONATE_OFFER: &str = "lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878s98hg39x6ct93flx6jjkpcygfnqzmap67azxk5m792zhs0mg50z8vqgpqc4ecv0ff9klzlrru7uz95jylq9nfhzc5fpk0ezgu6490tr6rrwcqx06a2clgplqdqzfgd3x4h960zypk9md35uxh4suz3frxcz9dckyfm0gs5hl5lgxt8mgawyt63nsu4lzz0pvs95j825qfsvyxcuy9ntytqa7ljz70pcqletnnuklslxgx7zrj8ylrqqertseym9scshtsgcqe0tlyfhwynug9qve279l8j6txr72qr7qrnjrkm3lh7v23vpwlk298jgf34jlrl46s";
 
-/// Picture of the QR code of the offer, shown as a link where the code does
-/// not fit.
+/// Picture of the QR code of the offer, shown as a link where the code does not fit.
 pub const DONATE_URL: &str =
     "https://raw.githubusercontent.com/st3b1t/st3b1t/main/donate_bolt12.png";
 
 /// Ends the line of text, right above the offer.
 pub const DONATE_LABEL: &str = "Donate LN Bolt12";
 
-/// The line of text: version and commit (as in `--version`), author,
-/// project page, and the label of the donation offer shown below.
+/// The line of text: version and commit (as in `--version`), author, project page, and the label of
+/// the donation offer shown below.
 pub fn line() -> String {
     format!(
         "v{} ({}) - author: st3b1t - https://github.com/st3b1t/SatoshiTop - {}",
@@ -34,14 +33,13 @@ pub fn line() -> String {
     )
 }
 
-/// The QR code of the offer. Bolt12 strings may be all uppercase, which
-/// gives a smaller code.
+/// The QR code of the offer. Bolt12 strings may be all uppercase, which gives a smaller code.
 pub fn donate_qr() -> Option<Matrix> {
     Matrix::encode(&DONATE_OFFER.to_uppercase())
 }
 
-/// Rows `text` takes when wrapped between words at `width` columns; a word
-/// longer than a row is cut.
+/// Rows `text` takes when wrapped between words at `width` columns; a word longer than a row is
+/// cut.
 pub fn wrapped_rows(text: &str, width: u16) -> u16 {
     let width = usize::from(width.max(1));
     let (mut rows, mut used) = (1usize, 0usize);
@@ -63,8 +61,8 @@ pub fn wrapped_rows(text: &str, width: u16) -> u16 {
     u16::try_from(rows).unwrap_or(u16::MAX)
 }
 
-/// The page; on the Linux console, whose fonts have no half blocks, the
-/// offer as text instead of the code.
+/// The page; on the Linux console, whose fonts have no half blocks, the offer as text instead of
+/// the code.
 pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
     let block = page_block();
     let inner = block.inner(area);
@@ -73,8 +71,7 @@ pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
         return;
     }
     let line = line();
-    // The line wraps on narrow pages; an empty row separates it from what
-    // comes below.
+    // The line wraps on narrow pages; an empty row separates it from what comes below.
     let text_rows = (wrapped_rows(&line, inner.width) + 1).min(inner.height);
     let below = Rect {
         y: inner.y + text_rows,
@@ -103,8 +100,8 @@ pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
             frame.render_widget(centered(line), inner);
             frame.render_widget(Qr(&qr), place);
         }
-        // No room for the code, or no half blocks: the offer as text, then the link to its
-        // picture, each after an empty row, all wrapped to the page.
+        // No room for the code, or no half blocks: the offer as text, then the link to its picture,
+        // each after an empty row, all wrapped to the page.
         None => {
             let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL}");
             frame.render_widget(centered(text), inner);
@@ -210,8 +207,8 @@ mod tests {
         let text = inside(&rows);
         let text = text.trim_end_matches('|');
         assert!(!text.contains('▀'), "{text}");
-        // The line wraps at this width; then the whole offer, then the link,
-        // each after an empty row.
+        // The line wraps at this width; then the whole offer, then the link, each after an empty
+        // row.
         let offer = text.find("||lno1").expect("the offer after an empty row");
         assert!(text[..offer].ends_with("Bolt12"), "{text}");
         let link = text.find(DONATE_URL).expect("the link on one row");

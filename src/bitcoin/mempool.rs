@@ -12,9 +12,8 @@ pub fn memory(mempool: &MempoolInfo) -> String {
     )
 }
 
-/// Memory used by the mempool against its limit, in percent (0–100). Not
-/// `bytes`: that is the virtual size of the transactions, not the memory
-/// they take.
+/// Memory used by the mempool against its limit, in percent (0–100). Not `bytes`: that is the
+/// virtual size of the transactions, not the memory they take.
 pub fn usage_percent(mempool: &MempoolInfo) -> f64 {
     if mempool.maxmempool == 0 {
         return 0.0;
@@ -22,10 +21,9 @@ pub fn usage_percent(mempool: &MempoolInfo) -> f64 {
     (100.0 * mempool.usage as f64 / mempool.maxmempool as f64).clamp(0.0, 100.0)
 }
 
-/// The axis under the usage bar, `width` columns wide, as the one of the
-/// Disks panel: a line with a tick at 0, at half the limit and at the limit,
-/// then their values in megabytes, each centered on its tick and kept inside
-/// the line. The middle value goes where the three would touch, then the
+/// The axis under the usage bar, `width` columns wide, as the one of the Disks panel: a line with a
+/// tick at 0, at half the limit and at the limit, then their values in megabytes, each centered on
+/// its tick and kept inside the line. The middle value goes where the three would touch, then the
 /// right one.
 pub fn axis(maxmempool: u64, width: usize) -> [String; 2] {
     if width == 0 {
@@ -68,17 +66,15 @@ pub fn axis(maxmempool: u64, width: usize) -> [String; 2] {
 /// One part of a text line: a label and its value (`Min:`, `7 SvB`).
 pub type Part = (&'static str, String);
 
-/// Average fee rate of the waiting transactions in sat/vB, rounded down:
-/// the total of the fees over their virtual size. `None` without the total
-/// or on an empty mempool.
+/// Average fee rate of the waiting transactions in sat/vB, rounded down: the total of the fees over
+/// their virtual size. `None` without the total or on an empty mempool.
 pub fn average_fee(mempool: &MempoolInfo) -> Option<i64> {
     let total = mempool.total_fee?;
     (mempool.bytes > 0).then(|| (total * 1e8 / mempool.bytes as f64).floor() as i64)
 }
 
-/// Text lines above the bar, each made of parts written one after the other,
-/// separated by `, `; the usage percent is inside the bar. In order, so that
-/// the last ones go first on a short panel:
+/// Text lines above the bar, each made of parts written one after the other, separated by `, `; the
+/// usage percent is inside the bar. In order, so that the last ones go first on a short panel:
 /// - `Unconfirmed: 70853 TXs`;
 /// - `Unbroadcast: 0 TXs`, when the node gives it;
 /// - `Min: 7 SvB, Tot: 8.0 BTC`, the total when the node gives it;
@@ -148,8 +144,7 @@ mod tests {
                 "Avg: 10 SvB",
             ]
         );
-        // Older nodes, without the total and the unbroadcast count: only
-        // the count and the minimum.
+        // Older nodes, without the total and the unbroadcast count: only the count and the minimum.
         let older = MempoolInfo {
             total_fee: None,
             unbroadcastcount: None,

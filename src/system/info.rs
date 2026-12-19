@@ -1,6 +1,6 @@
-//! Versions of the system that matter on a node: operating system, kernel,
-//! the last apt upgrade and the installed Tor, SSH, glibc and OpenSSL, read from the
-//! package database of Debian-based systems.
+//! Versions of the system that matter on a node: operating system, kernel, the last apt upgrade and
+//! the installed Tor, SSH, glibc and OpenSSL, read from the package database of Debian-based
+//! systems.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -11,13 +11,12 @@ pub const DPKG_STATUS: &str = "/var/lib/dpkg/status";
 /// Log of apt, rotated every month.
 pub const APT_HISTORY: &str = "/var/log/apt/history.log";
 
-/// Identification of the operating system, then the fallback that
-/// os-release(5) gives when the first is missing.
+/// Identification of the operating system, then the fallback that os-release(5) gives when the
+/// first is missing.
 pub const OS_RELEASE: [&str; 2] = ["/etc/os-release", "/usr/lib/os-release"];
 
-/// `ID VERSION_ID VERSION_CODENAME` of an os-release file, like
-/// `Debian 12 Bookworm`: values unquoted, `ID` and `VERSION_CODENAME`
-/// capitalized, a missing one left out; empty when all are.
+/// `ID VERSION_ID VERSION_CODENAME` of an os-release file, like `Debian 12 Bookworm`: values
+/// unquoted, `ID` and `VERSION_CODENAME` capitalized, a missing one left out; empty when all are.
 pub fn os_name(os_release: &str) -> String {
     let value = |key: &str| {
         os_release.lines().find_map(|line| {
@@ -50,9 +49,8 @@ pub fn os_name(os_release: &str) -> String {
     .join(" ")
 }
 
-/// The version numbers at the start of a kernel release: `6.1.0-18` of
-/// `6.1.0-18-amd64`, `6.6.31` of `6.6.31+rpt-rpi-v8`; the whole release
-/// when it does not start with a number.
+/// The version numbers at the start of a kernel release: `6.1.0-18` of `6.1.0-18-amd64`, `6.6.31`
+/// of `6.6.31+rpt-rpi-v8`; the whole release when it does not start with a number.
 pub fn kernel_version(release: &str) -> String {
     let mut numbers = Vec::new();
     for part in release.split('-') {
@@ -80,15 +78,15 @@ pub const GLIBC: [&str; 1] = ["libc6"];
 /// `libssl3t64` since Debian 13 and Ubuntu 24.04, `libssl3` before.
 pub const OPENSSL: [&str; 3] = ["libssl3t64", "libssl3", "openssl"];
 
-/// The version of a package: `None` without a package database (not a
-/// Debian-based system), `Some(None)` when it is not installed.
+/// The version of a package: `None` without a package database (not a Debian-based system),
+/// `Some(None)` when it is not installed.
 pub type Package = Option<Option<String>>;
 
 /// What the SysInfo panel shows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SysInfo {
-    /// `ID VERSION_ID VERSION_CODENAME` from os-release, like
-    /// `Debian 12 Bookworm`; empty when unknown.
+    /// `ID VERSION_ID VERSION_CODENAME` from os-release, like `Debian 12 Bookworm`; empty when
+    /// unknown.
     pub os: String,
     /// Version numbers only, like `6.8.0-151`; empty when unknown.
     pub kernel: String,
@@ -102,8 +100,8 @@ pub struct SysInfo {
     pub openssl: Package,
 }
 
-/// The day of the last upgrade in an apt history log, `DD/MM/YYYY`: the
-/// `Start-Date` of the last entry that upgraded packages.
+/// The day of the last upgrade in an apt history log, `DD/MM/YYYY`: the `Start-Date` of the last
+/// entry that upgraded packages.
 pub fn last_upgrade(history: &str) -> Option<String> {
     let mut start = None;
     let mut last = None;
@@ -119,9 +117,8 @@ pub fn last_upgrade(history: &str) -> Option<String> {
     Some(format!("{day}/{month}/{year}"))
 }
 
-/// The version of the first package of `packages` installed according to
-/// the dpkg `status` file, as [`upstream`]; packages removed but with
-/// their configuration left are not installed.
+/// The version of the first package of `packages` installed according to the dpkg `status` file, as
+/// [`upstream`]; packages removed but with their configuration left are not installed.
 pub fn dpkg_version(status: &str, packages: &[&str]) -> Option<String> {
     let mut installed: Vec<(&str, &str)> = Vec::new();
     for entry in status.split("\n\n") {
@@ -145,8 +142,7 @@ pub fn dpkg_version(status: &str, packages: &[&str]) -> Option<String> {
     })
 }
 
-/// A Debian version without its epoch and Debian revision:
-/// `1:9.6p1-3ubuntu13.20` → `9.6p1`.
+/// A Debian version without its epoch and Debian revision: `1:9.6p1-3ubuntu13.20` → `9.6p1`.
 pub fn upstream(version: &str) -> &str {
     let version = version.split_once(':').map_or(version, |(_, v)| v);
     version.rsplit_once('-').map_or(version, |(v, _)| v)
@@ -157,9 +153,8 @@ pub fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// Reads the package versions and the last upgrade, again only when the
-/// files changed: the dpkg status file is several megabytes.
-/// What [`PackageReader`] reads, as in [`SysInfo`].
+/// Reads the package versions and the last upgrade, again only when the files changed: the dpkg
+/// status file is several megabytes. What [`PackageReader`] reads, as in [`SysInfo`].
 #[derive(Debug, Clone, Default)]
 pub struct Packages {
     pub upgraded: Option<String>,
@@ -184,8 +179,7 @@ impl PackageReader {
             self.stamps = stamps;
             let status = std::fs::read_to_string(status_path).ok();
             let history = std::fs::read_to_string(APT_HISTORY).unwrap_or_default();
-            // Without an upgrade in this month's log, the last change of the
-            // packages.
+            // Without an upgrade in this month's log, the last change of the packages.
             let upgraded = last_upgrade(&history).or_else(|| {
                 let secs = stamps.0?.duration_since(SystemTime::UNIX_EPOCH).ok()?;
                 Some(crate::util::human::human_date_long(secs.as_secs()))

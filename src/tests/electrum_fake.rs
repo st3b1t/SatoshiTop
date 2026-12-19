@@ -1,9 +1,8 @@
 //! Simulated Electrum server for `FAKEELECTRUM`.
 //!
-//! Its chain follows the simulated Bitcoin node (`FAKERPC`): it starts at the
-//! same height and gets each new block [`LAG`] after it, so for a moment it
-//! is one block behind. The mempool, the fees and the peers come from the
-//! fixtures, with a little randomness; `server.ping` takes a few
+//! Its chain follows the simulated Bitcoin node (`FAKERPC`): it starts at the same height and gets
+//! each new block [`LAG`] after it, so for a moment it is one block behind. The mempool, the fees
+//! and the peers come from the fixtures, with a little randomness; `server.ping` takes a few
 //! milliseconds, now and then many more.
 
 use std::collections::VecDeque;
@@ -29,8 +28,7 @@ const BANNER: &str = "Welcome to a simulated Fulcrum server!\n\
     Nothing here is real.";
 const DONATION: &str = "bc1q-fake-donation-address";
 
-/// How long before the start of a running server its first block was
-/// mined.
+/// How long before the start of a running server its first block was mined.
 const FIRST_BLOCK_AGE: u64 = 7 * 60;
 
 /// How long after the simulated Bitcoin node the server gets a new block.
@@ -44,8 +42,8 @@ const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
 /// `blockchain.estimatefee` answers in BTC/kvB for 1, 3 and 6 blocks.
 const FEES: [f64; 3] = [0.000_043_8, 0.000_024_4, 0.000_011_2];
 
-/// Range of the time `server.ping` takes, in milliseconds, and of the
-/// slow answers, which come with [`SLOW_CHANCE`].
+/// Range of the time `server.ping` takes, in milliseconds, and of the slow answers, which come with
+/// [`SLOW_CHANCE`].
 const PING_MS: (u64, u64) = (2, 25);
 const SLOW_PING_MS: (u64, u64) = (60, 180);
 const SLOW_CHANCE: f64 = 0.08;
@@ -62,14 +60,12 @@ pub struct FakeElectrum {
 }
 
 impl FakeElectrum {
-    /// A connection to a server started at `start`, with its answer to
-    /// `server.version`.
+    /// A connection to a server started at `start`, with its answer to `server.version`.
     pub fn started(seed: u64, start: Instant) -> (Self, ServerVersion) {
         Self::with_clock(seed, Clock::Real(start), true)
     }
 
-    /// A server stopped `elapsed` after its start, whose ping is instant: the
-    /// tip never moves.
+    /// A server stopped `elapsed` after its start, whose ping is instant: the tip never moves.
     pub fn frozen(seed: u64, elapsed: Duration) -> (Self, ServerVersion) {
         Self::with_clock(seed, Clock::Fixed(elapsed), false)
     }
@@ -96,9 +92,9 @@ impl FakeElectrum {
         START_TIP + mined as u64
     }
 
-    /// The header of the block at `height`. A running server has times of
-    /// now: its first block [`FIRST_BLOCK_AGE`] before it started, the next
-    /// ones when they come. A frozen server has the times of the node's.
+    /// The header of the block at `height`. A running server has times of now: its first block
+    /// [`FIRST_BLOCK_AGE`] before it started, the next ones when they come. A frozen server has the
+    /// times of the node's.
     fn header(&self, height: u64) -> Value {
         let time = match self.clock {
             Clock::Real(start) => {
@@ -158,8 +154,7 @@ impl FakeElectrum {
         }
     }
 
-    /// The fixture scaled the same way for the whole of each
-    /// [`MEMPOOL_INTERVAL`].
+    /// The fixture scaled the same way for the whole of each [`MEMPOOL_INTERVAL`].
     fn histogram(&self) -> Value {
         let state = self.clock.elapsed().as_millis() / MEMPOOL_INTERVAL.as_millis();
         let mut rng = Rng::new(state as u64 ^ 0x6869_7374_6f67_7261);
@@ -246,8 +241,7 @@ impl ElectrumBackend for FakeElectrum {
     }
 }
 
-/// Opens connections to a server stopped at its start, with an instant
-/// ping: for tests.
+/// Opens connections to a server stopped at its start, with an instant ping: for tests.
 pub struct FrozenServer;
 
 impl Connect for FrozenServer {
@@ -258,8 +252,8 @@ impl Connect for FrozenServer {
     }
 }
 
-/// The answer of `blockchain.headers.subscribe` for the block at `height`:
-/// an 80-byte header with `time`, in seconds since the Unix epoch.
+/// The answer of `blockchain.headers.subscribe` for the block at `height`: an 80-byte header with
+/// `time`, in seconds since the Unix epoch.
 pub fn header(height: u64, time: i64) -> Value {
     let mut rng = Rng::new(height ^ 0x6865_6164_6572);
     let mut bytes = Vec::with_capacity(80);

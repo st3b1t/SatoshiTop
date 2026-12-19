@@ -1,0 +1,6 @@
+# Kept in line with .editorconfig.
+max_width = 100        # max_line_length = 100
+hard_tabs = false      # indent_style = space
+tab_spaces = 4         # indent_size = 4
+newline_style = "Unix" # end_of_line = lf
+style_edition = "2024"

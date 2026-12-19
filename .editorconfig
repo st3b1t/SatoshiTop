@@ -9,6 +9,10 @@ insert_final_newline = true
 end_of_line = lf
 max_line_length = off
 
+# Same width as max_width in .rustfmt.toml.
+[*.rs]
+max_line_length = 100
+
 # GitHub workflows, test fixtures and docs are indented with 2 spaces.
 [*.{yml,yaml,json,md}]
 indent_size = 2

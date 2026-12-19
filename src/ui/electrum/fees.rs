@@ -1,5 +1,4 @@
-//! Fees panel: the mempool of the server by fee rate, its fee
-//! estimates and its minimum fees.
+//! Fees panel: the mempool of the server by fee rate, its fee estimates and its minimum fees.
 
 use malevich::scale::Unit;
 use malevich::{Bars, Plot};
@@ -25,9 +24,8 @@ pub fn title(histogram: &[FeeBin]) -> String {
     format!("{TITLE} ({})", vsize_text(total_vsize(histogram)))
 }
 
-/// The chart: one bar per band of fee rates, its height the virtual size
-/// of the transactions paying that rate; green as the bars of the Fees panel
-/// of the dashboard.
+/// The chart: one bar per band of fee rates, its height the virtual size of the transactions paying
+/// that rate; green as the bars of the Fees panel of the dashboard.
 pub fn histogram_plot(histogram: &[FeeBin]) -> Plot<'static> {
     let sizes: Vec<f64> = bands(histogram).iter().map(|&v| v as f64).collect();
     Plot::new()
@@ -37,8 +35,7 @@ pub fn histogram_plot(histogram: &[FeeBin]) -> Plot<'static> {
         .x_label("sat/vB")
 }
 
-/// `label value` pairs on one line, in the green of the text of the Fees
-/// panel of the dashboard.
+/// `label value` pairs on one line, in the green of the text of the Fees panel of the dashboard.
 fn pairs(pairs: Vec<(String, String)>) -> Line<'static> {
     let mut spans = Vec::new();
     for (i, (label, value)) in pairs.into_iter().enumerate() {

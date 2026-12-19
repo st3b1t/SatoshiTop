@@ -1,5 +1,5 @@
-//! QR code drawn with half blocks: one character is one module wide and two
-//! modules tall, so modules come out square in a terminal.
+//! QR code drawn with half blocks: one character is one module wide and two modules tall, so
+//! modules come out square in a terminal.
 
 use qrcodegen::{QrCode, QrCodeEcc};
 use ratatui::buffer::Buffer;
@@ -7,8 +7,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::Widget;
 
-/// Light modules around the code, on every side. The standard asks for four;
-/// two are enough for phone cameras and save rows.
+/// Light modules around the code, on every side. The standard asks for four; two are enough for
+/// phone cameras and save rows.
 pub const MARGIN: u16 = 2;
 
 /// Colors of the dark and the light modules, whatever the terminal theme.
@@ -20,9 +20,9 @@ pub const LIGHT: Color = Color::White;
 pub struct Matrix(Vec<Vec<bool>>);
 
 impl Matrix {
-    /// Encodes `text` at the smallest size that holds it. Uppercase letters,
-    /// digits and a few symbols take less room than lowercase text. `None`
-    /// when the text is too long for any QR code.
+    /// Encodes `text` at the smallest size that holds it. Uppercase letters, digits and a few
+    /// symbols take less room than lowercase text. `None` when the text is too long for any QR
+    /// code.
     pub fn encode(text: &str) -> Option<Self> {
         let code = QrCode::encode_text(text, QrCodeEcc::Low).ok()?;
         let size = code.size();
@@ -54,9 +54,8 @@ impl Matrix {
     }
 }
 
-/// Draws a [`Matrix`] in the top left corner of its area, dark modules in
-/// black on white whatever the terminal theme. Nothing is drawn when the
-/// area is too small: a cut code cannot be read.
+/// Draws a [`Matrix`] in the top left corner of its area, dark modules in black on white whatever
+/// the terminal theme. Nothing is drawn when the area is too small: a cut code cannot be read.
 pub struct Qr<'a>(pub &'a Matrix);
 
 impl Widget for Qr<'_> {
@@ -139,8 +138,8 @@ mod tests {
         // The margin is light: a space on white.
         assert_eq!(buf[(0, 0)].symbol(), " ");
         assert_eq!(buf[(0, 0)].bg, Color::White);
-        // The second text row holds module rows 0 and 1. Module column 0 is
-        // the left side of the finder pattern: dark in both.
+        // The second text row holds module rows 0 and 1. Module column 0 is the left side of the
+        // finder pattern: dark in both.
         assert_eq!(buf[(MARGIN, 1)].symbol(), "█");
         assert_eq!(buf[(MARGIN, 1)].fg, Color::Black);
         // Module column 1: dark frame above, light ring below.

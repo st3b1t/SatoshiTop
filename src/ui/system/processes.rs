@@ -17,8 +17,8 @@ const SPACING: u16 = 1;
 /// Longest user shown: longer ones are cut, so the command keeps its room.
 pub const USER_MAX_WIDTH: usize = 11;
 
-/// Width of the user column: the longest user of `rows`, never narrower
-/// than its header nor wider than [`USER_MAX_WIDTH`].
+/// Width of the user column: the longest user of `rows`, never narrower than its header nor wider
+/// than [`USER_MAX_WIDTH`].
 pub fn user_width(rows: &[([String; 4], Color)]) -> u16 {
     let longest = rows.iter().map(|(cells, _)| cells[2].chars().count());
     let width = longest
@@ -29,8 +29,8 @@ pub fn user_width(rows: &[([String; 4], Color)]) -> u16 {
     u16::try_from(width).unwrap_or(u16::MAX)
 }
 
-/// `Processes 312 (8 users)`: how many processes and how many users own
-/// them; just `Processes` before the first reading.
+/// `Processes 312 (8 users)`: how many processes and how many users own them; just `Processes`
+/// before the first reading.
 pub fn title(processes: &[ProcSample]) -> String {
     if processes.is_empty() {
         return TITLE.to_owned();
@@ -45,8 +45,7 @@ pub fn title(processes: &[ProcSample]) -> String {
 pub const YELLOW_CPU: f64 = 20.0;
 pub const RED_CPU: f64 = 40.0;
 
-/// Text color of a process row: green, yellow above [`YELLOW_CPU`], red above
-/// [`RED_CPU`].
+/// Text color of a process row: green, yellow above [`YELLOW_CPU`], red above [`RED_CPU`].
 pub fn cpu_color(cpu: f64) -> Color {
     if cpu > RED_CPU {
         HIGH_COLOR
@@ -68,8 +67,7 @@ pub const PALETTE: Palette = &[
     ("high", Swatch::Text(HIGH_COLOR)),
 ];
 
-/// Table rows with their color, busiest process first, numbers with one
-/// decimal.
+/// Table rows with their color, busiest process first, numbers with one decimal.
 pub fn rows(processes: &[ProcSample]) -> Vec<([String; 4], Color)> {
     let mut sorted: Vec<&ProcSample> = processes.iter().collect();
     sorted.sort_by(|a, b| b.cpu.total_cmp(&a.cpu));

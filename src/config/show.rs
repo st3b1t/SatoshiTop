@@ -1,11 +1,10 @@
-//! The page `satop` starts on, whole or with one of its panels filling it:
-//! `--show PAGE` or `--show PANEL`.
+//! The page `satop` starts on, whole or with one of its panels filling it: `--show PAGE` or `--show
+//! PANEL`.
 //!
-//! A page is named as in `[pages]` (`dashboard`, `electrum`, `settings`,
-//! `about`). A panel is named by its title in lowercase without spaces, after
-//! the prefix of its page: none on the dashboard and on Settings (`mempool`,
-//! `options`), `electrum_` on the Electrum page (`electrum_server`). Each name
-//! is unique, and gives its page too.
+//! A page is named as in `[pages]` (`dashboard`, `electrum`, `settings`, `about`). A panel is named
+//! by its title in lowercase without spaces, after the prefix of its page: none on the dashboard
+//! and on Settings (`mempool`, `options`), `electrum_` on the Electrum page (`electrum_server`).
+//! Each name is unique, and gives its page too.
 
 use std::fmt;
 
@@ -39,14 +38,13 @@ fn prefix(tab: Tab) -> &'static str {
     }
 }
 
-/// The name of a panel: its title in lowercase, without spaces, as in
-/// `[layout]`.
+/// The name of a panel: its title in lowercase, without spaces, as in `[layout]`.
 pub fn panel_name(title: &str) -> String {
     title.to_lowercase().replace(' ', "")
 }
 
-/// The names `--show` accepts, in the order of [`all`], for the shell
-/// completion; a test keeps them equal to the names of [`all`].
+/// The names `--show` accepts, in the order of [`all`], for the shell completion; a test keeps them
+/// equal to the names of [`all`].
 pub const NAMES: [&str; 26] = [
     "dashboard",
     "cpu",
@@ -76,8 +74,8 @@ pub const NAMES: [&str; 26] = [
     "about",
 ];
 
-/// Every value `--show` accepts, in menu order: each page, then its
-/// panels. Tor is left out, being empty.
+/// Every value `--show` accepts, in menu order: each page, then its panels. Tor is left out, being
+/// empty.
 pub fn all() -> Vec<Show> {
     Tab::ALL
         .into_iter()

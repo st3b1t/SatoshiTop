@@ -104,9 +104,16 @@ same as `cargo build --release --locked --target x86_64-unknown-linux-musl`.
 
 ## Bash completion
 
-`satop --completion` prints the bash completion script, so that Tab completes
-the options, and the values of `--show` (`satop --show me` and Tab gives
-`mempool`). Install it for your user, or for everyone as root:
+`satop --completion` prints the bash completion script, so that Tab completes:
+
+- the options: `satop --hide` and Tab gives `--hideshortcuts`;
+- the values of `--show`: `satop --show me` and Tab gives `mempool`;
+- file paths after `--conf`, `--rpccookiefile`, `--confgen`, `--tty` and `--dev-colors`.
+
+After the other options Tab offers nothing, as their values are numbers, names or addresses.
+`-v`, `--verbose` and `--hideshortcuts` take their value after `=`, such as `--verbose=false`.
+
+Install it for your user, or for everyone as root:
 
 ```sh
 # your user

@@ -13,15 +13,14 @@ use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "Mempool";
 
-/// Purples of the bar, lighter as the mempool fills: dark purple below 50%,
-/// purple from 50%, lilac from 80% (256-color palette).
+/// Purples of the bar, lighter as the mempool fills: dark purple below 50%, purple from 50%, lilac
+/// from 80% (256-color palette).
 pub const LEVEL_COLORS: [Color; 3] = [Color::Ansi256(91), Color::Ansi256(129), Color::Ansi256(171)];
-/// The bar on the Linux console, which has only base backgrounds: magenta
-/// at every level, so the percent sits on the bar's own color.
+/// The bar on the Linux console, which has only base backgrounds: magenta at every level, so the
+/// percent sits on the bar's own color.
 pub const CONSOLE_LEVEL_COLORS: [Color; 3] = [Color::Magenta; 3];
 
-/// Bar color by how full the mempool is: a lighter purple from 50% and from
-/// 80%.
+/// Bar color by how full the mempool is: a lighter purple from 50% and from 80%.
 pub fn usage_color(percent: f64, linux_console: bool) -> Color {
     let level = if percent >= 80.0 {
         2
@@ -37,12 +36,12 @@ pub fn usage_color(percent: f64, linux_console: bool) -> Color {
     }
 }
 
-/// Color of the percent: white, readable on the purples. Text over a bar
-/// takes the bar's color as its background.
+/// Color of the percent: white, readable on the purples. Text over a bar takes the bar's color as
+/// its background.
 pub const PERCENT_COLOR: Color = Color::White;
 
-/// Length of the bar, in percent of `width` columns: the usage, but at least
-/// as long as `text`, so that the percent always sits on the bar.
+/// Length of the bar, in percent of `width` columns: the usage, but at least as long as `text`, so
+/// that the percent always sits on the bar.
 pub fn bar_length(percent: f64, text: &str, width: u16) -> f64 {
     if width == 0 {
         return percent;
@@ -51,10 +50,9 @@ pub fn bar_length(percent: f64, text: &str, width: u16) -> f64 {
     percent.max(text).min(100.0)
 }
 
-/// One horizontal bar on a 0–100 axis, `width` columns wide, without axes,
-/// with its percent inside, at the left; the bar is never shorter than the
-/// percent. `linux_console` keeps the bar in base colors the console can
-/// also show as a background.
+/// One horizontal bar on a 0–100 axis, `width` columns wide, without axes, with its percent inside,
+/// at the left; the bar is never shorter than the percent. `linux_console` keeps the bar in base
+/// colors the console can also show as a background.
 pub fn usage_plot(percent: f64, linux_console: bool, width: u16) -> Plot<'static> {
     let text = format!("{percent:.0}%");
     Plot::new()
@@ -72,8 +70,7 @@ pub fn usage_plot(percent: f64, linux_console: bool, width: u16) -> Plot<'static
         .axes(false)
 }
 
-/// Color of the labels above the bar (`Unconfirmed:`); values keep the
-/// terminal's text color.
+/// Color of the labels above the bar (`Unconfirmed:`); values keep the terminal's text color.
 pub const LABEL_COLOR: TextColor = TextColor::Cyan;
 
 pub const PALETTE: Palette = &[
@@ -106,9 +103,9 @@ fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'stati
 /// Rows of the bar and of its axis, under the text.
 const BAR_ROWS: u16 = 3;
 
-/// The rows of text and of the blank line before the bar, out of `height`
-/// inside the border with `lines` lines of text: the bar and its axis come
-/// first, then the text, and the blank line only when every line fits.
+/// The rows of text and of the blank line before the bar, out of `height` inside the border with
+/// `lines` lines of text: the bar and its axis come first, then the text, and the blank line only
+/// when every line fits.
 fn text_and_gap(lines: usize, height: u16) -> (u16, u16) {
     let room = height.saturating_sub(BAR_ROWS);
     let text = u16::try_from(lines).unwrap_or(u16::MAX).min(room);
@@ -137,9 +134,8 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
     if inner.height == 0 || inner.width == 0 {
         return;
     }
-    // The text at the top, a blank line, the bar and its axis. On a short
-    // panel the bar and the axis stay, the blank line goes first, then the
-    // last lines of text.
+    // The text at the top, a blank line, the bar and its axis. On a short panel the bar and the
+    // axis stay, the blank line goes first, then the last lines of text.
     let lines = styled_lines(mempool);
     let (text_rows, gap) = text_and_gap(lines.len(), inner.height);
     let [text, _, bar, scale, _] = Layout::vertical([

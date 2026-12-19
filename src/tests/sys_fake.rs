@@ -1,7 +1,6 @@
 //! Simulated machine for `FAKESYS`.
 //!
-//! Every metric is simulated, so that the dashboard is reproducible in
-//! containers, CI and VMs.
+//! Every metric is simulated, so that the dashboard is reproducible in containers, CI and VMs.
 
 use serde::Deserialize;
 
@@ -32,10 +31,9 @@ const BUSY_MAX: u64 = 2;
 /// CPU load of a busy process: above the red mark of the Processes panel.
 const BUSY_CPU: (f64, f64) = (40.0, 100.0);
 
-/// The three simulated file systems, with their size and use
-/// percent (`/boot/efi` included: the panel hides it). A small system disk
-/// next to a large one for the blockchain: 8.5 GiB of 29 GiB and 1.2 TiB of
-/// 1.8 TiB in use.
+/// The three simulated file systems, with their size and use percent (`/boot/efi` included: the
+/// panel hides it). A small system disk next to a large one for the blockchain: 8.5 GiB of 29 GiB
+/// and 1.2 TiB of 1.8 TiB in use.
 const DISKS: [(&str, &str, u64, f64); 3] = [
     ("/dev/sda1", "/", 29 << 30, 29.31),
     ("/dev/sda15", "/boot/efi", 124 << 20, 4.91),

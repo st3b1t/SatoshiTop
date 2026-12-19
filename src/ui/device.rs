@@ -1,11 +1,10 @@
-//! Drawing on another terminal device, such as the console `/dev/tty1`, from
-//! a shell on a different one (`--tty`, `--dev-colors`).
+//! Drawing on another terminal device, such as the console `/dev/tty1`, from a shell on a different
+//! one (`--tty`, `--dev-colors`).
 //!
-//! crossterm puts the terminal in raw mode and reads the keys on the standard
-//! input when it is a terminal, but always asks the size of the controlling
-//! terminal, the shell `satop` was started from. So the device takes the
-//! place of the standard output, and of the standard input when it can be
-//! read, and [`DeviceBackend`] asks the device for its size.
+//! crossterm puts the terminal in raw mode and reads the keys on the standard input when it is a
+//! terminal, but always asks the size of the controlling terminal, the shell `satop` was started
+//! from. So the device takes the place of the standard output, and of the standard input when it
+//! can be read, and [`DeviceBackend`] asks the device for its size.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Stdout};
@@ -26,10 +25,9 @@ pub struct Tty {
     pub readable: bool,
 }
 
-/// Opens the terminal `path`, for reading and writing or, failing that, for
-/// writing only: the `tty` group may write to a console but not read it.
-/// Anything but a terminal device is refused before it is opened, so a file
-/// is never written.
+/// Opens the terminal `path`, for reading and writing or, failing that, for writing only: the `tty`
+/// group may write to a console but not read it. Anything but a terminal device is refused before
+/// it is opened, so a file is never written.
 pub fn open_tty(path: &Path) -> io::Result<Tty> {
     let not_a_terminal = || {
         io::Error::new(
@@ -62,8 +60,7 @@ pub fn open_tty(path: &Path) -> io::Result<Tty> {
     Ok(Tty { file, readable })
 }
 
-/// Columns and rows of the terminal `file`, [`FALLBACK_SIZE`] when it does
-/// not report them.
+/// Columns and rows of the terminal `file`, [`FALLBACK_SIZE`] when it does not report them.
 pub fn tty_size(file: &File) -> (u16, u16) {
     match rustix::termios::tcgetwinsize(file) {
         Ok(size) if size.ws_col > 0 && size.ws_row > 0 => (size.ws_col, size.ws_row),
@@ -71,18 +68,17 @@ pub fn tty_size(file: &File) -> (u16, u16) {
     }
 }
 
-/// Whether `path` is a virtual console of Linux, `/dev/tty1`, `/dev/tty12`:
-/// its font lacks some glyphs, as with `TERM=linux`.
+/// Whether `path` is a virtual console of Linux, `/dev/tty1`, `/dev/tty12`: its font lacks some
+/// glyphs, as with `TERM=linux`.
 pub fn is_virtual_console(path: &Path) -> bool {
     path.to_str()
         .and_then(|p| p.strip_prefix("/dev/tty"))
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Puts `tty` in the place of the standard output, and of the standard input
-/// when it can be read, so that crossterm draws on it, sets it in raw mode
-/// and reads its keys. Without reading, the keys come from the standard input
-/// as before, such as the remote shell.
+/// Puts `tty` in the place of the standard output, and of the standard input when it can be read,
+/// so that crossterm draws on it, sets it in raw mode and reads its keys. Without reading, the keys
+/// come from the standard input as before, such as the remote shell.
 pub fn redirect_stdio(tty: &Tty) -> io::Result<()> {
     if tty.readable {
         rustix::stdio::dup2_stdin(&tty.file)?;
@@ -91,8 +87,8 @@ pub fn redirect_stdio(tty: &Tty) -> io::Result<()> {
     Ok(())
 }
 
-/// The crossterm backend on the standard output, with the size of the
-/// terminal device it was redirected to.
+/// The crossterm backend on the standard output, with the size of the terminal device it was
+/// redirected to.
 pub struct DeviceBackend {
     inner: CrosstermBackend<Stdout>,
     device: File,

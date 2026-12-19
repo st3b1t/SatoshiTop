@@ -1,5 +1,5 @@
-//! Temperature panel: a red seven-segment display, and on the right the
-//! session maximum above the session minimum.
+//! Temperature panel: a red seven-segment display, and on the right the session maximum above the
+//! session minimum.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
@@ -31,9 +31,8 @@ pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
 ];
 
-/// `Temperature (CPU pkg)` from the package sensor, `Temperature (CPU avg)`
-/// from the average of the CPU sensors; `Temperature` before the first
-/// reading and without sensors.
+/// `Temperature (CPU pkg)` from the package sensor, `Temperature (CPU avg)` from the average of the
+/// CPU sensors; `Temperature` before the first reading and without sensors.
 pub fn title(history: &SysHistory) -> String {
     let source = match history.temperature.and_then(|t| t.source) {
         Some(TempSource::Package) => "pkg",
@@ -48,8 +47,7 @@ pub fn display(history: &SysHistory) -> String {
     format!("{}C", degrees(history.temperature.and_then(|t| t.main)))
 }
 
-/// The lines on the right, label and value: `max 64C` above `min 41C`;
-/// `--C` without sensors.
+/// The lines on the right, label and value: `max 64C` above `min 41C`; `--C` without sensors.
 pub fn extremes(history: &SysHistory) -> [(&'static str, String); 2] {
     [
         ("max", format!("{}C", degrees(history.max_temperature))),
@@ -68,8 +66,8 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     if history.temperature.is_none() || inner.is_empty() {
         return;
     }
-    // The maximum and the minimum always on the right, one row each at the
-    // top and at the bottom; the digits in what is left, one column apart.
+    // The maximum and the minimum always on the right, one row each at the top and at the bottom;
+    // the digits in what is left, one column apart.
     let [max, min] = extremes(history);
     let width = |(label, value): &(&str, String)| label.len() + 1 + value.chars().count();
     let side = width(&max).max(width(&min)) as u16;

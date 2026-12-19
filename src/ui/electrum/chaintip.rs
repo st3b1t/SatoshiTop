@@ -1,5 +1,4 @@
-//! ChainTip panel: the height of the server against the node's, and the
-//! time since the last block.
+//! ChainTip panel: the height of the server against the node's, and the time since the last block.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -20,8 +19,8 @@ pub const TITLE: &str = "ChainTip";
 /// Color of the state while the server and the node differ.
 pub const BEHIND_COLOR: Color = Color::Red;
 
-/// The lines of the panel: the two heights, where the server stands, and
-/// the time from the last block to `now` (seconds since the Unix epoch).
+/// The lines of the panel: the two heights, where the server stands, and the time from the last
+/// block to `now` (seconds since the Unix epoch).
 pub fn text(tip: &Header, node: Option<&NodeSnapshot>, now: u64) -> Vec<Line<'static>> {
     let node_height = node.and_then(|n| n.blockchain.as_ref().ok().map(|b| b.blocks));
     let state = sync(tip.height, node_height);

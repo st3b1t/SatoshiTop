@@ -1,10 +1,9 @@
 //! System metrics.
 //!
-//! A [`SysSource`] reads one metric at a time, so that the app can sample
-//! each one at its own cadence (cpu, network and ram every `intervalsys/3`,
-//! processes and temperature every `intervalsys`, disks every
-//! `intervalsys*5`, with the system versions). [`real::RealSys`] reads the machine with `sysinfo`;
-//! [`crate::tests::sys_fake::FakeSys`] simulates it (`FAKESYS`).
+//! A [`SysSource`] reads one metric at a time, so that the app can sample each one at its own
+//! cadence (cpu, network and ram every `intervalsys/3`, processes and temperature every
+//! `intervalsys`, disks every `intervalsys*5`, with the system versions). [`real::RealSys`] reads
+//! the machine with `sysinfo`; [`crate::tests::sys_fake::FakeSys`] simulates it (`FAKESYS`).
 
 pub mod history;
 pub mod info;
@@ -136,8 +135,8 @@ pub enum AnySys {
 }
 
 impl AnySys {
-    /// [`FakeSys`] when `FAKESYS` is set (see [`crate::config::env_flag`]),
-    /// otherwise the real machine.
+    /// [`FakeSys`] when `FAKESYS` is set (see [`crate::config::env_flag`]), otherwise the real
+    /// machine.
     pub fn from_env() -> Self {
         if crate::config::env_flag_var("FAKESYS") {
             Self::Fake(FakeSys::new(crate::tests::seed_from_env()))

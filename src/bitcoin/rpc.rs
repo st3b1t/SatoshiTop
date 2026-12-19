@@ -1,8 +1,7 @@
 //! JSON-RPC access to the Bitcoin node.
 //!
-//! [`RpcBackend`] is the single entry point used by the rest of the program;
-//! [`HttpRpc`] talks to a real node and [`FakeRpc`] simulates one. [`AnyRpc`]
-//! picks one at runtime (`FAKERPC`).
+//! [`RpcBackend`] is the single entry point used by the rest of the program; [`HttpRpc`] talks to a
+//! real node and [`FakeRpc`] simulates one. [`AnyRpc`] picks one at runtime (`FAKERPC`).
 
 use std::fmt;
 use std::future::Future;
@@ -57,8 +56,7 @@ pub enum RpcError {
 }
 
 impl RpcError {
-    /// True when the node itself could not be used: every other call would
-    /// fail the same way.
+    /// True when the node itself could not be used: every other call would fail the same way.
     pub fn is_connection_level(&self) -> bool {
         matches!(
             self,
@@ -85,9 +83,8 @@ impl std::error::Error for RpcError {}
 
 /// JSON-RPC client over HTTP for a real node.
 ///
-/// Credentials are loaded lazily and loaded again after a 401 or a
-/// connection error, so that a node restart (which writes a new cookie) does
-/// not require restarting the program.
+/// Credentials are loaded lazily and loaded again after a 401 or a connection error, so that a node
+/// restart (which writes a new cookie) does not require restarting the program.
 pub struct HttpRpc {
     client: reqwest::Client,
     url: String,
@@ -191,8 +188,8 @@ impl RpcBackend for HttpRpc {
         let credentials = self.credentials()?;
         match self.send(&credentials, method, &params).await {
             Err(RpcError::Unauthorized) => {
-                // Maybe the node restarted with a new cookie: retry once if
-                // the credentials changed.
+                // Maybe the node restarted with a new cookie: retry once if the credentials
+                // changed.
                 self.forget_credentials();
                 let fresh = self.credentials()?;
                 if fresh == credentials {
@@ -209,8 +206,8 @@ impl RpcBackend for HttpRpc {
     }
 }
 
-/// Turns a reqwest error into a short message, preferring the underlying I/O
-/// error ("Connection refused (os error 111)") to reqwest's wrapper text.
+/// Turns a reqwest error into a short message, preferring the underlying I/O error ("Connection
+/// refused (os error 111)") to reqwest's wrapper text.
 fn transport_error(error: reqwest::Error) -> RpcError {
     if error.is_timeout() {
         return RpcError::Timeout;
@@ -237,8 +234,8 @@ pub enum AnyRpc {
 }
 
 impl AnyRpc {
-    /// [`FakeRpc`] when `FAKERPC` is set (see [`crate::config::env_flag`]),
-    /// otherwise [`HttpRpc`] for the configured node.
+    /// [`FakeRpc`] when `FAKERPC` is set (see [`crate::config::env_flag`]), otherwise [`HttpRpc`]
+    /// for the configured node.
     pub fn from_env(config: &Config) -> Result<Self, RpcError> {
         if crate::config::env_flag_var("FAKERPC") {
             Ok(Self::Fake(FakeRpc::new(crate::tests::seed_from_env())))
@@ -279,8 +276,8 @@ mod tests {
 
     type Handler = dyn Fn(&Request) -> (u16, String) + Send + Sync;
 
-    /// Serves HTTP/1.1 on a local port, one request per connection, answering
-    /// with `handler`. Returns the address and the requests received.
+    /// Serves HTTP/1.1 on a local port, one request per connection, answering with `handler`.
+    /// Returns the address and the requests received.
     async fn serve(handler: Arc<Handler>) -> (SocketAddr, Arc<Mutex<Vec<Request>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();

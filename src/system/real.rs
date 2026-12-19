@@ -19,8 +19,8 @@ const VIRTUAL_FILESYSTEMS: [&str; 6] = [
 /// Substrings of sensor labels that belong to the CPU, lowercase.
 const CPU_SENSORS: [&str; 5] = ["package id", "tctl", "tdie", "coretemp", "k10temp"];
 
-/// Owns the sysinfo handles. CPU percentages need two reads to be meaningful:
-/// the first one after creation is always 0.
+/// Owns the sysinfo handles. CPU percentages need two reads to be meaningful: the first one after
+/// creation is always 0.
 pub struct RealSys {
     system: System,
     networks: Networks,
@@ -125,8 +125,7 @@ impl SysSource for RealSys {
             .filter(|p| p.thread_kind().is_none())
             .map(|p| ProcSample {
                 pid: p.pid().as_u32(),
-                // sysinfo gives percent of one core; the panel shows
-                // percent of the whole machine.
+                // sysinfo gives percent of one core; the panel shows percent of the whole machine.
                 cpu: f64::from(p.cpu_usage()) / cores,
                 mem: 100.0 * p.memory() as f64 / total_memory,
                 user: p
@@ -169,8 +168,8 @@ impl SysSource for RealSys {
     }
 }
 
-/// The interface of the default route in `/proc/net/route`: destination
-/// `00000000`, flag `RTF_UP`, lowest metric.
+/// The interface of the default route in `/proc/net/route`: destination `00000000`, flag `RTF_UP`,
+/// lowest metric.
 pub fn default_interface(routes: &str) -> Option<String> {
     const RTF_UP: u32 = 0x1;
     routes
@@ -202,8 +201,8 @@ pub struct RawDisk {
     pub available: u64,
 }
 
-/// Keeps real storage only: no virtual file systems, no empty ones, and each
-/// device once (at its first mount point, e.g. not again for bind mounts).
+/// Keeps real storage only: no virtual file systems, no empty ones, and each device once (at its
+/// first mount point, e.g. not again for bind mounts).
 pub fn real_disks(disks: impl IntoIterator<Item = RawDisk>) -> Vec<DiskSample> {
     let mut seen = HashSet::new();
     disks
@@ -219,9 +218,8 @@ pub fn real_disks(disks: impl IntoIterator<Item = RawDisk>) -> Vec<DiskSample> {
         .collect()
 }
 
-/// CPU temperature from `(label, °C)` sensor readings: `main` is the package
-/// sensor if any, otherwise the average of the CPU sensors, as `source` says;
-/// `max` is the hottest CPU sensor.
+/// CPU temperature from `(label, °C)` sensor readings: `main` is the package sensor if any,
+/// otherwise the average of the CPU sensors, as `source` says; `max` is the hottest CPU sensor.
 pub fn cpu_temperature(sensors: impl IntoIterator<Item = (String, f64)>) -> TempSample {
     let cpu: Vec<(String, f64)> = sensors
         .into_iter()
@@ -344,8 +342,8 @@ docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
         );
     }
 
-    /// Smoke test on the machine running the tests: plausible values and no
-    /// panic, even without sensors (VMs, containers).
+    /// Smoke test on the machine running the tests: plausible values and no panic, even without
+    /// sensors (VMs, containers).
     #[test]
     fn the_real_machine_can_be_sampled() {
         let mut sys = RealSys::new();

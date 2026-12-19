@@ -24,31 +24,28 @@ use crate::app::AppState;
 use crate::config::layout::Layouts;
 use menu::Tab;
 
-/// Smallest terminal the application is drawn in: the menu row above the
-/// smallest dashboard.
+/// Smallest terminal the application is drawn in: the menu row above the smallest dashboard.
 pub const MIN_WIDTH: u16 = dashboard::MIN_WIDTH;
 pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 
 /// Border color of every panel.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
 
-/// Border and title color of the panel highlighted with the up and down
-/// arrows.
+/// Border and title color of the panel highlighted with the up and down arrows.
 pub const FOCUS_COLOR: Color = Color::White;
 
 /// Color of the error a panel shows in place of its data.
 pub const ERROR_COLOR: Color = Color::Red;
 
-/// A color the interface draws with: in a chart (malevich) or in text and
-/// borders (ratatui).
+/// A color the interface draws with: in a chart (malevich) or in text and borders (ratatui).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Swatch {
     Chart(malevich::Color),
     Text(Color),
 }
 
-/// Every color a panel or page draws with, each with a short name; a name
-/// ending in `*` is a color drawn only on the Linux console.
+/// Every color a panel or page draws with, each with a short name; a name ending in `*` is a color
+/// drawn only on the Linux console.
 pub type Palette = &'static [(&'static str, Swatch)];
 
 /// The colors shared by every panel: border, highlighted border, error.
@@ -58,8 +55,7 @@ pub const PALETTE: Palette = &[
     ("error", Swatch::Text(ERROR_COLOR)),
 ];
 
-/// The box around a panel: border in [`BORDER_COLOR`], title in the default
-/// color.
+/// The box around a panel: border in [`BORDER_COLOR`], title in the default color.
 pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
     Block::bordered()
         .border_style(Style::default().fg(BORDER_COLOR))
@@ -68,19 +64,18 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
         .title(title)
 }
 
-/// The box around a whole page (Settings, About): the panel border without a
-/// title, since the menu already names the page.
+/// The box around a whole page (Settings, About): the panel border without a title, since the menu
+/// already names the page.
 pub fn page_block() -> Block<'static> {
     Block::bordered().border_style(Style::default().fg(BORDER_COLOR))
 }
 
-/// Rows a malevich chart takes under its data: the x axis line and the row
-/// of its tick or band labels.
+/// Rows a malevich chart takes under its data: the x axis line and the row of its tick or band
+/// labels.
 pub const X_AXIS_ROWS: u16 = 2;
 
-/// Draws a malevich chart in `area` without its x axis, so the data fill the
-/// whole height: the chart is drawn [`X_AXIS_ROWS`] taller and its axis cut
-/// away. See [`draw_cropped`].
+/// Draws a malevich chart in `area` without its x axis, so the data fill the whole height: the
+/// chart is drawn [`X_AXIS_ROWS`] taller and its axis cut away. See [`draw_cropped`].
 pub fn draw_without_x_axis(frame: &mut Frame, area: Rect, draw: impl FnOnce(Rect, &mut Buffer)) {
     draw_cropped(
         frame,
@@ -91,12 +86,10 @@ pub fn draw_without_x_axis(frame: &mut Frame, area: Rect, draw: impl FnOnce(Rect
     );
 }
 
-/// Draws a chart in a buffer of its own, `size` columns by rows, and copies
-/// the part of it that falls over `area`, `shift` columns in: a positive
-/// `shift` cuts that many columns off its left, a negative one leaves them
-/// blank. Whatever falls outside, such as margins or an axis, is cut away and
-/// nothing spills around; cells of `area` the chart does not reach stay as
-/// they are.
+/// Draws a chart in a buffer of its own, `size` columns by rows, and copies the part of it that
+/// falls over `area`, `shift` columns in: a positive `shift` cuts that many columns off its left, a
+/// negative one leaves them blank. Whatever falls outside, such as margins or an axis, is cut away
+/// and nothing spills around; cells of `area` the chart does not reach stay as they are.
 pub fn draw_cropped(
     frame: &mut Frame,
     area: Rect,
@@ -120,8 +113,7 @@ pub fn draw_cropped(
     }
 }
 
-/// A page of plain text: `lines` centered in a [`page_block`], vertically too
-/// when there is room.
+/// A page of plain text: `lines` centered in a [`page_block`], vertically too when there is room.
 pub fn render_centered(frame: &mut Frame, area: Rect, lines: &[String]) {
     let block = page_block();
     let inner = block.inner(area);
@@ -145,8 +137,7 @@ pub fn fits(area: Rect) -> bool {
     area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
 }
 
-/// Two short lines, to fit narrow terminals: `Terminal too small` and
-/// `35x10 (min 40x13)`.
+/// Two short lines, to fit narrow terminals: `Terminal too small` and `35x10 (min 40x13)`.
 pub fn too_small_message(area: Rect) -> [String; 2] {
     [
         "Terminal too small".to_owned(),
@@ -157,8 +148,8 @@ pub fn too_small_message(area: Rect) -> [String; 2] {
     ]
 }
 
-/// Draws the whole screen: the menu on the first row, the selected page below.
-/// On the Linux console, glyphs its font lacks are then replaced.
+/// Draws the whole screen: the menu on the first row, the selected page below. On the Linux
+/// console, glyphs its font lacks are then replaced.
 pub fn draw(frame: &mut Frame, state: &AppState) {
     draw_screen(frame, state);
     if state.linux_console {
@@ -166,8 +157,8 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     }
 }
 
-/// How many panels the up and down arrows go through on `tab`: on a page on
-/// the grid, the panels of its layout that are on.
+/// How many panels the up and down arrows go through on `tab`: on a page on the grid, the panels of
+/// its layout that are on.
 pub fn panel_count(tab: Tab, layouts: &Layouts) -> usize {
     match tab {
         Tab::Dashboard | Tab::Electrum => layouts.of(tab).map_or(0, |l| l.on_cells().len()),
@@ -176,8 +167,8 @@ pub fn panel_count(tab: Tab, layouts: &Layouts) -> usize {
     }
 }
 
-/// The panels of the page of `tab` drawn in `page`, in the order the up and
-/// down arrows go through them: [`panel_count`] of them.
+/// The panels of the page of `tab` drawn in `page`, in the order the up and down arrows go through
+/// them: [`panel_count`] of them.
 pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
         Tab::Dashboard => dashboard::panel_rects(page, state.layouts.dashboard())
@@ -193,9 +184,8 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     }
 }
 
-/// The position of the panel titled `title` among the [`panels`] of `tab`,
-/// whose order does not depend on the size; `None` for a panel that is off
-/// in the layout of its page.
+/// The position of the panel titled `title` among the [`panels`] of `tab`, whose order does not
+/// depend on the size; `None` for a panel that is off in the layout of its page.
 pub fn panel_index(tab: Tab, title: &str, layouts: &Layouts) -> Option<usize> {
     match tab {
         Tab::Dashboard | Tab::Electrum => layouts
@@ -227,8 +217,7 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
     }
 }
 
-/// Draws only panel `i` of the page (in the order of [`panels`]), filling
-/// `page`.
+/// Draws only panel `i` of the page (in the order of [`panels`]), filling `page`.
 fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
     match state.tab {
         Tab::Dashboard => {
@@ -268,7 +257,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         menu_area,
         state.tab,
         state.pages.tabs(),
-        state.menushortcuts,
+        !state.hideshortcuts,
     );
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);
@@ -372,8 +361,8 @@ mod tests {
         assert!(rows[0].contains(" Tor ") && !rows[0].contains("Electrum"));
     }
 
-    /// The page of each tab instead of the dashboard; what the pages show is
-    /// tested in their own files.
+    /// The page of each tab instead of the dashboard; what the pages show is tested in their own
+    /// files.
     #[test]
     fn every_tab_draws_its_own_page() {
         let about_border = format!("┌{}┐", "─".repeat(78));

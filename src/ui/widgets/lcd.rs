@@ -1,10 +1,9 @@
 //! Seven-segment display (malevich has no such mark).
 //!
-//! From five rows up, digits scale to the area, never wider than tall. Each
-//! segment is a separate line that never touches its neighbours, as on a
-//! liquid crystal display. On three or four rows, the small font of the
-//! calculators: three columns by three rows, `_` and `│`.
-//! Supported characters: `0`–`9`, `C`, `-` and space; anything else is blank.
+//! From five rows up, digits scale to the area, never wider than tall. Each segment is a separate
+//! line that never touches its neighbours, as on a liquid crystal display. On three or four rows,
+//! the small font of the calculators: three columns by three rows, `_` and `│`. Supported
+//! characters: `0`–`9`, `C`, `-` and space; anything else is blank.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
@@ -14,22 +13,22 @@ use ratatui::widgets::{Paragraph, Widget};
 /// Glyphs used to draw the horizontal and the vertical segments.
 const HORIZONTAL: &str = "━";
 const VERTICAL: &str = "┃";
-/// Glyphs of the small font: a horizontal segment sits at the bottom of its
-/// cell, so it reads under the top of the vertical ones.
+/// Glyphs of the small font: a horizontal segment sits at the bottom of its cell, so it reads under
+/// the top of the vertical ones.
 const SMALL_HORIZONTAL: &str = "_";
 const SMALL_VERTICAL: &str = "│";
 /// Columns and rows of a character in the small font.
 const SMALL_SIZE: u16 = 3;
-/// Shortest digit whose vertical segments fit between the horizontal ones;
-/// shorter areas use the small font.
+/// Shortest digit whose vertical segments fit between the horizontal ones; shorter areas use the
+/// small font.
 const SEPARATE_HEIGHT: u16 = 5;
 /// Columns between two digits.
 const GAP: u16 = 1;
 /// Narrowest scaled digit that still reads as seven segments.
 const MIN_WIDTH: u16 = 3;
 
-/// Segments of a character, in the usual order: a (top), b (top right),
-/// c (bottom right), d (bottom), e (bottom left), f (top left), g (middle).
+/// Segments of a character, in the usual order: a (top), b (top right), c (bottom right), d
+/// (bottom), e (bottom left), f (top left), g (middle).
 fn segments(c: char) -> [bool; 7] {
     match c {
         '0' => [true, true, true, true, true, true, false],
@@ -113,9 +112,8 @@ fn plain_text(text: &str, style: Style, area: Rect, buf: &mut Buffer) {
         .render(area, buf);
 }
 
-/// Draws one character of the small font at `x0`, `y0`: the top segment in
-/// the first row, the middle one between the upper verticals, the bottom one
-/// between the lower verticals.
+/// Draws one character of the small font at `x0`, `y0`: the top segment in the first row, the
+/// middle one between the upper verticals, the bottom one between the lower verticals.
 fn draw_small(buf: &mut Buffer, x0: u16, y0: u16, c: char, style: Style) {
     let [a, b, c_, d, e, f, g] = segments(c);
     let cells = [
@@ -134,9 +132,8 @@ fn draw_small(buf: &mut Buffer, x0: u16, y0: u16, c: char, style: Style) {
     }
 }
 
-/// Draws one character, at least `SEPARATE_HEIGHT` rows high. Horizontal
-/// segments leave the corners free, so no two segments share a cell; vertical
-/// segments run between the horizontal ones.
+/// Draws one character, at least `SEPARATE_HEIGHT` rows high. Horizontal segments leave the corners
+/// free, so no two segments share a cell; vertical segments run between the horizontal ones.
 fn draw_digit(buf: &mut Buffer, cell: Rect, c: char, style: Style) {
     let [a, b, c_, d, e, f, g] = segments(c);
     let (x0, x1) = (cell.x, cell.x + cell.width - 1);

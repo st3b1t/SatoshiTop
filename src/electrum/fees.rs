@@ -1,14 +1,13 @@
-//! Fees panel: the mempool by fee rate, the estimates and the
-//! minimum fees.
+//! Fees panel: the mempool by fee rate, the estimates and the minimum fees.
 
 use super::types::FeeBin;
 
-/// Lower ends of the fee-rate bands of the chart, in sat/vB: a band goes up
-/// to the next one, the last has no upper end.
+/// Lower ends of the fee-rate bands of the chart, in sat/vB: a band goes up to the next one, the
+/// last has no upper end.
 pub const BANDS: [f64; 8] = [1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0, 100.0];
 
-/// A `blockchain.estimatefee` result, in BTC/kvB, as sat/vB; `None` when the
-/// server has no estimate (`-1`).
+/// A `blockchain.estimatefee` result, in BTC/kvB, as sat/vB; `None` when the server has no estimate
+/// (`-1`).
 pub fn sat_per_vb(btc_per_kvb: f64) -> Option<f64> {
     (btc_per_kvb >= 0.0).then_some(btc_per_kvb * 100_000.0)
 }
@@ -26,9 +25,8 @@ pub fn band_labels() -> Vec<String> {
         .collect()
 }
 
-/// The virtual size of the mempool in each band of [`BANDS`]: each entry of
-/// the histogram goes to the band of its fee rate, rates below the first
-/// band to the first.
+/// The virtual size of the mempool in each band of [`BANDS`]: each entry of the histogram goes to
+/// the band of its fee rate, rates below the first band to the first.
 pub fn bands(histogram: &[FeeBin]) -> [u64; BANDS.len()] {
     let mut sizes = [0; BANDS.len()];
     for &(fee, vsize) in histogram {
@@ -55,8 +53,7 @@ pub fn vsize_text(vsize: u64) -> String {
     }
 }
 
-/// A fee rate in sat/vB as text, one decimal when not whole: `2 SvB`,
-/// `4.4 SvB`; `--` without one.
+/// A fee rate in sat/vB as text, one decimal when not whole: `2 SvB`, `4.4 SvB`; `--` without one.
 pub fn rate_text(sat_per_vb: Option<f64>) -> String {
     match sat_per_vb {
         None => "-- SvB".to_owned(),

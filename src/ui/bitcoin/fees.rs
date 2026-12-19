@@ -15,18 +15,16 @@ use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 pub const TITLE: &str = "Fees";
 pub const DATA_TITLE: &str = "Fees (Estimate Priority)";
 
-/// Priority of the estimates for 6, 3 and 1 blocks, over the last three
-/// columns.
+/// Priority of the estimates for 6, 3 and 1 blocks, over the last three columns.
 const LEVELS: [&str; 3] = ["Low", "Medium", "High"];
 /// Color of the row above the bars: the green of the titles under them.
 pub const PRIORITY_COLOR: TextColor = TextColor::Green;
-/// Fewest inner rows that leave room for the priority row: it, one row of
-/// bars and the titles.
+/// Fewest inner rows that leave room for the priority row: it, one row of bars and the titles.
 const PRIORITY_MIN_ROWS: u16 = 3;
 
-/// The row above the four bars of an area `width` columns wide: each level
-/// from the first column of its bar, nothing over the first one. `None` when
-/// a word does not fit or would touch the one before.
+/// The row above the four bars of an area `width` columns wide: each level from the first column of
+/// its bar, nothing over the first one. `None` when a word does not fit or would touch the one
+/// before.
 pub fn priority_row(width: u16) -> Option<String> {
     let layout = Layout::new(width, 4);
     if layout.bar == 0 {
@@ -49,9 +47,8 @@ pub fn priority_row(width: u16) -> Option<String> {
     (row.len() <= usize::from(width)).then(|| format!("{row:<0$}", usize::from(width)))
 }
 
-/// The first bar on the left and its title under it: the gray of the
-/// Disks panel, set apart from the green of the others, on the Linux
-/// console too.
+/// The first bar on the left and its title under it: the gray of the Disks panel, set apart from
+/// the green of the others, on the Linux console too.
 pub const FIRST_COLOR: Color = crate::ui::system::disks::BAR_COLOR;
 /// Colors of the other bars and their titles, and of the text inside them.
 pub const BAR_COLOR: Color = Color::Green;
@@ -145,8 +142,7 @@ mod tests {
         terminal.backend().buffer().clone()
     }
 
-    /// The color of every bar, left to right: the first bar cell of each
-    /// column of the panel.
+    /// The color of every bar, left to right: the first bar cell of each column of the panel.
     fn bar_colors(buffer: &Buffer) -> Vec<Fg> {
         (0..SIZE.0)
             .filter_map(|x| {
@@ -172,8 +168,7 @@ mod tests {
         let bars = bar_colors(&buffer);
         assert_eq!(bars.first(), Some(&GRAY), "{bars:?}");
         assert_eq!(bars.last(), Some(&Fg::Green), "{bars:?}");
-        // The title under the first bar in the same gray, the others in the
-        // panel green.
+        // The title under the first bar in the same gray, the others in the panel green.
         assert_eq!(title_color(&buffer, "Slow"), GRAY);
         assert_eq!(title_color(&buffer, "20min"), Fg::Green);
     }

@@ -1,9 +1,8 @@
 //! JSON-RPC credentials.
 //!
-//! The auth cookie written by the node takes precedence over `rpcuser` and
-//! `rpcpassword`. The node rewrites the cookie at every start, so callers are
-//! expected to call [`load_auth`] again before reconnecting: it only reads one
-//! small file.
+//! The auth cookie written by the node takes precedence over `rpcuser` and `rpcpassword`. The node
+//! rewrites the cookie at every start, so callers are expected to call [`load_auth`] again before
+//! reconnecting: it only reads one small file.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -31,16 +30,16 @@ impl fmt::Debug for Credentials {
 pub enum AuthSource {
     /// Read from the cookie file at this path.
     Cookie(PathBuf),
-    /// `rpcuser` and `rpcpassword`. `missing_cookie` is the configured cookie
-    /// file that did not exist, if any: worth a warning in verbose mode.
+    /// `rpcuser` and `rpcpassword`. `missing_cookie` is the configured cookie file that did not
+    /// exist, if any: worth a warning in verbose mode.
     UserPassword { missing_cookie: Option<PathBuf> },
 }
 
 /// Why no credentials could be loaded.
 #[derive(Debug)]
 pub enum AuthError {
-    /// The cookie file is configured but does not exist, and there is no
-    /// user and password to fall back to. The node may not be running yet.
+    /// The cookie file is configured but does not exist, and there is no user and password to fall
+    /// back to. The node may not be running yet.
     CookieNotFound(PathBuf),
     /// The cookie file exists but cannot be read.
     CookieUnreadable(PathBuf, std::io::Error),
@@ -76,8 +75,8 @@ impl std::error::Error for AuthError {
     }
 }
 
-/// Loads the credentials for `config`: the cookie file if it exists,
-/// otherwise `rpcuser` and `rpcpassword`.
+/// Loads the credentials for `config`: the cookie file if it exists, otherwise `rpcuser` and
+/// `rpcpassword`.
 pub fn load_auth(config: &Config) -> Result<(Credentials, AuthSource), AuthError> {
     load(
         config.rpccookiefile.as_deref(),
@@ -125,8 +124,7 @@ fn load(
     }
 }
 
-/// Parses `user:password`, splitting on the first `:` so that a password may
-/// contain colons.
+/// Parses `user:password`, splitting on the first `:` so that a password may contain colons.
 fn parse_cookie(text: &str) -> Option<Credentials> {
     let (user, password) = text.trim().split_once(':')?;
     let (user, password) = (user.trim(), password.trim());

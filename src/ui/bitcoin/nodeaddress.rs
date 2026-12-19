@@ -1,6 +1,5 @@
-//! NodeAddress panel: the address the node is reachable at, with its
-//! network and the P2P traffic of the node in the title
-//! (`NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`).
+//! NodeAddress panel: the address the node is reachable at, with its network and the P2P traffic of
+//! the node in the title (`NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`).
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -20,9 +19,8 @@ pub const ADDRESS_COLOR: Color = Color::Blue;
 
 pub const PALETTE: Palette = &[("address", Swatch::Text(ADDRESS_COLOR))];
 
-/// The network, then the bytes received (`↓`) and sent (`↑`) since the node
-/// started, each when known: `NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`; just
-/// `NodeAddress` without either.
+/// The network, then the bytes received (`↓`) and sent (`↑`) since the node started, each when
+/// known: `NodeAddress (tor, total: ↓12.3GB ↑45.6GB)`; just `NodeAddress` without either.
 pub fn title(kind: Option<AddressKind>, traffic: Option<&NetTotals>) -> String {
     let mut parts = Vec::new();
     if let Some(kind) = kind {

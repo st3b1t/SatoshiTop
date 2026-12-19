@@ -1,5 +1,5 @@
-//! satoshitop: a Rust port of SatoshiTop, a terminal dashboard for a Bitcoin
-//! full node, using malevich for charts and ratatui for the UI.
+//! satoshitop: a Rust port of SatoshiTop, a terminal dashboard for a Bitcoin full node, using
+//! malevich for charts and ratatui for the UI.
 //!
 //! Planned layout: `config`, `util`, `bitcoin`, `system`, `tests`, `ui`, `app`.
 

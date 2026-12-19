@@ -1,9 +1,8 @@
 //! Simulated Bitcoin node for `FAKERPC`.
 //!
-//! The chain starts at the last block of the fixtures, 978655, and a new
-//! block is mined every [`BLOCK_INTERVAL`]: its stats copy one of the five
-//! fixture blocks, with its own height, hash and time. A height below the
-//! fixtures or above the tip, or an unknown method, is a JSON-RPC error.
+//! The chain starts at the last block of the fixtures, 978655, and a new block is mined every
+//! [`BLOCK_INTERVAL`]: its stats copy one of the five fixture blocks, with its own height, hash and
+//! time. A height below the fixtures or above the tip, or an unknown method, is a JSON-RPC error.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -32,16 +31,15 @@ const BLOCK_JITTER: u64 = 240;
 
 /// Real time between two states of the simulated mempool.
 const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
-/// Range of the simulated mempool, as a multiple of the fixture: from 30% of
-/// the fixture to the fixture, whose memory is about 98% of the limit.
+/// Range of the simulated mempool, as a multiple of the fixture: from 30% of the fixture to the
+/// fixture, whose memory is about 98% of the limit.
 const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
 /// Range of the simulated minimum fee rate, in sat/vB.
 const MEMPOOL_MIN_FEE: (f64, f64) = (1.0, 20.0);
 
 /// Uptime added at every `uptime` call, in seconds.
 const UPTIME_STEP: u64 = 17;
-/// Average P2P traffic of the fake node, received and sent, in bytes per
-/// second of uptime.
+/// Average P2P traffic of the fake node, received and sent, in bytes per second of uptime.
 const TRAFFIC_RATE: (u64, u64) = (40_000, 120_000);
 /// Sync progress added at every `getblockchaininfo` call.
 const SYNC_STEP: f64 = 0.037;
@@ -50,8 +48,7 @@ const RESYNC_CHANCE: f64 = 0.1;
 /// Chance, once synced, of answering with headers ahead of the blocks.
 const BEHIND_CHANCE: f64 = 0.2;
 
-/// `estimatesmartfee` answers: three per target (1, 3, 6), picked with a
-/// random shift.
+/// `estimatesmartfee` answers: three per target (1, 3, 6), picked with a random shift.
 const FEES: [(f64, u32); 9] = [
     (0.000443831, 2),
     (0.000344821, 3),
@@ -117,8 +114,8 @@ impl FakeRpc {
         }
     }
 
-    /// `getmempoolinfo`: the fixture for the first [`MEMPOOL_INTERVAL`], then
-    /// a new state at every interval, the same for the same interval.
+    /// `getmempoolinfo`: the fixture for the first [`MEMPOOL_INTERVAL`], then a new state at every
+    /// interval, the same for the same interval.
     fn mempoolinfo(&self) -> Value {
         let mut info = fixture(MEMPOOLINFO);
         let state = self.clock.elapsed().as_millis() / MEMPOOL_INTERVAL.as_millis();
@@ -204,8 +201,8 @@ impl State {
             } else {
                 1.0
             };
-            // Now and then the node falls 2 to 5 blocks behind. Only the
-            // headers move: the blocks stay at the tip.
+            // Now and then the node falls 2 to 5 blocks behind. Only the headers move: the blocks
+            // stay at the tip.
             if self.rng.next_f64() < BEHIND_CHANCE {
                 let blocks = info["blocks"].as_u64().unwrap_or(0);
                 info["headers"] = json!(blocks + 2 + self.rng.below(4));
@@ -218,8 +215,8 @@ impl State {
         let Value::Array(mut peers) = fixture(PEERINFO) else {
             unreachable!("getpeerinfo fixture is an array");
         };
-        // 16 to 32 peers, shuffled: the outbound ones come first in the
-        // fixture, so they are always kept.
+        // 16 to 32 peers, shuffled: the outbound ones come first in the fixture, so they are always
+        // kept.
         peers.truncate(16 + self.rng.below(17) as usize);
         self.rng.shuffle(&mut peers);
         Value::Array(peers)
@@ -239,8 +236,8 @@ impl RpcBackend for FakeRpc {
     }
 }
 
-/// `getblockstats` for `height`: from the fixtures up to [`START_TIP`], then
-/// a copy of one of them with the height, hash and time of the new block.
+/// `getblockstats` for `height`: from the fixtures up to [`START_TIP`], then a copy of one of them
+/// with the height, hash and time of the new block.
 fn block_stats(height: u64, tip: u64) -> Option<Value> {
     if height > tip {
         return None;
@@ -258,8 +255,7 @@ fn block_stats(height: u64, tip: u64) -> Option<Value> {
     Some(stats)
 }
 
-/// Timestamp of the block at `height`: from the fixtures up to
-/// [`START_TIP`], made up above it.
+/// Timestamp of the block at `height`: from the fixtures up to [`START_TIP`], made up above it.
 pub fn block_timestamp(height: u64) -> i64 {
     let blocks = fixture(BLOCKSTATS);
     if height <= START_TIP {
@@ -268,9 +264,9 @@ pub fn block_timestamp(height: u64) -> i64 {
     block_time(&blocks, height)
 }
 
-/// Timestamp of a block above [`START_TIP`]: [`BLOCK_SPACING`] per block after
-/// the last fixture, shifted by up to [`BLOCK_JITTER`]. It depends only on the
-/// height, so a block keeps its time and the next one is always later.
+/// Timestamp of a block above [`START_TIP`]: [`BLOCK_SPACING`] per block after the last fixture,
+/// shifted by up to [`BLOCK_JITTER`]. It depends only on the height, so a block keeps its time and
+/// the next one is always later.
 fn block_time(blocks: &Value, height: u64) -> i64 {
     let start = blocks[START_TIP.to_string()]["time"].as_i64().unwrap_or(0);
     let jitter = Rng::new(height).below(2 * BLOCK_JITTER + 1) as i64 - BLOCK_JITTER as i64;

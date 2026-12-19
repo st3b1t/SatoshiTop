@@ -1,5 +1,4 @@
-//! The pages of the menu that are on: the `[pages]` section of the
-//! configuration file.
+//! The pages of the menu that are on: the `[pages]` section of the configuration file.
 //!
 //! ```ini
 //! [pages]
@@ -8,10 +7,9 @@
 //! settings = on
 //! ```
 //!
-//! Each key turns one page on or off; pages not written keep their default.
-//! Electrum and Tor are off by default: Electrum needs a server, Tor is not
-//! written yet. The dashboard is always on. About is a page apart ([`Tab::FIXED`]): always
-//! shown, and an `about` line is ignored.
+//! Each key turns one page on or off; pages not written keep their default. Electrum and Tor are
+//! off by default: Electrum needs a server, Tor is not written yet. The dashboard is always on.
+//! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is ignored.
 
 use serde::{Serialize, Serializer};
 
@@ -48,8 +46,7 @@ impl Pages {
         self.tabs.contains(&tab)
     }
 
-    /// The names of the pages of `[pages]` that are on, separated by
-    /// spaces.
+    /// The names of the pages of `[pages]` that are on, separated by spaces.
     #[cfg(test)]
     pub fn names(&self) -> String {
         self.configurable()
@@ -60,8 +57,7 @@ impl Pages {
 }
 
 impl Pages {
-    /// The pages of `[pages]` that are on, in menu order: without the pages
-    /// apart.
+    /// The pages of `[pages]` that are on, in menu order: without the pages apart.
     fn configurable(&self) -> impl Iterator<Item = Tab> + '_ {
         self.tabs
             .iter()
@@ -77,10 +73,9 @@ impl Serialize for Pages {
     }
 }
 
-/// Builds the pages from the `(key, value)` entries of the `[pages]`
-/// section, in the order of the file: a repeated key keeps its last value,
-/// a page apart ([`Tab::FIXED`]) is ignored, whatever its value. `source`
-/// says where they come from, such as `in /home/u/.satoprc`.
+/// Builds the pages from the `(key, value)` entries of the `[pages]` section, in the order of the
+/// file: a repeated key keeps its last value, a page apart ([`Tab::FIXED`]) is ignored, whatever
+/// its value. `source` says where they come from, such as `in /home/u/.satoprc`.
 pub fn parse(entries: &[(String, String)], source: &str) -> Result<Pages, ConfigError> {
     let mut on: Vec<(Tab, bool)> = Tab::ALL
         .into_iter()

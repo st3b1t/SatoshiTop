@@ -2,9 +2,8 @@
 
 use super::types::NetworkInfo;
 
-/// The network of an address. `getnetworkinfo` does not tell it for its
-/// `localaddresses`: it comes from the form of the address, as Bitcoin Core
-/// writes it.
+/// The network of an address. `getnetworkinfo` does not tell it for its `localaddresses`: it comes
+/// from the form of the address, as Bitcoin Core writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressKind {
     Tor,
@@ -27,9 +26,8 @@ impl AddressKind {
     }
 }
 
-/// The network of `address`: `.onion` is Tor, `.b32.i2p` is I2P, an IPv6
-/// address in `fc00::/8` is CJDNS, any other with a `:` is IPv6, the rest
-/// IPv4.
+/// The network of `address`: `.onion` is Tor, `.b32.i2p` is I2P, an IPv6 address in `fc00::/8` is
+/// CJDNS, any other with a `:` is IPv6, the rest IPv4.
 pub fn address_kind(address: &str) -> AddressKind {
     let address = address.to_ascii_lowercase();
     if address.ends_with(".onion") {
@@ -56,9 +54,8 @@ pub struct ReachableAddress {
     pub kind: Option<AddressKind>,
 }
 
-/// The node's reachable address: the onion address if the node announces
-/// one, otherwise the first local address, `unknown:unknown` when there is
-/// none.
+/// The node's reachable address: the onion address if the node announces one, otherwise the first
+/// local address, `unknown:unknown` when there is none.
 pub fn reachable_address(network: &NetworkInfo) -> ReachableAddress {
     let addresses = &network.localaddresses;
     let chosen = addresses

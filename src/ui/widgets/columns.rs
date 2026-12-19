@@ -1,14 +1,12 @@
-//! Column chart with text, the shared shape of the Fees and Blocks panels:
-//! one bar per column, text
+//! Column chart with text, the shared shape of the Fees and Blocks panels: one bar per column, text
 //! lines inside the bar from its foot, and a title under it.
 //!
-//! malevich draws it: bars at whole-column positions on an x axis one unit
-//! per column, without axes, and `Text` marks centered on each bar. Text over
-//! a bar takes the bar's color as its background. Every bar is as wide as the
-//! others and the gap between bars is fixed; the columns left over go to the
-//! left margin. The y domain reserves one row below zero for the titles, and
-//! one row of data per text line is computed from the height of the area, so
-//! lines land on exact rows.
+//! malevich draws it: bars at whole-column positions on an x axis one unit per column, without
+//! axes, and `Text` marks centered on each bar. Text over a bar takes the bar's color as its
+//! background. Every bar is as wide as the others and the gap between bars is fixed; the columns
+//! left over go to the left margin. The y domain reserves one row below zero for the titles, and
+//! one row of data per text line is computed from the height of the area, so lines land on exact
+//! rows.
 
 use malevich::{Align, Bars, Color, Plot, Text};
 
@@ -42,8 +40,8 @@ pub const RIGHT_MARGIN: u16 = 1;
 /// Fewest columns left of the first bar; the columns left over add to them.
 pub const LEFT_MARGIN: u16 = 1;
 
-/// Where the bars go in an area some columns wide: the left margin, then
-/// bars `bar` wide with `gap` columns between them.
+/// Where the bars go in an area some columns wide: the left margin, then bars `bar` wide with `gap`
+/// columns between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
     pub left: u16,
@@ -52,8 +50,8 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// Equal bars, a fixed gap and one column on the right; what is left
-    /// goes to the left margin. On areas too narrow the gap shrinks first.
+    /// Equal bars, a fixed gap and one column on the right; what is left goes to the left margin.
+    /// On areas too narrow the gap shrinks first.
     pub fn new(width: u16, count: usize) -> Self {
         let count = u16::try_from(count.max(1)).unwrap_or(u16::MAX);
         let room = width.saturating_sub(RIGHT_MARGIN + LEFT_MARGIN);
@@ -80,8 +78,7 @@ impl Layout {
     }
 }
 
-/// The chart for an area `width` columns by `rows` tall, with the y axis from
-/// 0 to `y_max`.
+/// The chart for an area `width` columns by `rows` tall, with the y axis from 0 to `y_max`.
 pub fn column_plot(
     columns: &[Column],
     y_max: f64,
@@ -91,8 +88,8 @@ pub fn column_plot(
     shifted_column_plot(columns, y_max, size, style, 0)
 }
 
-/// [`column_plot`] with every column `shift` cells to the right: what goes
-/// past the right edge is cut.
+/// [`column_plot`] with every column `shift` cells to the right: what goes past the right edge is
+/// cut.
 pub fn shifted_column_plot(
     columns: &[Column],
     y_max: f64,
@@ -113,9 +110,9 @@ pub fn shifted_column_plot(
         if let Some(value) = column.value
             && layout.bar > 0
         {
-            // At least as tall as its text lines: text takes the bar color
-            // as background only on whole cells, and on a bar lower than a
-            // row it would be drawn on the terminal background.
+            // At least as tall as its text lines: text takes the bar color as background only on
+            // whole cells, and on a bar lower than a row it would be drawn on the terminal
+            // background.
             let height = value.max((unit * count as f64).min(y_max));
             let color = column.bar_color.unwrap_or(style.bar);
             plot = plot.layer(Bars::at([x], f64::from(layout.bar), [height]).color(color));
@@ -244,8 +241,7 @@ mod tests {
                 gap: GAP
             }
         );
-        // A wider area: wider bars, the same gap, still one column on the
-        // right.
+        // A wider area: wider bars, the same gap, still one column on the right.
         for width in 30..120 {
             let layout = Layout::new(width, 4);
             assert_eq!(layout.gap, GAP, "{width}");
@@ -282,8 +278,8 @@ mod tests {
         // The last bar, from column 34, is cut at the edge: 5 columns left.
         let bars = rows[6].chars().filter(|&c| c != ' ').count();
         assert_eq!(bars, 3 * 8 + 5, "{moved}");
-        // A whole place: the last column is gone, its title too, and the
-        // others keep their size instead of the chart shrinking to fit it.
+        // A whole place: the last column is gone, its title too, and the others keep their size
+        // instead of the chart shrinking to fit it.
         let moved = plain(9);
         assert_eq!(at(&moved, "t1"), at(&still, "t1").map(|x| x + 9), "{moved}");
         assert_eq!(at(&moved, "t4"), None, "{moved}");

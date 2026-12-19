@@ -1,10 +1,8 @@
-//! One view of the Electrum server per refresh tick, over a connection kept
-//! open between ticks.
+//! One view of the Electrum server per refresh tick, over a connection kept open between ticks.
 //!
-//! [`ElectrumFetcher::fetch`] opens the connection when there is none, and
-//! drops it when it fails: the next tick opens a new one. What does not
-//! change while connected (features, banner, donation address) is asked once
-//! per connection; the chain tip comes from the subscription to the headers.
+//! [`ElectrumFetcher::fetch`] opens the connection when there is none, and drops it when it fails:
+//! the next tick opens a new one. What does not change while connected (features, banner, donation
+//! address) is asked once per connection; the chain tip comes from the subscription to the headers.
 
 use std::time::{Duration, Instant};
 
@@ -19,12 +17,11 @@ use crate::bitcoin::snapshot::{FEE_TARGETS, unix_now};
 /// The method of the subscription to the chain tip, and of its notifications.
 pub const HEADERS: &str = "blockchain.headers.subscribe";
 
-/// Everything the Electrum panels show. Each field fails on its own, so one
-/// failing call only affects its panel.
+/// Everything the Electrum panels show. Each field fails on its own, so one failing call only
+/// affects its panel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ElectrumSnapshot {
-    /// The answer to `server.version`; an error when the server could not be
-    /// used at all.
+    /// The answer to `server.version`; an error when the server could not be used at all.
     pub version: Result<ServerVersion, RpcError>,
     pub features: Result<Features, RpcError>,
     pub banner: Result<String, RpcError>,
@@ -32,8 +29,8 @@ pub struct ElectrumSnapshot {
     /// The chain tip as the server sees it.
     pub tip: Result<Header, RpcError>,
     pub histogram: Result<Vec<FeeBin>, RpcError>,
-    /// `blockchain.estimatefee` for [`FEE_TARGETS`], in BTC/kvB; `-1` when the
-    /// server has no estimate.
+    /// `blockchain.estimatefee` for [`FEE_TARGETS`], in BTC/kvB; `-1` when the server has no
+    /// estimate.
     pub fees: Result<[f64; 3], RpcError>,
     pub mempool: Result<MempoolInfo, RpcError>,
     /// Time for `server.ping` to come back.
@@ -61,15 +58,13 @@ impl ElectrumSnapshot {
         }
     }
 
-    /// The error that made the server unusable: the connection or the
-    /// negotiation failed.
+    /// The error that made the server unusable: the connection or the negotiation failed.
     pub fn connection_error(&self) -> Option<&RpcError> {
         self.version.as_ref().err()
     }
 }
 
-/// The header of a notification of [`HEADERS`]; `None` for other
-/// notifications.
+/// The header of a notification of [`HEADERS`]; `None` for other notifications.
 pub fn header_of(notification: &Notification) -> Option<Header> {
     if notification.method != HEADERS {
         return None;
@@ -111,9 +106,8 @@ impl<C: Connect> ElectrumFetcher<C> {
         self.connection.is_some()
     }
 
-    /// Fetches a snapshot, connecting first if needed. When the connection
-    /// fails the snapshot is [`ElectrumSnapshot::failed`] and the connection
-    /// is dropped.
+    /// Fetches a snapshot, connecting first if needed. When the connection fails the snapshot is
+    /// [`ElectrumSnapshot::failed`] and the connection is dropped.
     pub async fn fetch(&mut self) -> ElectrumSnapshot {
         if self.connection.is_none() {
             match open(&self.connector).await {
@@ -133,9 +127,9 @@ impl<C: Connect> ElectrumFetcher<C> {
         }
     }
 
-    /// The next chain tip the server announces. Without a connection it
-    /// never returns; when the connection fails, the connection is dropped
-    /// and the error returned. Cancelling the wait loses nothing.
+    /// The next chain tip the server announces. Without a connection it never returns; when the
+    /// connection fails, the connection is dropped and the error returned. Cancelling the wait
+    /// loses nothing.
     pub async fn next_tip(&mut self) -> Result<Header, RpcError> {
         let Some(connection) = self.connection.as_mut() else {
             return std::future::pending().await;
@@ -157,8 +151,7 @@ impl<C: Connect> ElectrumFetcher<C> {
     }
 }
 
-/// Opens a connection, subscribes to the headers and asks what does not
-/// change while connected.
+/// Opens a connection, subscribes to the headers and asks what does not change while connected.
 async fn open<C: Connect>(connector: &C) -> Result<Connection<C::Backend>, RpcError> {
     let (mut backend, version) = connector.connect().await?;
     let calls: [Call; 4] = [
@@ -179,8 +172,8 @@ async fn open<C: Connect>(connector: &C) -> Result<Connection<C::Backend>, RpcEr
 }
 
 impl<B: ElectrumBackend> Connection<B> {
-    /// One snapshot: `server.ping` alone, timed, then the other calls at
-    /// once. An `Err` when the connection failed.
+    /// One snapshot: `server.ping` alone, timed, then the other calls at once. An `Err` when the
+    /// connection failed.
     async fn poll(&mut self) -> Result<ElectrumSnapshot, RpcError> {
         let start = Instant::now();
         let mut pong = self
@@ -240,8 +233,7 @@ mod tests {
     use super::*;
     use crate::tests::electrum_fake::FakeElectrum;
 
-    /// Opens connections to a frozen fake server, recording the calls and
-    /// failing as told.
+    /// Opens connections to a frozen fake server, recording the calls and failing as told.
     #[derive(Default)]
     struct Recorder {
         /// Every call, `connect` included, in order.

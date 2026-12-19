@@ -1,9 +1,9 @@
-//! Bash completion of `satop`: the script printed by `--completion`, and the
-//! values it offers for `--show` (also listed by `--help`).
+//! Bash completion of `satop`: the script printed by `--completion`, the values it offers for
+//! `--show` (also listed by `--help`), and none for the booleans.
 
 use std::ffi::OsStr;
 
-use clap::builder::{PossibleValue, TypedValueParser};
+use clap::builder::{BoolishValueParser, PossibleValue, TypedValueParser};
 use clap::{Arg, Command, CommandFactory};
 
 use super::Cli;
@@ -21,8 +21,8 @@ pub fn bash() -> String {
     String::from_utf8(script).expect("the completion script is UTF-8")
 }
 
-/// Parses `--show` with [`show::parse`], in any case, and gives the shell
-/// completion and `--help` the names it accepts.
+/// Parses `--show` with [`show::parse`], in any case, and gives the shell completion and `--help`
+/// the names it accepts.
 #[derive(Clone)]
 pub(super) struct ShowValues;
 
@@ -40,6 +40,25 @@ impl TypedValueParser for ShowValues {
 
     fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
         Some(Box::new(show::NAMES.into_iter().map(PossibleValue::new)))
+    }
+}
+
+/// Parses a boolean option with the words of [`BoolishValueParser`], and offers no values to the
+/// shell completion: the value needs an `=` (`--verbose=false`), so the completion of the next word
+/// is never a value.
+#[derive(Clone)]
+pub(super) struct BoolValues;
+
+impl TypedValueParser for BoolValues {
+    type Value = bool;
+
+    fn parse_ref(
+        &self,
+        cmd: &Command,
+        arg: Option<&Arg>,
+        value: &OsStr,
+    ) -> Result<bool, clap::Error> {
+        BoolishValueParser::new().parse_ref(cmd, arg, value)
     }
 }
 
@@ -66,10 +85,58 @@ mod tests {
         ] {
             assert!(script.contains(option), "missing {option}");
         }
+        // Booleans and values that are not files offer nothing, files and devices their paths.
+        for option in [
+            "-v",
+            "--verbose",
+            "--hideshortcuts",
+            "--rpcport",
+            "--rpcuser",
+        ] {
+            assert!(
+                !branch(&script, option).contains("compgen"),
+                "{option}: {}",
+                branch(&script, option)
+            );
+        }
+        for option in [
+            "--conf",
+            "--rpccookiefile",
+            "--tty",
+            "--confgen",
+            "--dev-colors",
+        ] {
+            assert!(
+                branch(&script, option).contains("compopt -o filenames"),
+                "{option}: {}",
+                branch(&script, option)
+            );
+        }
         // And the values of `--show`.
         let names = show::NAMES.join(" ");
         let branch = format!("--show)\n                    COMPREPLY=($(compgen -W \"{names}\"");
         assert!(script.contains(&branch), "{script}");
+    }
+
+    /// The lines the script runs after `option`, up to the end of its case branch.
+    fn branch<'a>(script: &'a str, option: &str) -> &'a str {
+        let start = script
+            .find(&format!("\n                {option})\n"))
+            .unwrap_or_else(|| panic!("no branch for {option}"));
+        let end = start + script[start..].find(";;").expect("end of the branch");
+        &script[start..end]
+    }
+
+    #[test]
+    fn bool_values_parse_like_boolish_and_offer_none() {
+        let cmd = Cli::command();
+        let parse = |value: &str| BoolValues.parse_ref(&cmd, None, OsStr::new(value));
+        assert!(parse("true").unwrap());
+        assert!(parse("On").unwrap());
+        assert!(!parse("off").unwrap());
+        assert!(!parse("0").unwrap());
+        assert!(parse("maybe").is_err());
+        assert!(BoolValues.possible_values().is_none());
     }
 
     #[test]

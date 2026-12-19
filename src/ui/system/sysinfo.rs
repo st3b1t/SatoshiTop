@@ -1,6 +1,5 @@
-//! SysInfo panel: the operating system in the title, the day of the last
-//! apt upgrade top right, then the kernel and the versions of Tor, SSH, glibc
-//! and OpenSSL, two to a line.
+//! SysInfo panel: the operating system in the title, the day of the last apt upgrade top right,
+//! then the kernel and the versions of Tor, SSH, glibc and OpenSSL, two to a line.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -28,8 +27,7 @@ pub const PALETTE: Palette = &[
 /// Space between two values on the same line.
 const GAP: &str = "  ";
 
-/// `SysInfo (Debian 12 Bookworm)`; [`TITLE`] until the operating system
-/// is known.
+/// `SysInfo (Debian 12 Bookworm)`; [`TITLE`] until the operating system is known.
 pub fn title(history: &SysHistory) -> String {
     match history.info.as_ref().filter(|i| !i.os.is_empty()) {
         Some(info) => format!("{TITLE} ({})", info.os),
@@ -37,8 +35,8 @@ pub fn title(history: &SysHistory) -> String {
     }
 }
 
-/// The lines, each a list of labels and values: `None` when unknown, `--`
-/// for a package that is not installed.
+/// The lines, each a list of labels and values: `None` when unknown, `--` for a package that is not
+/// installed.
 pub fn lines(info: &SysInfo) -> [Vec<(&'static str, Option<String>)>; 3] {
     let package = |p: &Package| p.as_ref().map(|v| v.clone().unwrap_or_else(|| "--".into()));
     let kernel = Some(info.kernel.clone()).filter(|k| !k.is_empty());
@@ -90,9 +88,8 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory) {
     }
 }
 
-/// The day of the last apt upgrade in yellow, for the right end of the first
-/// line: `None` when unknown or when it does not fit beside the `first` line
-/// in `width` columns.
+/// The day of the last apt upgrade in yellow, for the right end of the first line: `None` when
+/// unknown or when it does not fit beside the `first` line in `width` columns.
 fn upgraded(info: &SysInfo, first: usize, width: u16) -> Option<Span<'static>> {
     let day = info.upgraded.clone()?;
     (first + GAP.len() + day.chars().count() <= usize::from(width))

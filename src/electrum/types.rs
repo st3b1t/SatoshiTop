@@ -1,5 +1,5 @@
-//! Typed results of the Electrum protocol 1.6. Only the fields used by the
-//! panels are kept; unknown fields are ignored.
+//! Typed results of the Electrum protocol 1.6. Only the fields used by the panels are kept; unknown
+//! fields are ignored.
 
 use std::collections::BTreeMap;
 
@@ -35,14 +35,13 @@ pub struct Features {
     pub protocol_min: String,
     #[serde(default)]
     pub protocol_max: String,
-    /// How many spent history entries per address the server keeps; `None`
-    /// when it keeps them all.
+    /// How many spent history entries per address the server keeps; `None` when it keeps them all.
     #[serde(default)]
     pub pruning: Option<u64>,
 }
 
-/// The ports of one host of [`Features::hosts`]; `None` when the server
-/// does not offer that transport there.
+/// The ports of one host of [`Features::hosts`]; `None` when the server does not offer that
+/// transport there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub struct HostPorts {
     #[serde(default)]
@@ -51,8 +50,7 @@ pub struct HostPorts {
     pub ssl_port: Option<u16>,
 }
 
-/// `blockchain.headers.subscribe`: the chain tip, in the result and in the
-/// notifications.
+/// `blockchain.headers.subscribe`: the chain tip, in the result and in the notifications.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Header {
     pub height: u64,
@@ -60,9 +58,8 @@ pub struct Header {
     pub hex: String,
 }
 
-/// One entry of `mempool.get_fee_histogram`: `[fee rate in sat/vB, vsize]`,
-/// `vsize` being the virtual size of the transactions paying from this fee
-/// rate up to the one of the previous entry.
+/// One entry of `mempool.get_fee_histogram`: `[fee rate in sat/vB, vsize]`, `vsize` being the
+/// virtual size of the transactions paying from this fee rate up to the one of the previous entry.
 pub type FeeBin = (f64, u64);
 
 /// `mempool.get_info`. Fee rates in BTC/kvB.
@@ -82,8 +79,8 @@ pub struct MempoolInfo {
 pub struct Peer {
     pub ip: String,
     pub host: String,
-    /// Such as `v1.4` (maximum protocol), `p10000` (pruning), `t50001` and
-    /// `s50002` (TCP and SSL ports, or the default port without a number).
+    /// Such as `v1.4` (maximum protocol), `p10000` (pruning), `t50001` and `s50002` (TCP and SSL
+    /// ports, or the default port without a number).
     pub features: Vec<String>,
 }
 

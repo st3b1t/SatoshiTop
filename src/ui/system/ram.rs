@@ -1,5 +1,5 @@
-//! Ram panel: a vertical bar 0–100%, which suits the narrow, tall panel; the swap,
-//! when there is one, gets a second bar on the right.
+//! Ram panel: a vertical bar 0–100%, which suits the narrow, tall panel; the swap, when there is
+//! one, gets a second bar on the right.
 
 use malevich::{Align, Bars, Color, Plot, Text};
 use ratatui::Frame;
@@ -14,8 +14,8 @@ use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Ram";
 
-/// `Ram(used/total)`, e.g. `Ram(7.9GB/17.2GB)`: no space before the
-/// parenthesis, so it fits the narrow panel of a 100x37 screen.
+/// `Ram(used/total)`, e.g. `Ram(7.9GB/17.2GB)`: no space before the parenthesis, so it fits the
+/// narrow panel of a 100x37 screen.
 pub fn title(ram: Option<&RamSample>) -> String {
     match ram {
         Some(ram) => format!(
@@ -41,15 +41,13 @@ pub fn swap_percent(ram: &RamSample) -> Option<f64> {
 pub const RAM_COLOR: Color = Color::Ansi256(208);
 /// Color of the swap bar: a lighter shade of the memory one (`#ffaf00`).
 pub const SWAP_COLOR: Color = Color::Ansi256(214);
-/// The memory bar on the Linux console, which has only base backgrounds:
-/// the oranges would turn light yellow on the bar and brown under the
-/// percent. Base yellow is the same on both.
+/// The memory bar on the Linux console, which has only base backgrounds: the oranges would turn
+/// light yellow on the bar and brown under the percent. Base yellow is the same on both.
 pub const CONSOLE_RAM_COLOR: Color = Color::Yellow;
 /// The swap bar on the Linux console: base red, apart from the memory bar.
 pub const CONSOLE_SWAP_COLOR: Color = Color::Red;
 
-/// The color a bar is drawn in: its own, or on the Linux console the base
-/// color that stands for it.
+/// The color a bar is drawn in: its own, or on the Linux console the base color that stands for it.
 fn shown_color(color: Color, linux_console: bool) -> Color {
     match (linux_console, color) {
         (true, RAM_COLOR) => CONSOLE_RAM_COLOR,
@@ -58,8 +56,8 @@ fn shown_color(color: Color, linux_console: bool) -> Color {
     }
 }
 
-/// Color of the percents: black, readable on the bars. Text over a bar takes
-/// the bar's color as its background.
+/// Color of the percents: black, readable on the bars. Text over a bar takes the bar's color as its
+/// background.
 pub const PERCENT_COLOR: Color = Color::Black;
 
 pub const PALETTE: Palette = &[
@@ -76,8 +74,8 @@ const Y_AXIS_COLUMNS: u16 = 5;
 /// Columns every bar gets on top of its share of the width.
 const EXTRA_BAR_COLUMNS: u16 = 1;
 
-/// One bar: its value, color, and first column and width on the x axis,
-/// which counts one unit per column.
+/// One bar: its value, color, and first column and width on the x axis, which counts one unit per
+/// column.
 struct Bar {
     percent: f64,
     color: Color,
@@ -91,10 +89,9 @@ impl Bar {
     }
 }
 
-/// The bars, `columns` wide in all: memory, then swap when there is one, half
-/// as wide as the memory bar, with at least one blank column between the two.
-/// Alone, the memory bar sits in the middle. Each bar takes its share of the
-/// width plus [`EXTRA_BAR_COLUMNS`], when they fit.
+/// The bars, `columns` wide in all: memory, then swap when there is one, half as wide as the memory
+/// bar, with at least one blank column between the two. Alone, the memory bar sits in the middle.
+/// Each bar takes its share of the width plus [`EXTRA_BAR_COLUMNS`], when they fit.
 fn bars(ram: &RamSample, columns: u16) -> Vec<Bar> {
     let share = |fraction: f64| (fraction * f64::from(columns)).round() as u16;
     let memory = |left, width| Bar {
@@ -137,10 +134,10 @@ pub fn percent_texts(ram: &RamSample) -> Vec<String> {
         .collect()
 }
 
-/// One bar per value on a 0–100 axis (memory, then the narrower swap), for an
-/// area `width` columns by `rows` tall; every bar is at least one row tall. The percent of bar `i` is written
-/// inside it, on the lowest row, when `shown[i]` is true. `linux_console`
-/// draws the bars in base colors, which the console also has as backgrounds.
+/// One bar per value on a 0–100 axis (memory, then the narrower swap), for an area `width` columns
+/// by `rows` tall; every bar is at least one row tall. The percent of bar `i` is written inside it,
+/// on the lowest row, when `shown[i]` is true. `linux_console` draws the bars in base colors, which
+/// the console also has as backgrounds.
 pub fn ram_plot(
     ram: &RamSample,
     (width, rows): (u16, u16),
@@ -148,8 +145,8 @@ pub fn ram_plot(
     linux_console: bool,
 ) -> Plot<'static> {
     let columns = width.saturating_sub(Y_AXIS_COLUMNS).max(1);
-    // The axis and its labels take two rows; the text goes in the middle of
-    // the lowest of the others.
+    // The axis and its labels take two rows; the text goes in the middle of the lowest of the
+    // others.
     let data_rows = f64::from(rows.saturating_sub(2).max(1));
     let one_row = 100.0 / data_rows;
     let bottom_row = one_row / 2.0;
@@ -159,8 +156,8 @@ pub fn ram_plot(
         .zip(percent_texts(ram))
         .enumerate()
     {
-        // At least one row tall, even near 0%, so the percent written on the
-        // lowest row always has the bar under it.
+        // At least one row tall, even near 0%, so the percent written on the lowest row always has
+        // the bar under it.
         let height = bar.percent.max(one_row);
         plot = plot.layer(
             Bars::at([bar.center()], f64::from(bar.width), [height])
@@ -178,8 +175,8 @@ pub fn ram_plot(
     plot.x_domain(0.0, f64::from(columns)).y_domain(0.0, 100.0)
 }
 
-/// Whether `text` is written whole on some row of `area`, every character on
-/// the color of a bar (text over a bar takes it as its background).
+/// Whether `text` is written whole on some row of `area`, every character on the color of a bar
+/// (text over a bar takes it as its background).
 fn inside_a_bar(buf: &Buffer, area: Rect, text: &str) -> bool {
     let glyphs: Vec<String> = text.chars().map(String::from).collect();
     let width = glyphs.len() as u16;
@@ -200,8 +197,8 @@ pub fn render(frame: &mut Frame, area: Rect, history: &SysHistory, linux_console
     if let Some(ram) = &history.ram
         && !inner.is_empty()
     {
-        // No x axis, so the bars fill the whole height. Each percent only
-        // where it fits inside its bar: a narrow bar gets none.
+        // No x axis, so the bars fill the whole height. Each percent only where it fits inside its
+        // bar: a narrow bar gets none.
         let rows = inner.height + X_AXIS_ROWS;
         let texts = percent_texts(ram);
         draw_without_x_axis(frame, inner, |chart, buf| {
@@ -307,8 +304,8 @@ mod tests {
     #[test]
     fn there_is_no_x_axis_and_the_bars_reach_the_border() {
         let (rows, _) = panel(RAM, 24, 12);
-        // The bottom border is whole; right above it the 0 of the y axis and
-        // both percents, with no x axis line anywhere.
+        // The bottom border is whole; right above it the 0 of the y axis and both percents, with no
+        // x axis line anywhere.
         assert_eq!(rows[11], format!("└{}┘", "─".repeat(22)));
         assert!(rows[10].contains("0 ┤"), "{}", rows[10]);
         assert!(
@@ -364,8 +361,7 @@ mod tests {
         let inside = rows[1..8].join("\n");
         assert!(inside.contains("46%"), "{inside}");
         assert!(!inside.contains("25%"), "{inside}");
-        // As in an 80x24 terminal: bars at most two columns wide, no percents
-        // rather than cut ones.
+        // As in an 80x24 terminal: bars at most two columns wide, no percents rather than cut ones.
         let (rows, _) = panel(RAM, 13, 9);
         let inside = rows[1..8].join("\n");
         assert!(!inside.contains('%'), "{inside}");
@@ -399,8 +395,8 @@ mod tests {
 
     #[test]
     fn each_bar_gets_one_more_column_than_its_share() {
-        // A 20-column panel leaves 13 columns to the bars: shares of 5 and 3
-        // columns (40% and 20%), plus one each, with a blank column between.
+        // A 20-column panel leaves 13 columns to the bars: shares of 5 and 3 columns (40% and 20%),
+        // plus one each, with a blank column between.
         assert_eq!(bars_of(&RAM, 13), [(1, 6), (8, 4)]);
         // Without swap, one bar in the middle.
         let alone = bars_of(&NO_SWAP, 13);

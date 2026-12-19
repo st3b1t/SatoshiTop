@@ -33,8 +33,7 @@ pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String
         .map(|e| format!("Connection error: {address} {e}"))
 }
 
-/// Colors: yellow labels, green values, white `unknown`,
-/// red while syncing or behind.
+/// Colors: yellow labels, green values, white `unknown`, red while syncing or behind.
 fn styled(line: &NodeLine) -> Line<'static> {
     let value_color = match line.status {
         Some(status) if !status.is_synched() => BEHIND_COLOR,
@@ -53,9 +52,9 @@ fn styled(line: &NodeLine) -> Line<'static> {
     ])
 }
 
-/// Adds to `line`, aligned on the right of `width` columns, whether the node
-/// is pruned, in the longest form that fits after one space. The short form,
-/// a word without label, is yellow like the labels.
+/// Adds to `line`, aligned on the right of `width` columns, whether the node is pruned, in the
+/// longest form that fits after one space. The short form, a word without label, is yellow like the
+/// labels.
 fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) -> Line<'static> {
     let Ok(info) = &snapshot.blockchain else {
         return line;
@@ -80,8 +79,8 @@ fn with_pruning(mut line: Line<'static>, snapshot: &NodeSnapshot, width: u16) ->
     line
 }
 
-/// The panel text, `width` columns wide: nothing before the first snapshot,
-/// the error when the node cannot be reached, the lines otherwise.
+/// The panel text, `width` columns wide: nothing before the first snapshot, the error when the node
+/// cannot be reached, the lines otherwise.
 pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<Line<'static>> {
     let Some(snapshot) = snapshot else {
         return Vec::new();
@@ -98,8 +97,8 @@ pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<L
         .collect()
 }
 
-/// `NodeInfo (chain: main)`, with the chain of `getblockchaininfo`; just
-/// [`TITLE`] until it is known.
+/// `NodeInfo (chain: main)`, with the chain of `getblockchaininfo`; just [`TITLE`] until it is
+/// known.
 pub fn title(snapshot: Option<&NodeSnapshot>) -> String {
     match snapshot.and_then(|s| s.blockchain.as_ref().ok()) {
         Some(info) => format!("{TITLE} (chain: {})", info.chain),

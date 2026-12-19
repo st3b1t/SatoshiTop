@@ -36,7 +36,7 @@ The numbers in each panel are its place in `[layout]`: row, column, height and w
 ## Pages
 
 The tab of the selected page is in reverse video. On the right of the menu,
-when there is room, the key shortcuts; `menushortcuts=false` hides them (see [Options](config.md#options)).
+when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Options](config.md#options)).
 
 | tab | page |
 |---|---|

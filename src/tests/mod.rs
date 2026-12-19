@@ -1,5 +1,5 @@
-//! Simulated data sources for developing without a Bitcoin node (`FAKERPC`)
-//! or on a machine without real metrics (`FAKESYS`).
+//! Simulated data sources for developing without a Bitcoin node (`FAKERPC`) or on a machine without
+//! real metrics (`FAKESYS`).
 
 pub mod electrum_fake;
 pub mod rpc_fake;
@@ -7,8 +7,8 @@ pub mod sys_fake;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Seed for the simulations: `FAKESEED` if it is a valid number (for
-/// reproducible sessions), otherwise the clock.
+/// Seed for the simulations: `FAKESEED` if it is a valid number (for reproducible sessions),
+/// otherwise the clock.
 pub fn seed_from_env() -> u64 {
     std::env::var("FAKESEED")
         .ok()
@@ -21,8 +21,7 @@ pub fn seed_from_env() -> u64 {
         })
 }
 
-/// Small deterministic PRNG (SplitMix64): good enough for fake data, no
-/// external crate.
+/// Small deterministic PRNG (SplitMix64): good enough for fake data, no external crate.
 #[derive(Debug, Clone)]
 pub struct Rng(u64);
 

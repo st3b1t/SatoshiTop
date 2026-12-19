@@ -29,8 +29,8 @@ impl BlockColumn {
         }
     }
 
-    /// The three text lines: size, transactions, time since the previous
-    /// block. `txs_unit` keeps the `tx` of the transaction count.
+    /// The three text lines: size, transactions, time since the previous block. `txs_unit` keeps
+    /// the `tx` of the transaction count.
     pub fn lines(&self, txs_unit: bool) -> [String; 3] {
         [
             human_bytes(self.size as f64),
@@ -39,8 +39,8 @@ impl BlockColumn {
         ]
     }
 
-    /// The height under the column; `compact` keeps its last four digits,
-    /// enough to tell recent blocks apart (`0004` for 840004).
+    /// The height under the column; `compact` keeps its last four digits, enough to tell recent
+    /// blocks apart (`0004` for 840004).
     pub fn label(&self, compact: bool) -> String {
         let height = self.height.to_string();
         if compact && height.len() > 4 {
@@ -51,8 +51,8 @@ impl BlockColumn {
     }
 }
 
-/// Columns from blocks given newest first, oldest column first. The oldest
-/// block is only used for the time to the next one.
+/// Columns from blocks given newest first, oldest column first. The oldest block is only used for
+/// the time to the next one.
 pub fn block_columns(newest_first: &[BlockStats]) -> Vec<BlockColumn> {
     let oldest_first: Vec<&BlockStats> = newest_first.iter().rev().collect();
     oldest_first
@@ -74,14 +74,13 @@ pub fn y_max(columns: &[BlockColumn]) -> f64 {
         .fold(MIN_Y_MAX, f64::max)
 }
 
-/// How long the shown blocks take to slide right by one place when a new
-/// block arrives.
+/// How long the shown blocks take to slide right by one place when a new block arrives.
 pub const SLIDE_TIME: Duration = Duration::from_millis(300);
 /// How long the place on the left stays empty before the new block appears.
 pub const GAP_TIME: Duration = Duration::from_millis(200);
 
-/// The arrival of a new block: the blocks shown before it slide right, then
-/// the new one appears on the left.
+/// The arrival of a new block: the blocks shown before it slide right, then the new one appears on
+/// the left.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockSlide {
     /// The blocks shown before the new one, newest first.
@@ -102,9 +101,8 @@ pub enum SlidePhase {
 }
 
 impl BlockSlide {
-    /// A slide from `previous` to `next` (both newest first), only when the
-    /// tip grew by exactly one block: on a jump of more blocks, or with
-    /// nothing shown before, the panel just changes.
+    /// A slide from `previous` to `next` (both newest first), only when the tip grew by exactly one
+    /// block: on a jump of more blocks, or with nothing shown before, the panel just changes.
     pub fn start(previous: &[BlockStats], next: &[BlockStats]) -> Option<Self> {
         let (old_tip, new_tip) = (previous.first()?.height, next.first()?.height);
         (new_tip == old_tip + 1 && previous.len() == next.len()).then(|| Self {

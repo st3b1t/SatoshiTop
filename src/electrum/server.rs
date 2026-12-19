@@ -45,8 +45,7 @@ pub fn protocols(min: &str, max: &str) -> String {
     }
 }
 
-/// One line per host: `host tcp 50001 ssl 50002`, without the transports
-/// it does not offer.
+/// One line per host: `host tcp 50001 ssl 50002`, without the transports it does not offer.
 pub fn hosts(hosts: &BTreeMap<String, HostPorts>) -> Vec<String> {
     hosts
         .iter()

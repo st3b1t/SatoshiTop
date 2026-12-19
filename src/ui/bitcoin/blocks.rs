@@ -1,6 +1,5 @@
-//! Blocks panel: the last four blocks as blue columns as tall as their size, the
-//! newest on the left. When a new block arrives the columns slide right to make
-//! room for it.
+//! Blocks panel: the last four blocks as blue columns as tall as their size, the newest on the
+//! left. When a new block arrives the columns slide right to make room for it.
 
 use malevich::Color;
 use ratatui::Frame;
@@ -28,12 +27,10 @@ pub fn title(size_on_disk: Option<u64>) -> String {
 const DIFFICULTY: &str = "Difficulty: ";
 pub const DIFFICULTY_COLOR: TextColor = TextColor::Red;
 pub const DIFFICULTY_VALUE_COLOR: TextColor = TextColor::Yellow;
-/// Fewest inner rows that leave room for the difficulty row: it, two rows
-/// of bars and the heights.
+/// Fewest inner rows that leave room for the difficulty row: it, two rows of bars and the heights.
 const DIFFICULTY_MIN_ROWS: u16 = 4;
 
-/// The row above the bars, `Difficulty: 52.35T`; `None` when the node did
-/// not give it.
+/// The row above the bars, `Difficulty: 52.35T`; `None` when the node did not give it.
 fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
     (difficulty > 0.0).then(|| {
         Line::from(vec![
@@ -46,14 +43,13 @@ fn difficulty_line(difficulty: f64) -> Option<Line<'static>> {
     })
 }
 
-/// The newest block, first on the left, and its height under it: the color
-/// of the outgoing traffic in the Network panel.
+/// The newest block, first on the left, and its height under it: the color of the outgoing traffic
+/// in the Network panel.
 pub const NEWEST_COLOR: Color = crate::ui::system::network::TX_COLOR;
-/// The newest block on the Linux console, which has no bright backgrounds:
-/// the text over a bright bar would sit on a darker blue than the bar.
+/// The newest block on the Linux console, which has no bright backgrounds: the text over a bright
+/// bar would sit on a darker blue than the bar.
 pub const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
-/// The text inside the newest bar on the Linux console: the blue of the other
-/// bars.
+/// The text inside the newest bar on the Linux console: the blue of the other bars.
 pub const NEWEST_CONSOLE_TEXT_COLOR: Color = Color::Blue;
 
 fn newest_color(linux_console: bool) -> Color {
@@ -69,9 +65,9 @@ fn newest_text_color(linux_console: bool) -> Option<Color> {
     linux_console.then_some(NEWEST_CONSOLE_TEXT_COLOR)
 }
 
-/// Whether the heights under the bars must be compact (`0004`): the full
-/// ones (`840004`) need a bar plus gap two columns wider than the longest,
-/// so that neighbours keep at least a space between them.
+/// Whether the heights under the bars must be compact (`0004`): the full ones (`840004`) need a bar
+/// plus gap two columns wider than the longest, so that neighbours keep at least a space between
+/// them.
 fn compact_heights(columns: &[BlockColumn], bar: u16, gap: u16) -> bool {
     let longest = columns
         .iter()
@@ -81,17 +77,17 @@ fn compact_heights(columns: &[BlockColumn], bar: u16, gap: u16) -> bool {
     usize::from(bar + gap) < longest + 2
 }
 
-/// Whether the transaction counts keep their unit: `3050tx` must fit on bars
-/// `bar` columns wide in every column. A line needs one more cell than its
-/// length: centered on a bar of the other parity, it starts half a cell off.
+/// Whether the transaction counts keep their unit: `3050tx` must fit on bars `bar` columns wide in
+/// every column. A line needs one more cell than its length: centered on a bar of the other parity,
+/// it starts half a cell off.
 fn txs_unit(columns: &[BlockColumn], bar: u16) -> bool {
     columns
         .iter()
         .all(|c| c.txs_line(true).chars().count() < usize::from(bar))
 }
 
-/// Colors: blue bars, white text, blue heights. The heights
-/// sit under the bars, so they stay readable.
+/// Colors: blue bars, white text, blue heights. The heights sit under the bars, so they stay
+/// readable.
 const STYLE: ColumnStyle = ColumnStyle {
     bar: BAR_COLOR,
     text: TEXT_COLOR,
@@ -112,10 +108,9 @@ pub const PALETTE: Palette = &[
     ("value", Swatch::Text(DIFFICULTY_VALUE_COLOR)),
 ];
 
-/// The panel for `snapshot`, at the moment `slide` is at if a new block is
-/// arriving.
-/// `linux_console` picks a color for the newest block that the console can
-/// also show as a background.
+/// The panel for `snapshot`, at the moment `slide` is at if a new block is arriving.
+/// `linux_console` picks a color for the newest block that the console can also show as a
+/// background.
 pub fn render(
     frame: &mut Frame,
     area: Rect,
@@ -262,8 +257,8 @@ mod tests {
     async fn on_the_linux_console_the_newest_text_is_blue_on_its_bar_color() {
         let buffer = drawn(41, 9, true).await;
         let cyan = ratatui::style::Color::Cyan;
-        // The text rows of the newest bar, the first on the left, below the
-        // difficulty row: every character is blue on the bar's own color.
+        // The text rows of the newest bar, the first on the left, below the difficulty row: every
+        // character is blue on the bar's own color.
         let mut checked = 0;
         for y in 4..7 {
             let cells: Vec<_> = (0..41).map(|x| &buffer[(x, y)]).collect();
@@ -286,8 +281,7 @@ mod tests {
         assert!(checked > 10, "only {checked} characters checked");
     }
 
-    /// The panel with the fake node at `width`x`height`, as on the Linux
-    /// console or not.
+    /// The panel with the fake node at `width`x`height`, as on the Linux console or not.
     async fn drawn(width: u16, height: u16, linux_console: bool) -> ratatui::buffer::Buffer {
         let mut fetcher = crate::bitcoin::snapshot::SnapshotFetcher::new(
             crate::tests::rpc_fake::FakeRpc::frozen(1, std::time::Duration::ZERO),
@@ -308,9 +302,8 @@ mod tests {
             .collect()
     }
 
-    /// The panel, 41x9, while the fake node's first new block slides in,
-    /// `ms` after the slide started: the text of the bars row and of the
-    /// heights row.
+    /// The panel, 41x9, while the fake node's first new block slides in, `ms` after the slide
+    /// started: the text of the bars row and of the heights row.
     async fn sliding(ms: u64) -> (String, String) {
         use crate::tests::rpc_fake::{BLOCK_INTERVAL, FakeRpc};
         use std::time::Duration;
@@ -376,8 +369,7 @@ mod tests {
         assert!(!txs_unit(&columns, 6));
         // Small counts keep the unit on narrower bars.
         assert!(txs_unit(&[column(7)], 4));
-        // Bars 8 wide: room for "5328tx", and whole heights under them; no
-        // fee rate.
+        // Bars 8 wide: room for "5328tx", and whole heights under them; no fee rate.
         let text = panel(41, 9).await.join("\n");
         assert!(
             text.contains("5328tx") && text.contains("978655") && !text.contains("SvB"),

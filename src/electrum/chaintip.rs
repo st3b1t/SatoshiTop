@@ -2,9 +2,8 @@
 
 use std::fmt;
 
-/// The time of a block, in seconds since the Unix epoch, from its 80-byte
-/// header in hexadecimal: bytes 68 to 71, little endian. `None` when the
-/// header is too short or not hexadecimal.
+/// The time of a block, in seconds since the Unix epoch, from its 80-byte header in hexadecimal:
+/// bytes 68 to 71, little endian. `None` when the header is too short or not hexadecimal.
 pub fn header_time(hex: &str) -> Option<u32> {
     let field = hex.get(136..144)?;
     let mut bytes = [0u8; 4];
@@ -19,8 +18,7 @@ pub fn header_time(hex: &str) -> Option<u32> {
 pub enum Sync {
     /// At the same height.
     InSync,
-    /// This many blocks below the node: still indexing, or the new block has
-    /// not reached it yet.
+    /// This many blocks below the node: still indexing, or the new block has not reached it yet.
     Behind(u64),
     /// This many blocks above the node: the node is behind.
     Ahead(u64),

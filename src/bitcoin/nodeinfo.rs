@@ -9,19 +9,19 @@ use crate::util::human::{fee_rate_text, human_date, human_secs, human_subver};
 pub enum NodeStatus {
     /// Still downloading or verifying blocks; progress in whole percent.
     Syncing(u8),
-    /// Past the initial download, but this many blocks behind the known
-    /// headers; always at least [`MIN_BEHIND`].
+    /// Past the initial download, but this many blocks behind the known headers; always at least
+    /// [`MIN_BEHIND`].
     Behind(u64),
     Synched,
 }
 
-/// Smallest gap reported as [`NodeStatus::Behind`]. One block is not: the
-/// header of a new block arrives just before the block is validated.
+/// Smallest gap reported as [`NodeStatus::Behind`]. One block is not: the header of a new block
+/// arrives just before the block is validated.
 pub const MIN_BEHIND: u64 = 2;
 
 impl NodeStatus {
-    /// `Syncing` during the initial block download, `Behind` when at least
-    /// [`MIN_BEHIND`] blocks short of the known headers.
+    /// `Syncing` during the initial block download, `Behind` when at least [`MIN_BEHIND`] blocks
+    /// short of the known headers.
     pub fn of(info: &BlockchainInfo) -> Self {
         let behind = info.headers.saturating_sub(info.blocks);
         if info.initialblockdownload {
@@ -60,8 +60,8 @@ pub struct NodeLine {
     pub status: Option<NodeStatus>,
 }
 
-/// The uptime without seconds, then the day the node started, both taken
-/// at `now`, in seconds since the Unix epoch: `1D 1h 1m 05/12/26`.
+/// The uptime without seconds, then the day the node started, both taken at `now`, in seconds since
+/// the Unix epoch: `1D 1h 1m 05/12/26`.
 pub fn uptime(secs: u64, now: u64) -> String {
     let minutes = i64::try_from(secs - secs % 60).unwrap_or(i64::MAX);
     let mut text = human_secs(minutes, false);
@@ -71,14 +71,12 @@ pub fn uptime(secs: u64, now: u64) -> String {
     format!("{text} {}", human_date(now.saturating_sub(secs)))
 }
 
-/// Label of the line that also shows, on its right, whether the node is
-/// pruned ([`pruning`]).
+/// Label of the line that also shows, on its right, whether the node is pruned ([`pruning`]).
 pub const FULLRBF: &str = "mempoolfullrbf";
 
-/// Whether the node deletes old blocks, in at most `room` characters: the
-/// long form when it fits, `Pruned: no` or `Pruned: yes from 850000` (label
-/// and value), else the value alone, `unpruned` or `pruned`; `None` when not
-/// even that fits.
+/// Whether the node deletes old blocks, in at most `room` characters: the long form when it fits,
+/// `Pruned: no` or `Pruned: yes from 850000` (label and value), else the value alone, `unpruned` or
+/// `pruned`; `None` when not even that fits.
 pub fn pruning(info: &BlockchainInfo, room: usize) -> Option<(Option<&'static str>, String)> {
     let long = match (info.pruned, info.pruneheight) {
         (false, _) => "no".to_owned(),
@@ -93,11 +91,10 @@ pub fn pruning(info: &BlockchainInfo, room: usize) -> Option<(Option<&'static st
     (short.len() <= room).then(|| (None, short.to_owned()))
 }
 
-/// The five lines: Status, UpTime, UserAgent (the user agent of the node), then
-/// the relay policy: minrelaytxfee, the lowest fee rate the node relays, and
-/// mempoolfullrbf, `on` if it replaces any transaction paying more, `off` if
-/// only those that signal it. A field that failed, or is empty, is unknown. The
-/// height of the chain is in the Blocks panel.
+/// The five lines: Status, UpTime, UserAgent (the user agent of the node), then the relay policy:
+/// minrelaytxfee, the lowest fee rate the node relays, and mempoolfullrbf, `on` if it replaces any
+/// transaction paying more, `off` if only those that signal it. A field that failed, or is empty,
+/// is unknown. The height of the chain is in the Blocks panel.
 pub fn node_lines(snapshot: &NodeSnapshot) -> [NodeLine; 5] {
     let blockchain = snapshot.blockchain.as_ref().ok();
     let mempool = snapshot.mempool.as_ref().ok();

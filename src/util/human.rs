@@ -18,8 +18,8 @@ pub fn human_subver(subver: &str) -> String {
     subver.replace('/', "")
 }
 
-/// Formats a large number with decimal prefixes and two decimals:
-/// `52350439455487.47` → `52.35T`. Below 1000 the number has no prefix.
+/// Formats a large number with decimal prefixes and two decimals: `52350439455487.47` → `52.35T`.
+/// Below 1000 the number has no prefix.
 pub fn human_count(value: f64) -> String {
     const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
     let mut value = value;
@@ -58,11 +58,11 @@ fn format_bytes(bytes: f64, binary: bool) -> String {
     format!("{value:.1}{prefix}{infix}B")
 }
 
-/// Formats a duration in seconds as `1D 2h 3m 4s` (or `1day 2hour 3min 4sec`
-/// when `long`). Zero or negative durations give an empty string.
+/// Formats a duration in seconds as `1D 2h 3m 4s` (or `1day 2hour 3min 4sec` when `long`). Zero or
+/// negative durations give an empty string.
 ///
-/// Months are not taken modulo the year and days are taken
-/// modulo the year only: 400 days is `1Y 13M 35D`.
+/// Months are not taken modulo the year and days are taken modulo the year only: 400 days is `1Y
+/// 13M 35D`.
 pub fn human_secs(secs: i64, long: bool) -> String {
     let rem_year = secs % SECS_PER_YEAR;
     let rem_day = rem_year % SECS_PER_DAY;
@@ -74,8 +74,7 @@ pub fn human_secs(secs: i64, long: bool) -> String {
         (rem_day % SECS_PER_HOUR / SECS_PER_MIN, "m", "min"),
         (rem_day % SECS_PER_HOUR % SECS_PER_MIN, "s", "sec"),
     ];
-    // Truncating division is enough: for negative input every part is <= 0
-    // and gets skipped.
+    // Truncating division is enough: for negative input every part is <= 0 and gets skipped.
     parts
         .iter()
         .filter(|(n, _, _)| *n > 0)
@@ -98,8 +97,8 @@ pub fn human_mins(secs: i64) -> String {
     }
 }
 
-/// A fee rate in BTC/kvB as sat/vB text, with one decimal only when it is
-/// not whole: `0.00001` → `1 SvB`, `0.000001` → `0.1 SvB`.
+/// A fee rate in BTC/kvB as sat/vB text, with one decimal only when it is not whole: `0.00001` → `1
+/// SvB`, `0.000001` → `0.1 SvB`.
 pub fn fee_rate_text(btc_per_kvb: f64) -> String {
     let tenths = (btc_per_kvb * 1_000_000.0).round() as i64;
     if tenths % 10 == 0 {
@@ -109,8 +108,7 @@ pub fn fee_rate_text(btc_per_kvb: f64) -> String {
     }
 }
 
-/// The UTC day of a time in seconds since the Unix epoch, as `DD/MM/YY`:
-/// `0` → `01/01/70`.
+/// The UTC day of a time in seconds since the Unix epoch, as `DD/MM/YY`: `0` → `01/01/70`.
 pub fn human_date(unix_secs: u64) -> String {
     let (day, month, year) = civil_date(unix_secs);
     format!("{day:02}/{month:02}/{:02}", year % 100)
@@ -124,8 +122,8 @@ pub fn human_date_long(unix_secs: u64) -> String {
 
 /// Day, month and year (UTC) of a time in seconds since the Unix epoch.
 fn civil_date(unix_secs: u64) -> (i64, i64, i64) {
-    // Days to a civil date in the proleptic Gregorian calendar, on eras of
-    // 400 years starting in March (Howard Hinnant's days_from_civil inverse).
+    // Days to a civil date in the proleptic Gregorian calendar, on eras of 400 years starting in
+    // March (Howard Hinnant's days_from_civil inverse).
     let days = (unix_secs / SECS_PER_DAY as u64) as i64 + 719_468;
     let era = days.div_euclid(146_097);
     let day_of_era = days - era * 146_097;
@@ -143,14 +141,12 @@ fn civil_date(unix_secs: u64) -> (i64, i64, i64) {
     (day, month, year)
 }
 
-/// Formats a number of blocks as the expected time to mine them (10 minutes
-/// each): `6` → `1h`.
+/// Formats a number of blocks as the expected time to mine them (10 minutes each): `6` → `1h`.
 pub fn human_blocks(blocks: i64, long: bool) -> String {
     human_secs(blocks.saturating_mul(SECS_PER_BLOCK), long)
 }
 
-/// Converts a fee rate from BTC/kvB (as returned by the node) to sat/vB,
-/// rounding down.
+/// Converts a fee rate from BTC/kvB (as returned by the node) to sat/vB, rounding down.
 pub fn virtual_bytes(btc_per_kvb: f64) -> i64 {
     (btc_per_kvb * 100_000_000.0 / 1000.0).floor() as i64
 }

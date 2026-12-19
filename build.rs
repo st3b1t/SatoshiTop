@@ -1,6 +1,5 @@
-//! Records the commit `satop` is built from, as `SATOP_COMMIT`: the short hash
-//! from git, or from `GITHUB_SHA` where git is missing (the build containers
-//! of the release workflow), or `unknown`.
+//! Records the commit `satop` is built from, as `SATOP_COMMIT`: the short hash from git, or from
+//! `GITHUB_SHA` where git is missing (the build containers of the release workflow), or `unknown`.
 
 use std::process::Command;
 
