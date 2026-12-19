@@ -33,53 +33,6 @@ what each panel of the dashboard shows.
 
 The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 40x40 grid (see [Layouts](config.md#layouts)).
 
-## Pages
-
-The tab of the selected page is in reverse video. On the right of the menu,
-when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Options](config.md#options)).
-
-| tab | page |
-|---|---|
-| `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
-| Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
-| Tor | not written yet: off by default |
-| Settings | every option with its value and source, and the configuration file in use |
-| About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
-
-Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` turns them on or off (see [Pages](config.md#pages)).
-The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.electrum]` those of the Electrum page (see [Layouts](config.md#layouts)).
-
-On narrow terminals the dashboard tab shows only the version, and the key
-shortcuts are left out. Below 40x13 characters `satop` shows only
-`Terminal too small` with the current and the minimum size.
-
-### Settings
-
-Four panels. At the top left, Options: each option, its value in effect and
-where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
-`command line`. The password is shown as `***`, an unset value as `-`. The
-first row, `conf`, is the configuration file, `(not found)` when it does not
-exist; its source tells the default, `CONF` and `--conf` apart.
-
-At its right, Pages: the `[pages]` section as it is in effect, every page
-`on` or `off` (About is not among them). When Options is too wide to leave
-room for it, Pages goes below Options.
-
-Below them, side by side and half of the width each, Layout and
-Layout.electrum: the `[layout]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
-
-The titles of Pages and of the two layouts say whether the values come from
-the file or are the default, each for its own section, such as
-`Layout (file)` and `Layout.electrum (default)`; pages and panels that are
-off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
-each one whole.
-
-### About
-
-Where the QR code of the donation offer does not fit, and on the Linux
-console, whose fonts lack its half blocks, the page shows the offer as text,
-then a link to a picture of the QR code.
-
 ## Keys
 
 | key | action |
@@ -91,7 +44,8 @@ then a link to a picture of the QR code.
 | `Ctrl-L` | clear the screen and draw it again in full, as `intervalredraw` does by itself (see [Options](config.md#options)) |
 | `q`, `Ctrl-C` | quit |
 
-`Esc` does not quit.
+`Esc` does not quit. While the [autoplay](#autoplay) runs, the arrows,
+`Enter` and `Esc` stop it.
 
 ## Highlighting and zooming a panel
 
@@ -144,6 +98,84 @@ Names are not case sensitive. Any other value, `tor` included, stops `satop`
 with an error that lists the valid ones (see [Options](config.md#options)).
 So does a page that is off, a panel of a page that is off, or a panel that is
 off in the layout section of its page.
+
+## Autoplay
+
+On a screen with no keyboard, `satop` can show its pages and panels in turn by
+itself. The option `--autoplay` (environment `AUTOPLAY`, `autoplay` in
+`~/.satoprc`; see [Options](config.md#options)) takes the names of
+[Starting on a panel](#starting-on-a-panel), separated by commas, in the order
+to show them: a page whole, a panel filling its page. After the last one it
+starts again from the first.
+
+```sh
+satop --autoplay dashboard,mempool,electrum           # 10 seconds each
+satop --autoplay dashboard:30,mempool,fees --intervalautoplay 5
+satop --intervalautoplay 20                           # the pages that are on, 20 seconds each
+```
+
+- Each name can have its own seconds after `:`; the others last
+  `intervalautoplay`, or 10 seconds without it.
+- `--intervalautoplay` alone shows in turn the pages that are on, without
+  Settings and About.
+- A page or a panel that is off is skipped.
+- With `--show`, `satop` starts there and goes to the first name after one
+  interval.
+- The menu shows the current name, such as `▶ 2/5`.
+- The arrows, `Enter` and `Esc` stop it until `satop` starts again; `q` and
+  `Ctrl-L` do not.
+
+
+## Pages
+
+The tab of the selected page is in reverse video. On the right of the menu,
+when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Options](config.md#options)).
+
+| tab | page |
+|---|---|
+| `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
+| Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
+| Tor | not written yet: off by default |
+| Settings | every option with its value and source, and the configuration file in use |
+| About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
+
+Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` turns them on or off (see [Pages](config.md#pages)).
+The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.electrum]` those of the Electrum page (see [Layouts](config.md#layouts)).
+
+On narrow terminals the dashboard tab shows only the version, and the key
+shortcuts are left out. Below 40x13 characters `satop` shows only
+`Terminal too small` with the current and the minimum size.
+
+### Electrum
+
+Monitoring of an Electrum Server: off by default (see [Electrum page](electrum.md)))
+
+### Settings
+
+Four panels. At the top left, Options: each option, its value in effect and
+where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
+`command line`. The password is shown as `***`, an unset value as `-`. The
+first row, `conf`, is the configuration file, `(not found)` when it does not
+exist; its source tells the default, `CONF` and `--conf` apart.
+
+At its right, Pages: the `[pages]` section as it is in effect, every page
+`on` or `off` (About is not among them). When Options is too wide to leave
+room for it, Pages goes below Options.
+
+Below them, side by side and half of the width each, Layout and
+Layout.electrum: the `[layout]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
+
+The titles of Pages and of the two layouts say whether the values come from
+the file or are the default, each for its own section, such as
+`Layout (file)` and `Layout.electrum (default)`; pages and panels that are
+off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
+each one whole.
+
+### About
+
+Where the QR code of the donation offer does not fit, and on the Linux
+console, whose fonts lack its half blocks, the page shows the offer as text,
+then a link to a picture of the QR code.
 
 ## Panels
 

@@ -27,6 +27,8 @@ satop --tty /dev/tty1
   console, otherwise from the remote shell (see [Permissions](#permissions-on-the-tty-device)).
   The keys are listed in [Keys](ui.md#keys).
 - The device can also be set with `TTY` or with `tty` in `~/.satoprc` (see [Options](config.md#options)).
+- With no keyboard, `--autoplay` shows the pages and panels in turn (see [Autoplay](ui.md#autoplay)):
+  `satop --tty /dev/tty1 --hideshortcuts --autoplay dashboard:30,mempool,blocks,peers`.
 
 A plain redirection, `satop </dev/tty1 >/dev/tty1`, is not the same: it lays
 the dashboard out for the size of the SSH session, and the screen is garbled.

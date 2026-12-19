@@ -121,20 +121,45 @@ pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Draws the menu; `shortcuts` adds the key shortcuts on the right.
-pub fn render(frame: &mut Frame, area: Rect, selected: Tab, tabs: &[Tab], shortcuts: bool) {
+/// The mark of the autoplay on the right of the menu: its track out of `count`, `-` before the
+/// first one.
+pub fn autoplay_mark(track: Option<usize>, count: usize) -> String {
+    match track {
+        Some(i) => format!("▶ {}/{count}", i + 1),
+        None => format!("▶ -/{count}"),
+    }
+}
+
+/// Draws the menu; `autoplay` adds the mark of the autoplay right after the tabs, `shortcuts` the
+/// key shortcuts on the right.
+pub fn render(
+    frame: &mut Frame,
+    area: Rect,
+    selected: Tab,
+    tabs: &[Tab],
+    shortcuts: bool,
+    autoplay: Option<&str>,
+) {
     if area.is_empty() {
         return;
     }
-    // The shorter labels when the full ones do not fit.
-    let full = tabs_line(selected, tabs, false);
+    // The tabs, then the mark spaced as one more tab; the shorter labels when the full ones do not
+    // fit.
+    let line = |short: bool| {
+        let mut line = tabs_line(selected, tabs, short);
+        if let Some(mark) = autoplay {
+            line.push_span(Span::raw(format!(" {mark} ")));
+        }
+        line
+    };
+    let full = line(false);
     let tabs = if full.width() <= usize::from(area.width) {
         full
     } else {
-        tabs_line(selected, tabs, true)
+        line(true)
     };
-    let shortcuts_width = SHORTCUTS.chars().count();
     // The shortcuts need their own room, with a gap after the tabs.
+    let shortcuts_width = SHORTCUTS.chars().count();
     if shortcuts && tabs.width() + 2 + shortcuts_width <= usize::from(area.width) {
         frame.render_widget(Paragraph::new(SHORTCUTS).alignment(Alignment::Right), area);
     }
@@ -202,11 +227,43 @@ mod tests {
         tabs: &[Tab],
         shortcuts: bool,
     ) -> ratatui::buffer::Buffer {
+        draw_autoplay(width, selected, tabs, shortcuts, None)
+    }
+
+    fn draw_autoplay(
+        width: u16,
+        selected: Tab,
+        tabs: &[Tab],
+        shortcuts: bool,
+        autoplay: Option<&str>,
+    ) -> ratatui::buffer::Buffer {
         let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), selected, tabs, shortcuts))
+            .draw(|frame| render(frame, frame.area(), selected, tabs, shortcuts, autoplay))
             .unwrap();
         terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn the_autoplay_mark_comes_right_after_the_tabs() {
+        assert_eq!(autoplay_mark(Some(1), 5), "▶ 2/5");
+        assert_eq!(autoplay_mark(None, 3), "▶ -/3");
+        let mark = Some("▶ 2/5");
+        let line = text(&draw_autoplay(110, Tab::Dashboard, &Tab::ALL, true, mark));
+        assert!(line.contains("  About  ▶ 2/5 "), "{line}");
+        assert!(line.trim_end().ends_with(SHORTCUTS), "{line}");
+        // Without the shortcuts, hidden or with no room for them.
+        for (width, shortcuts) in [(100, false), (70, true)] {
+            let line = text(&draw_autoplay(
+                width,
+                Tab::Dashboard,
+                &Tab::ALL,
+                shortcuts,
+                mark,
+            ));
+            assert!(line.contains("  About  ▶ 2/5 "), "{line}");
+            assert!(!line.contains("quit"), "{line}");
+        }
     }
 
     #[test]

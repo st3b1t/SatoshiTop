@@ -329,9 +329,11 @@ mod tests {
                 // The command line wins over the file.
                 row("intervalrpc", "2000", "command line"),
                 row("intervalredraw", "60000", "default"),
+                row("intervalautoplay", "0", "default"),
                 row("maxiterations", "-", "default"),
                 row("tty", "-", "default"),
                 row("show", "-", "default"),
+                row("autoplay", "-", "default"),
                 row("hideshortcuts", "false", "default"),
                 row("nocolor", "false", "default"),
                 row("verbose", "false", "default"),
@@ -404,15 +406,17 @@ mod tests {
         );
         assert!(lines[9].starts_with("│electrumserver "), "{text}");
         assert!(lines[12].starts_with("│intervalredraw "), "{text}");
-        assert!(lines[13].starts_with("│maxiterations "), "{text}");
-        assert!(lines[16].starts_with("│hideshortcuts "), "{text}");
-        assert!(lines[17].starts_with("│nocolor "), "{text}");
-        assert!(lines[18].starts_with("│verbose "), "{text}");
-        assert!(lines[19].starts_with('└'), "{text}");
+        assert!(lines[13].starts_with("│intervalautoplay "), "{text}");
+        assert!(lines[14].starts_with("│maxiterations "), "{text}");
+        assert!(lines[17].starts_with("│autoplay "), "{text}");
+        assert!(lines[18].starts_with("│hideshortcuts "), "{text}");
+        assert!(lines[19].starts_with("│nocolor "), "{text}");
+        assert!(lines[20].starts_with("│verbose "), "{text}");
+        assert!(lines[21].starts_with('└'), "{text}");
         // Pages at its right, the two layouts below them.
         assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        assert!(lines[20].starts_with("┌Layout (default)"), "{text}");
-        assert!(lines[20].contains("┐┌Layout.electrum (default)"), "{text}");
+        assert!(lines[22].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[22].contains("┐┌Layout.electrum (default)"), "{text}");
     }
 
     #[test]
@@ -467,7 +471,8 @@ mod tests {
         assert_eq!((options.x, options.y), (0, 1));
         assert_eq!((pages.x, pages.y), (options.right(), 1));
         // Half of the width each, side by side below Options.
-        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 16));
+        // At 100x37 the last rows of Layout are cut: Enter shows it whole.
+        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 14));
         assert_eq!(electrum, Rect::new(50, options.bottom(), 50, 8));
         // Borders, header and the rows: 4 pages, 13 and 5 panels, whole.
         assert_eq!(pages.height, 7);

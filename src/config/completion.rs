@@ -7,6 +7,7 @@ use clap::builder::{BoolishValueParser, PossibleValue, TypedValueParser};
 use clap::{Arg, Command, CommandFactory};
 
 use super::Cli;
+use super::autoplay::{self, Track};
 use super::show::{self, Show};
 
 /// The bash completion script of `satop`, generated from its options.
@@ -40,6 +41,28 @@ impl TypedValueParser for ShowValues {
 
     fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
         Some(Box::new(show::NAMES.into_iter().map(PossibleValue::new)))
+    }
+}
+
+/// Parses `--autoplay` with [`autoplay::parse`], and offers the shell completion the names of
+/// `--show` for its first entry; `--help` does not list them again.
+#[derive(Clone)]
+pub(super) struct AutoplayValues;
+
+impl TypedValueParser for AutoplayValues {
+    type Value = Vec<Track>;
+
+    fn parse_ref(
+        &self,
+        cmd: &Command,
+        arg: Option<&Arg>,
+        value: &OsStr,
+    ) -> Result<Vec<Track>, clap::Error> {
+        autoplay::parse.parse_ref(cmd, arg, value)
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        ShowValues.possible_values()
     }
 }
 
@@ -117,6 +140,9 @@ mod tests {
         // And the values of `--show`.
         let names = show::NAMES.join(" ");
         let branch = format!("--show)\n                    COMPREPLY=($(compgen -W \"{names}\"");
+        assert!(script.contains(&branch), "{script}");
+        let branch =
+            format!("--autoplay)\n                    COMPREPLY=($(compgen -W \"{names}\"");
         assert!(script.contains(&branch), "{script}");
     }
 

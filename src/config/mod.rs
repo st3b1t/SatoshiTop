@@ -5,6 +5,7 @@
 //! and the defaults, validates the values and generates the configuration file.
 
 pub mod auth;
+pub mod autoplay;
 pub mod cli;
 pub mod completion;
 pub mod file;
@@ -21,6 +22,7 @@ use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
 
+pub use autoplay::Track;
 pub use cli::Cli;
 pub use file::FileValues;
 pub use layout::{Layout, Layouts};
@@ -74,6 +76,8 @@ pub struct Config {
     pub intervalrpc: u64,
     /// Interval between two full redraws of the screen, in milliseconds; 0 means never.
     pub intervalredraw: u64,
+    /// Seconds between two tracks of `autoplay`; 0 when not set.
+    pub intervalautoplay: u64,
     /// Iterations before `satop` exits, each with a new sample of the system and an answer of the
     /// node; `None` for no limit.
     pub maxiterations: Option<u64>,
@@ -81,6 +85,9 @@ pub struct Config {
     pub tty: Option<PathBuf>,
     /// The panel `satop` starts on, filling its page; `None` for the whole dashboard.
     pub show: Option<Show>,
+    /// The pages and panels shown in turn; `None` for the pages that are on.
+    #[serde(serialize_with = "autoplay::serialize")]
+    pub autoplay: Option<Vec<Track>>,
     /// Whether the key shortcuts on the right of the menu are hidden.
     pub hideshortcuts: bool,
     /// Monochrome; with the output in a file, the last screen written as plain text.
@@ -103,7 +110,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 16] = [
+pub const OPTIONS: [&str; 18] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -114,9 +121,11 @@ pub const OPTIONS: [&str; 16] = [
     "intervalsys",
     "intervalrpc",
     "intervalredraw",
+    "intervalautoplay",
     "maxiterations",
     "tty",
     "show",
+    "autoplay",
     "hideshortcuts",
     "nocolor",
     "verbose",
@@ -184,9 +193,14 @@ impl Config {
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
+            (
+                cli.intervalautoplay.is_some(),
+                file.intervalautoplay.is_some(),
+            ),
             (cli.maxiterations.is_some(), file.maxiterations.is_some()),
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
+            (cli.autoplay.is_some(), file.autoplay.is_some()),
             (cli.hideshortcuts.is_some(), file.hideshortcuts.is_some()),
             (cli.nocolor.is_some(), file.nocolor.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
@@ -231,9 +245,11 @@ impl Config {
                 .intervalredraw
                 .or(file.intervalredraw)
                 .unwrap_or(DEFAULT_INTERVALREDRAW),
+            intervalautoplay: cli.intervalautoplay.or(file.intervalautoplay).unwrap_or(0),
             maxiterations: cli.maxiterations.or(file.maxiterations),
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
+            autoplay: cli.autoplay.clone().or(file.autoplay),
             hideshortcuts: cli.hideshortcuts.or(file.hideshortcuts).unwrap_or(false),
             nocolor: cli.nocolor.or(file.nocolor).unwrap_or(cli.no_color),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
@@ -264,9 +280,13 @@ impl Config {
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
             self.intervalredraw.to_string(),
+            self.intervalautoplay.to_string(),
             self.maxiterations.map_or_else(unset, |n| n.to_string()),
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
+            self.autoplay
+                .as_deref()
+                .map_or_else(unset, autoplay::to_string),
             self.hideshortcuts.to_string(),
             self.nocolor.to_string(),
             self.verbose.to_string(),
@@ -361,6 +381,48 @@ impl Config {
     /// Interval between two full redraws of the screen, `None` when disabled.
     pub fn redraw_interval(&self) -> Option<Duration> {
         (self.intervalredraw > 0).then(|| Duration::from_millis(self.intervalredraw))
+    }
+
+    /// The pages and panels shown in turn, each with its time, in the order of `autoplay`; empty
+    /// when neither `autoplay` nor `intervalautoplay` is set. Without `autoplay`, the pages that
+    /// are on but Settings and About; a page off in `[pages]` or a panel off in the layout of its
+    /// page is left out. A track without its own seconds lasts `intervalautoplay`, or
+    /// [`DEFAULT_AUTOPLAY_SECS`](autoplay::DEFAULT_AUTOPLAY_SECS) when that is 0.
+    pub fn autoplay_tracks(&self) -> Vec<(Show, Duration)> {
+        if self.autoplay.is_none() && self.intervalautoplay == 0 {
+            return Vec::new();
+        }
+        let every = self.autoplay_interval();
+        let tracks = self.autoplay.clone().unwrap_or_else(|| {
+            self.pages
+                .tabs()
+                .iter()
+                .filter(|&&tab| !matches!(tab, Tab::Settings | Tab::About))
+                .map(|&tab| Track {
+                    show: Show { tab, panel: None },
+                    secs: None,
+                })
+                .collect()
+        });
+        tracks
+            .into_iter()
+            .filter(|t| {
+                self.pages.is_on(t.show.tab)
+                    && t.show.panel.is_none_or(|panel| {
+                        crate::ui::panel_index(t.show.tab, panel, &self.layouts).is_some()
+                    })
+            })
+            .map(|t| (t.show, t.secs.map_or(every, Duration::from_secs)))
+            .collect()
+    }
+
+    /// How long a track without its own seconds lasts: `intervalautoplay`, or
+    /// [`DEFAULT_AUTOPLAY_SECS`](autoplay::DEFAULT_AUTOPLAY_SECS) when that is 0.
+    pub fn autoplay_interval(&self) -> Duration {
+        Duration::from_secs(match self.intervalautoplay {
+            0 => autoplay::DEFAULT_AUTOPLAY_SECS,
+            secs => secs,
+        })
     }
 
     /// JSON printed on stderr by `--verbose`: `{"initOpts": {...}}`.
@@ -532,6 +594,18 @@ pub(crate) fn parse_redraw(value: &str, source: &str) -> Result<u64, ConfigError
     })
 }
 
+/// Parses the seconds between two tracks of `autoplay` (0 for none chosen).
+pub(crate) fn parse_autoplay_interval(value: &str, source: &str) -> Result<u64, ConfigError> {
+    value
+        .parse::<u64>()
+        .map_err(|_| invalid("intervalautoplay", value, source, "expected seconds"))
+}
+
+/// Parses the value of `autoplay` (see [`autoplay::parse`]).
+pub(crate) fn parse_autoplay(value: &str, source: &str) -> Result<Vec<Track>, ConfigError> {
+    autoplay::parse(value).map_err(|e| invalid("autoplay", value, source, &e))
+}
+
 /// Parses the number of iterations before `satop` exits (at least 1).
 pub(crate) fn parse_iterations(value: &str, source: &str) -> Result<u64, ConfigError> {
     value.parse::<u64>().ok().filter(|&n| n > 0).ok_or_else(|| {
@@ -603,6 +677,11 @@ mod tests {
         assert_eq!(config.electrumserver, "127.0.0.1:50001");
         assert_eq!(config.tty, None);
         assert_eq!(config.maxiterations, None);
+        assert_eq!(
+            (config.intervalautoplay, config.autoplay.clone()),
+            (0, None)
+        );
+        assert!(config.autoplay_tracks().is_empty());
         assert!(!config.hideshortcuts);
         assert!(!config.nocolor);
         assert!(!config.verbose);
@@ -834,6 +913,70 @@ mod tests {
         for name in ["electrum", "electrum_fees", "peers"] {
             assert!(check(name).is_ok(), "{name}");
         }
+    }
+
+    #[test]
+    fn autoplay_tracks_skip_what_is_off() {
+        let secs = Duration::from_secs;
+        let tracks = |cli: Cli, text: &str| {
+            let file = file::parse(text, Path::new("f")).unwrap();
+            let names: Vec<(String, Duration)> = Config::merge(&cli, Some(&file), home())
+                .autoplay_tracks()
+                .into_iter()
+                .map(|(show, time)| (show.to_string(), time))
+                .collect();
+            names
+        };
+        let named = |pairs: &[(&str, u64)]| -> Vec<(String, Duration)> {
+            pairs
+                .iter()
+                .map(|&(n, s)| (n.to_owned(), secs(s)))
+                .collect()
+        };
+        // Off unless one of the two is set.
+        assert!(defaults().autoplay_tracks().is_empty());
+        // The interval alone: the pages that are on, but Settings and About.
+        let interval = Cli {
+            intervalautoplay: Some(7),
+            ..Cli::default()
+        };
+        assert_eq!(tracks(interval.clone(), ""), named(&[("dashboard", 7)]));
+        assert_eq!(
+            tracks(interval, "[pages]\nelectrum = on\n"),
+            named(&[("dashboard", 7), ("electrum", 7)])
+        );
+        // The list alone: 10 seconds, or its own; a page or a panel that is off is left out.
+        let list = Cli {
+            autoplay: Some(autoplay::parse("dashboard,ram:3,electrum,about,peers").unwrap()),
+            ..Cli::default()
+        };
+        assert_eq!(
+            tracks(list, "[layout]\nram = off 0 16 10 7\n"),
+            named(&[("dashboard", 10), ("about", 10), ("peers", 10)])
+        );
+        // From the file, with its source in Settings.
+        let config = Config::merge(
+            &Cli::default(),
+            Some(
+                &file::parse("autoplay = Mempool:5\nintervalautoplay=2\n", Path::new("f")).unwrap(),
+            ),
+            home(),
+        );
+        assert_eq!(
+            config.autoplay_tracks(),
+            [(show::parse("mempool").unwrap(), secs(5))]
+        );
+        let setting = config
+            .settings()
+            .into_iter()
+            .find(|s| s.option == "autoplay");
+        assert_eq!(
+            setting.map(|s| (s.value, s.source)),
+            Some(("mempool:5".to_owned(), Source::File))
+        );
+        assert!(config.verbose_json().contains(r#""autoplay": "mempool:5""#));
+        assert!(file::parse("autoplay = mempool:0\n", Path::new("f")).is_err());
+        assert!(file::parse("intervalautoplay = -1\n", Path::new("f")).is_err());
     }
 
     #[test]

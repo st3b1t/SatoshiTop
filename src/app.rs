@@ -22,7 +22,7 @@ use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::config::layout::{GRID_PAGES, Layouts};
 use crate::config::pages::Pages;
-use crate::config::{Config, Setting, Source};
+use crate::config::{Config, Setting, Show, Source};
 use crate::electrum::client::AnyConnector;
 use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
@@ -102,11 +102,18 @@ pub struct AppState {
     pub hideshortcuts: bool,
     /// Monochrome: no colors nor modifiers.
     pub nocolor: bool,
+    /// The pages and panels shown in turn, each with its time; empty when off or stopped by a key.
+    pub autoplay: Vec<(Show, Duration)>,
+    /// The track of [`AppState::autoplay`] on the screen; `None` while the page of `--show` is
+    /// shown before the first one.
+    pub track: Option<usize>,
+    /// How long the page of `--show` stays before the first track.
+    pub autoplay_interval: Duration,
 }
 
 impl AppState {
     pub fn new(config: &Config) -> Self {
-        Self {
+        let mut state = Self {
             sys: SysHistory::new(),
             node: None,
             block_slide: None,
@@ -119,20 +126,64 @@ impl AppState {
             layouts: config.layouts.clone(),
             pages_source: config.pages_source(),
             layout_sources: GRID_PAGES.map(|tab| config.layout_source(tab)),
-            tab: config.show.map_or(Tab::default(), |s| s.tab),
-            focus: config
-                .show
-                .and_then(|s| ui::panel_index(s.tab, s.panel?, &config.layouts)),
-            // A page is shown whole, a panel fills its page.
-            zoomed: config.show.is_some_and(|s| {
-                s.panel
-                    .and_then(|panel| ui::panel_index(s.tab, panel, &config.layouts))
-                    .is_some()
-            }),
+            tab: Tab::default(),
+            focus: None,
+            zoomed: false,
             linux_console: false,
             hideshortcuts: config.hideshortcuts,
             nocolor: config.nocolor,
+            autoplay: config.autoplay_tracks(),
+            track: None,
+            autoplay_interval: config.autoplay_interval(),
+        };
+        match (config.show, state.autoplay.first()) {
+            (Some(show), _) => state.show(show),
+            (None, Some(&(first, _))) => {
+                state.show(first);
+                state.track = Some(0);
+            }
+            (None, None) => {}
         }
+        state
+    }
+
+    /// Shows `show`: a page whole, a panel filling its page.
+    pub fn show(&mut self, show: Show) {
+        self.tab = show.tab;
+        self.focus = show
+            .panel
+            .and_then(|panel| ui::panel_index(show.tab, panel, &self.layouts));
+        self.zoomed = self.focus.is_some();
+    }
+
+    /// How long the screen stays as it is before the next track; `None` with the autoplay off.
+    pub fn track_time(&self) -> Option<Duration> {
+        if self.autoplay.is_empty() {
+            return None;
+        }
+        Some(match self.track {
+            Some(i) => self.autoplay.get(i).map_or(self.autoplay_interval, |t| t.1),
+            None => self.autoplay_interval,
+        })
+    }
+
+    /// Shows the next track, after the last one the first: how long it stays, `None` with the
+    /// autoplay off.
+    pub fn next_track(&mut self) -> Option<Duration> {
+        let count = self.autoplay.len();
+        if count == 0 {
+            return None;
+        }
+        let i = self.track.map_or(0, |i| (i + 1) % count);
+        self.track = Some(i);
+        self.show(self.autoplay[i].0);
+        self.track_time()
+    }
+
+    /// Stops the autoplay until `satop` starts again.
+    pub fn stop_autoplay(&mut self) {
+        self.autoplay.clear();
+        self.track = None;
     }
 
     /// Keeps `snapshot` as the latest, and starts the slide of the Blocks panel if it brings one
@@ -242,6 +293,13 @@ pub enum Action {
     /// Clear the screen and draw it again in full, removing what other programs wrote on it.
     Redraw,
     Nothing,
+}
+
+impl Action {
+    /// Whether it changes the page or the panel shown, which stops the autoplay.
+    pub fn moves(self) -> bool {
+        !matches!(self, Action::Quit | Action::Redraw | Action::Nothing)
+    }
 }
 
 /// `q` and `Ctrl-C` quit; the left and right arrows move between the menu tabs, the up and down
@@ -623,6 +681,10 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // that changed, so anything else stays until then. Without a period the timer exists but its
     // branch never runs.
     let mut redraw = delayed_timer(cadence.redraw.unwrap_or(Duration::from_secs(86_400)));
+    // The next track of the autoplay. With the autoplay off the timer exists but its branch never
+    // runs.
+    let autoplay = tokio::time::sleep(state.track_time().unwrap_or(Duration::from_secs(86_400)));
+    tokio::pin!(autoplay);
     let mut iterations = Iterations::new(config.maxiterations);
     // Set once the last iteration has come: exit after drawing it.
     let mut last = false;
@@ -641,17 +703,24 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = terminate.recv() => return Ok(()),
             _ = hangup.recv() => return Ok(()),
             event = async { events.as_mut()?.next().await }, if events.is_some() => match event {
-                Some(Ok(Event::Key(key))) => match action_for(&key) {
-                    Action::Quit => return Ok(()),
-                    Action::PrevTab => state.move_tab(false),
-                    Action::NextTab => state.move_tab(true),
-                    Action::PrevFrame => state.move_focus(false),
-                    Action::NextFrame => state.move_focus(true),
-                    Action::Zoom => state.zoom(),
-                    Action::Back => state.back(),
-                    Action::Redraw => redraw_all(terminal)?,
-                    Action::Nothing => {}
-                },
+                Some(Ok(Event::Key(key))) => {
+                    let action = action_for(&key);
+                    // Someone is at the keyboard: the autoplay no longer takes the page away.
+                    if action.moves() {
+                        state.stop_autoplay();
+                    }
+                    match action {
+                        Action::Quit => return Ok(()),
+                        Action::PrevTab => state.move_tab(false),
+                        Action::NextTab => state.move_tab(true),
+                        Action::PrevFrame => state.move_focus(false),
+                        Action::NextFrame => state.move_focus(true),
+                        Action::Zoom => state.zoom(),
+                        Action::Back => state.back(),
+                        Action::Redraw => redraw_all(terminal)?,
+                        Action::Nothing => {}
+                    }
+                }
                 // Resize and other events: just redraw.
                 Some(Ok(_)) => {}
                 Some(Err(e)) => return Err(e),
@@ -674,6 +743,11 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                 state.sys.info = Some(sys.info());
             }
             _ = redraw.tick(), if cadence.redraw.is_some() => redraw_all(terminal)?,
+            () = &mut autoplay, if state.track_time().is_some() => {
+                if let Some(time) = state.next_track() {
+                    autoplay.as_mut().reset(tokio::time::Instant::now() + time);
+                }
+            }
             _ = frames.tick(), if state.block_slide.is_some() => {
                 state.advance_slide(slide_start.elapsed());
             }
@@ -855,6 +929,69 @@ mod tests {
         state.tab = Tab::About;
         state.move_focus(true);
         assert_eq!(state.focus, None);
+    }
+
+    /// A state with `autoplay` and `show` given on the command line, Electrum on.
+    fn autoplay_state(autoplay: Option<&str>, show: Option<&str>) -> AppState {
+        let cli = crate::config::Cli {
+            autoplay: autoplay.map(|a| crate::config::autoplay::parse(a).unwrap()),
+            show: show.map(|s| crate::config::show::parse(s).unwrap()),
+            ..crate::config::Cli::default()
+        };
+        let file = crate::config::file::parse("[pages]\nelectrum = on\n", "f".as_ref()).unwrap();
+        AppState::new(&Config::merge(&cli, Some(&file), "/x".into()))
+    }
+
+    #[test]
+    fn the_autoplay_goes_round_its_tracks() {
+        let mut state = autoplay_state(Some("dashboard,mempool:20,electrum_server"), None);
+        let screen = |s: &AppState| (s.tab, s.focus, s.zoomed, s.track);
+        // It starts on the first track, for the default time.
+        assert_eq!(screen(&state), (Tab::Dashboard, None, false, Some(0)));
+        assert_eq!(state.track_time(), Some(Duration::from_secs(10)));
+        assert_eq!(state.next_track(), Some(Duration::from_secs(20)));
+        assert_eq!(screen(&state), (Tab::Dashboard, Some(9), true, Some(1)));
+        assert_eq!(state.next_track(), Some(Duration::from_secs(10)));
+        assert_eq!(screen(&state), (Tab::Electrum, Some(2), true, Some(2)));
+        // After the last, the first again.
+        state.next_track();
+        assert_eq!(screen(&state), (Tab::Dashboard, None, false, Some(0)));
+        // A key stops it for good, where it is.
+        state.stop_autoplay();
+        assert_eq!((state.track_time(), state.next_track()), (None, None));
+        assert_eq!(state.tab, Tab::Dashboard);
+    }
+
+    #[test]
+    fn the_autoplay_starts_after_the_page_of_show() {
+        let mut state = autoplay_state(Some("cpu,ram"), Some("about"));
+        assert_eq!((state.tab, state.track), (Tab::About, None));
+        assert_eq!(state.track_time(), Some(Duration::from_secs(10)));
+        state.next_track();
+        assert_eq!(
+            (state.tab, state.focus, state.track),
+            (Tab::Dashboard, Some(0), Some(0))
+        );
+        // Off: nothing moves, and show alone works as before.
+        let mut state = autoplay_state(None, Some("about"));
+        assert_eq!((state.next_track(), state.tab), (None, Tab::About));
+    }
+
+    #[test]
+    fn only_the_keys_that_move_stop_the_autoplay() {
+        for action in [Action::Quit, Action::Redraw, Action::Nothing] {
+            assert!(!action.moves(), "{action:?}");
+        }
+        for action in [
+            Action::PrevTab,
+            Action::NextTab,
+            Action::PrevFrame,
+            Action::NextFrame,
+            Action::Zoom,
+            Action::Back,
+        ] {
+            assert!(action.moves(), "{action:?}");
+        }
     }
 
     #[test]

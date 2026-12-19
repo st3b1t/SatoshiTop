@@ -11,7 +11,8 @@ use clap::parser::ValueSource;
 use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueHint};
 
 use super::OPTIONS;
-use super::completion::{BoolValues, ShowValues};
+use super::autoplay::Tracks;
+use super::completion::{AutoplayValues, BoolValues, ShowValues};
 use super::show::Show;
 
 /// First lines of `--help` and the whole output of `--version`.
@@ -96,6 +97,11 @@ pub struct Cli {
     #[arg(long, env = "INTERVALREDRAW", value_name = "MS", value_hint = ValueHint::Other)]
     pub intervalredraw: Option<u64>,
 
+    /// Seconds each page or panel of --autoplay is shown, unless it has its own; set alone, the
+    /// pages turn in order (default: 10 with --autoplay, otherwise off)
+    #[arg(long, env = "INTERVALAUTOPLAY", value_name = "SECS", value_hint = ValueHint::Other)]
+    pub intervalautoplay: Option<u64>,
+
     /// Exit after NUMBER iterations, each one with a new sample of the system and an answer of
     /// the node (default: no limit)
     #[arg(short = 'n', long, env = "MAXITERATIONS", value_name = "NUMBER", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u64).range(1..))]
@@ -108,6 +114,11 @@ pub struct Cli {
     /// Start with PANEL filling its page, or on a whole page: dashboard, electrum, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
+
+    /// Show in turn the pages and panels of LIST, names as in --show separated by commas, each with
+    /// its own seconds after a colon: dashboard:30,mempool,electrum; a key stops it
+    #[arg(long, env = "AUTOPLAY", value_name = "LIST", value_parser = AutoplayValues, hide_possible_values = true)]
+    pub autoplay: Option<Tracks>,
 
     /// Generate new configuration file (.satoprc) in your own $HOME directory, or at FILE, or at
     /// the path given by --conf
@@ -345,6 +356,19 @@ mod tests {
     }
 
     #[test]
+    fn autoplay_takes_a_list_as_one_value() {
+        let cli = parse(&["--autoplay", "dashboard,mempool:20", "--intervalautoplay=5"]).unwrap();
+        let tracks = cli.autoplay.unwrap();
+        assert_eq!(
+            crate::config::autoplay::to_string(&tracks),
+            "dashboard,mempool:20"
+        );
+        assert_eq!(cli.intervalautoplay, Some(5));
+        assert!(parse(&["--autoplay", "mempool:0"]).is_err());
+        assert!(parse(&["--intervalautoplay", "-1"]).is_err());
+    }
+
+    #[test]
     fn verbose_accepts_an_optional_boolean() {
         assert_eq!(parse(&["-v"]).unwrap().verbose, Some(true));
         assert_eq!(parse(&["--verbose"]).unwrap().verbose, Some(true));
@@ -436,6 +460,8 @@ mod tests {
             "-n, --maxiterations <NUMBER>",
             "--tty",
             "--show <PANEL>",
+            "--intervalautoplay <SECS>",
+            "--autoplay <LIST>",
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
             "--hideshortcuts",
@@ -460,6 +486,8 @@ mod tests {
             "INTERVALREDRAW",
             "MAXITERATIONS",
             "TTY",
+            "INTERVALAUTOPLAY",
+            "AUTOPLAY",
             "HIDESHORTCUTS",
             "NOCOLOR",
             "VERBOSE",

@@ -257,12 +257,15 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         height: area.height - menu::HEIGHT,
         ..area
     };
+    let autoplay = (!state.autoplay.is_empty())
+        .then(|| menu::autoplay_mark(state.track, state.autoplay.len()));
     menu::render(
         frame,
         menu_area,
         state.tab,
         state.pages.tabs(),
         !state.hideshortcuts,
+        autoplay.as_deref(),
     );
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);

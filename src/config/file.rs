@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 use ini::{Ini, ParseOption};
 
 use super::{
-    ConfigError, Layout, Pages, Show, invalid, layout, pages, parse_bool, parse_interval,
-    parse_iterations, parse_port, parse_redraw, parse_server, parse_show, parse_timeout,
+    ConfigError, Layout, Pages, Show, Track, invalid, layout, pages, parse_autoplay,
+    parse_autoplay_interval, parse_bool, parse_interval, parse_iterations, parse_port,
+    parse_redraw, parse_server, parse_show, parse_timeout,
 };
 
 /// Values read from the configuration file. Every field is optional: missing keys fall back to
@@ -31,9 +32,11 @@ pub struct FileValues {
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
     pub intervalredraw: Option<u64>,
+    pub intervalautoplay: Option<u64>,
     pub maxiterations: Option<u64>,
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
+    pub autoplay: Option<Vec<Track>>,
     pub hideshortcuts: Option<bool>,
     pub nocolor: Option<bool>,
     pub verbose: Option<bool>,
@@ -105,11 +108,17 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         intervalredraw: get("intervalredraw")
             .map(|v| parse_redraw(&v, &source()))
             .transpose()?,
+        intervalautoplay: get("intervalautoplay")
+            .map(|v| parse_autoplay_interval(&v, &source()))
+            .transpose()?,
         maxiterations: get("maxiterations")
             .map(|v| parse_iterations(&v, &source()))
             .transpose()?,
         tty: get("tty").map(PathBuf::from),
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
+        autoplay: get("autoplay")
+            .map(|v| parse_autoplay(&v, &source()))
+            .transpose()?,
         hideshortcuts: get("hideshortcuts")
             .map(|v| parse_bool("hideshortcuts", &v, &source()))
             .transpose()?,
@@ -282,7 +291,18 @@ mod tests {
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
         assert_eq!(values.intervalredraw, Some(60000));
-        assert_eq!(values.maxiterations, Some(10));
+        assert_eq!(values.maxiterations, Some(1));
+        assert_eq!(values.intervalautoplay, Some(10));
+        assert_eq!(
+            values
+                .autoplay
+                .as_deref()
+                .map(crate::config::autoplay::to_string)
+                .as_deref(),
+            Some(
+                "dashboard:10,blocks:3,fees:3,peers:2,electrum:3,electrum_peers:3,electrum_fees:3"
+            )
+        );
         assert_eq!(values.hideshortcuts, Some(false));
         assert_eq!(values.nocolor, Some(false));
         assert_eq!(values.verbose, Some(false));

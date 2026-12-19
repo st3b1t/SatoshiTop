@@ -39,6 +39,12 @@
 ## electrum_electrumaddress, settings, options, pages, layout, layout.electrum, about
 #show=mempool
 
+## Show pages and panels in turn, for screens with no keyboard; names as in show, each with its
+## own seconds after ':', the others intervalautoplay or 10. A key stops it. Alone, the interval
+## turns the pages (INTERVALAUTOPLAY, AUTOPLAY)
+#intervalautoplay=10
+#autoplay=dashboard:10,blocks:3,fees:3,peers:2,electrum:3,electrum_peers:3,electrum_fees:3
+
 ## Hide the key shortcuts on the right of the menu (HIDESHORTCUTS)
 #hideshortcuts=false
 

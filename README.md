@@ -97,7 +97,7 @@ To start with a single panel filling its page, such as the mempool on a small di
 satop --show mempool
 ```
 
-The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel).
+The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel). On a screen with no keyboard, `satop --autoplay dashboard,mempool,blocks` shows them in turn (see [Autoplay](docs/ui.md#autoplay)).
 
 To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or, with `-c`, writes it to a file as plain text:
 
