@@ -1,7 +1,8 @@
 //! The Settings page: at the top left the Options panel, every option with
 //! the configuration file first, the value in effect and where it comes
-//! from; below it, side by side, the Pages and Layout panels, the `[pages]`
-//! and `[layout]` sections of the file as they are in effect. Read-only for
+//! from; at its right the Pages panel, the `[pages]` section of the file as
+//! it is in effect; below them, side by side, the Layout and Layout.electrum
+//! panels, the `[layout]` and `[layout.electrum]` sections. Read-only for
 //! now.
 
 use ratatui::Frame;
@@ -23,9 +24,17 @@ pub const OPTIONS_TITLE: &str = "Options";
 pub const PAGES_TITLE: &str = "Pages";
 /// Title of the panel with the layout of the dashboard, before its source.
 pub const LAYOUT_TITLE: &str = "Layout";
+/// Title of the panel with the layout of the Electrum page, before its
+/// source.
+pub const ELECTRUM_LAYOUT_TITLE: &str = "Layout.electrum";
 
 /// The titles of the panels of the page, in the order of the arrows.
-pub const TITLES: [&str; 3] = [OPTIONS_TITLE, PAGES_TITLE, LAYOUT_TITLE];
+pub const TITLES: [&str; 4] = [
+    OPTIONS_TITLE,
+    PAGES_TITLE,
+    LAYOUT_TITLE,
+    ELECTRUM_LAYOUT_TITLE,
+];
 
 /// Color of the option, page and panel names.
 pub const OPTION_COLOR: Color = Color::Cyan;
@@ -42,7 +51,7 @@ pub const PALETTE: Palette = &[
 const HEADER: [&str; 3] = ["Name", "Value", "Source"];
 /// Column titles of the pages table.
 const PAGES_HEADER: [&str; 2] = ["Page", "Active"];
-/// Column titles of the layout table: as the values of `[layout]`.
+/// Column titles of the layout table: as the values of the layout sections.
 const LAYOUT_HEADER: [&str; 6] = ["Panel", "Active", "Row", "Col", "Height", "Width"];
 
 /// Columns between two columns of the options table.
@@ -50,7 +59,7 @@ const COLUMN_SPACING: u16 = 8;
 /// Columns between two columns of the pages and layout tables.
 const SECTION_SPACING: u16 = 2;
 
-/// Blank columns inside the options panel, right of its table.
+/// Blank columns inside the options and pages panels, right of their table.
 const EXTRA_COLUMNS: u16 = 8;
 
 /// The options table as text, one row of three cells per option.
@@ -75,8 +84,9 @@ pub fn pages_rows(pages: &Pages) -> Vec<[String; 2]> {
         .collect()
 }
 
-/// The layout table as text: every panel in the order of the file, `on` or
-/// `off`, then row, column, height and width.
+/// The layout table of a page as text: every panel in the order of the
+/// file, named as in its section, `on` or `off`, then row, column, height
+/// and width.
 pub fn layout_rows(layout: &Layout) -> Vec<[String; 6]> {
     layout
         .slots()
@@ -165,8 +175,21 @@ impl Sheet {
     }
 }
 
-/// The three panels of the page, in the order of [`TITLES`].
-fn sheets(state: &AppState) -> [Sheet; 3] {
+/// The table of the layout of a page, titled `base` and its `source`.
+fn layout_sheet(base: &str, layout: &Layout, source: Source) -> Sheet {
+    Sheet {
+        title: title(base, source),
+        header: LAYOUT_HEADER.to_vec(),
+        rows: layout_rows(layout).into_iter().map(Vec::from).collect(),
+        spacing: SECTION_SPACING,
+        extra: 0,
+        dims_off: true,
+    }
+}
+
+/// The four panels of the page, in the order of [`TITLES`].
+fn sheets(state: &AppState) -> [Sheet; 4] {
+    let [dashboard_source, electrum_source] = state.layout_sources;
     [
         Sheet {
             title: OPTIONS_TITLE.to_owned(),
@@ -184,40 +207,49 @@ fn sheets(state: &AppState) -> [Sheet; 3] {
                 .map(Vec::from)
                 .collect(),
             spacing: SECTION_SPACING,
-            extra: 0,
+            extra: EXTRA_COLUMNS,
             dims_off: true,
         },
-        Sheet {
-            title: title(LAYOUT_TITLE, state.layout_source),
-            header: LAYOUT_HEADER.to_vec(),
-            rows: layout_rows(&state.layout)
-                .into_iter()
-                .map(Vec::from)
-                .collect(),
-            spacing: SECTION_SPACING,
-            extra: 0,
-            dims_off: true,
-        },
+        layout_sheet(LAYOUT_TITLE, state.layouts.dashboard(), dashboard_source),
+        layout_sheet(
+            ELECTRUM_LAYOUT_TITLE,
+            state.layouts.electrum(),
+            electrum_source,
+        ),
     ]
 }
 
-/// The places of the three panels in `area`, in the order of [`TITLES`]:
-/// Options at the top left, Layout below it and Pages at its right, each as
-/// large as its table and cut to `area`; empty when there is no room left.
-pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 3] {
-    let [options, pages, layout] = sheets(state).map(|s| s.size());
+/// The places of the four panels in `area`, in the order of [`TITLES`]:
+/// Options at the top left, as large as its table, and Pages at its right;
+/// below them Layout and Layout.electrum side by side, half of the width
+/// each, as tall as their tables. When Pages is not whole at the right of
+/// Options, it goes below Options, and the layouts below Pages. Each is cut
+/// to `area`, empty when there is no room left.
+pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 4] {
+    let [options, pages, layout, electrum] = sheets(state).map(|s| s.size());
     let options = Rect::new(
         area.x,
         area.y,
         options.0.min(area.width),
         options.1.min(area.height),
     );
-    let y = options.bottom();
+    let (x, y) = if area.right() - options.right() >= pages.0 {
+        (options.right(), area.y)
+    } else {
+        (area.x, options.bottom())
+    };
+    let pages = Rect::new(
+        x,
+        y,
+        pages.0.min(area.right() - x),
+        pages.1.min(area.bottom() - y),
+    );
+    let y = options.bottom().max(pages.bottom());
     let height = area.bottom() - y;
-    let layout = Rect::new(area.x, y, layout.0.min(area.width), layout.1.min(height));
-    let x = layout.right();
-    let pages = Rect::new(x, y, pages.0.min(area.right() - x), pages.1.min(height));
-    [options, pages, layout]
+    let half = area.width / 2;
+    let layout = Rect::new(area.x, y, half, layout.1.min(height));
+    let electrum = Rect::new(area.x + half, y, area.width - half, electrum.1.min(height));
+    [options, pages, layout, electrum]
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
@@ -378,12 +410,14 @@ mod tests {
         assert!(lines[12].starts_with("│intervalredraw "), "{text}");
         assert!(lines[15].starts_with("│verbose "), "{text}");
         assert!(lines[16].starts_with('└'), "{text}");
-        // Layout and Pages below it.
+        // Pages at its right, the two layouts below them.
+        assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
         assert!(lines[17].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[17].contains("┐┌Layout.electrum (default)"), "{text}");
     }
 
     #[test]
-    fn pages_and_layout_as_in_effect() {
+    fn pages_and_layouts_as_in_effect() {
         let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 10 7\n";
         let state = state(Some(text));
         let pages = pages_rows(&state.pages);
@@ -397,7 +431,7 @@ mod tests {
             ]
             .map(|r| r.map(str::to_owned))
         );
-        let layout = layout_rows(&state.layout);
+        let layout = layout_rows(state.layouts.dashboard());
         assert_eq!(layout.len(), 13);
         assert_eq!(
             layout[0],
@@ -408,34 +442,57 @@ mod tests {
             ["ram", "off", "0", "16", "10", "7"].map(str::to_owned)
         );
         assert_eq!(layout[12][0], "nodeaddress");
-        assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
+        // The Electrum page, named as in its section.
+        let electrum = layout_rows(state.layouts.electrum());
+        assert_eq!(electrum.len(), 5);
         assert_eq!(
-            title(LAYOUT_TITLE, AppState::for_tests().layout_source),
-            "Layout (default)"
+            electrum[0],
+            ["chaintip", "on", "0", "0", "8", "16"].map(str::to_owned)
+        );
+        assert_eq!(electrum[4][0], "electrumaddress");
+        // Each title with the source of its own section.
+        assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
+        let [dashboard, electrum] = state.layout_sources;
+        assert_eq!(title(LAYOUT_TITLE, dashboard), "Layout (file)");
+        assert_eq!(
+            title(ELECTRUM_LAYOUT_TITLE, electrum),
+            "Layout.electrum (default)"
         );
     }
 
     #[test]
-    fn layout_and_pages_side_by_side_below_the_options() {
+    fn pages_at_the_right_of_the_options_and_the_layouts_below() {
         let state = state(Some("[layout]\nram = off 0 16 10 7\n"));
         let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout] = panel_rects(area, &state);
+        let [options, pages, layout, electrum] = panel_rects(area, &state);
         assert_eq!((options.x, options.y), (0, 1));
-        assert_eq!((layout.x, layout.y), (0, options.bottom()));
-        assert_eq!((pages.x, pages.y), (layout.right(), options.bottom()));
-        // Borders, header and the rows: 4 pages, 13 panels.
-        assert_eq!((pages.height, layout.height), (7, 16));
-        assert!(!options.intersects(pages) && !pages.intersects(layout));
+        assert_eq!((pages.x, pages.y), (options.right(), 1));
+        // Half of the width each, side by side below Options.
+        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 16));
+        assert_eq!(electrum, Rect::new(50, options.bottom(), 50, 8));
+        // Borders, header and the rows: 4 pages, 13 and 5 panels, whole.
+        assert_eq!(pages.height, 7);
+        assert!(layout.bottom() <= area.bottom());
+        let rects = [options, pages, layout, electrum];
+        for (i, a) in rects.iter().enumerate() {
+            for b in &rects[i + 1..] {
+                assert!(!a.intersects(*b), "{a:?} {b:?}");
+            }
+        }
         let lines = page(&state);
         let text = lines.join("\n");
+        assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
         let row = options.bottom() as usize - 1;
         assert!(lines[row].starts_with("┌Layout (file)"), "{text}");
-        assert!(lines[row].contains("┌Pages (default)"), "{text}");
-        assert!(text.contains("│Page       Active│"), "{text}");
+        assert!(lines[row].contains("┐┌Layout.electrum (default)"), "{text}");
+        // The table, then 8 blank columns.
+        assert!(text.contains("│Page       Active        │"), "{text}");
+        assert_eq!(pages.width, 27);
         assert!(
-            text.contains("Panel        Active  Row  Col  Height  Width"),
+            text.contains("│Panel        Active  Row  Col  Height  Width"),
             "{text}"
         );
+        assert!(text.contains("│electrumaddress  on      37"), "{text}");
         // Small: what does not fit is cut, never past the area.
         for (w, h) in [(40, 12), (80, 23), (10, 3), (0, 0)] {
             let area = Rect::new(0, 0, w, h);
@@ -446,6 +503,21 @@ mod tests {
     }
 
     #[test]
+    fn pages_below_the_options_when_they_are_too_wide() {
+        // A long path makes Options almost as wide as the page.
+        let conf = "/home/u/a/long/path/to/the/configuration/of/satop.ini";
+        let state = AppState::new(&Config::merge(&Cli::default(), None, conf.into()));
+        let area = Rect::new(0, 1, 100, 36);
+        let [options, pages, layout, electrum] = panel_rects(area, &state);
+        assert!(area.right() - options.right() < pages.width, "{options:?}");
+        assert_eq!((pages.x, pages.y, pages.height), (0, options.bottom(), 7));
+        // The layouts below Pages, cut at the bottom of the page.
+        assert_eq!((layout.y, electrum.y), (pages.bottom(), pages.bottom()));
+        assert_eq!(layout.bottom(), area.bottom());
+        assert!(!pages.intersects(layout) && !layout.intersects(electrum));
+    }
+
+    #[test]
     fn panels_that_are_off_are_dimmed() {
         let state = state(Some("[layout]\nram = off 0 16 10 7\n"));
         let mut terminal = Terminal::new(TestBackend::new(100, 36)).unwrap();
@@ -453,7 +525,7 @@ mod tests {
             .draw(|frame| render(frame, frame.area(), &state))
             .unwrap();
         let buffer = terminal.backend().buffer();
-        let [_, _, layout] = panel_rects(Rect::new(0, 0, 100, 36), &state);
+        let [_, _, layout, _] = panel_rects(Rect::new(0, 0, 100, 36), &state);
         // Header, then cpu, network, ram.
         let (cpu, ram) = (layout.y + 2, layout.y + 4);
         assert_eq!(buffer[(layout.x + 1, ram)].symbol(), "r");

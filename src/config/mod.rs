@@ -20,9 +20,11 @@ use std::time::Duration;
 
 use serde::{Serialize, Serializer};
 
+use crate::ui::menu::Tab;
+
 pub use cli::Cli;
 pub use file::FileValues;
-pub use layout::Layout;
+pub use layout::{Layout, Layouts};
 pub use pages::Pages;
 pub use show::Show;
 
@@ -84,9 +86,11 @@ pub struct Config {
     /// The pages in the menu: the `[pages]` section of the file, or the
     /// default.
     pub pages: Pages,
-    /// The panels of the dashboard that are on, and their places: the
-    /// `[layout]` section of the file, or the default.
-    pub layout: Layout,
+    /// The panels of each page on the grid that are on, and their places:
+    /// the `[layout]` and `[layout.<page>]` sections of the file, or the
+    /// defaults. In `--verbose`, one key per section.
+    #[serde(flatten)]
+    pub layouts: Layouts,
     /// Where each option comes from, in the order of [`OPTIONS`].
     #[serde(skip)]
     pub sources: [Source; 13],
@@ -219,7 +223,7 @@ impl Config {
             show: cli.show.or(file.show),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
             pages: file.pages.unwrap_or_default(),
-            layout: file.layout.unwrap_or_default(),
+            layouts: Layouts::with(&file.layouts),
             sources,
             conf_source: Source::of((cli.conf.is_some(), false), cli.from_env.contains(&"conf")),
         }
@@ -276,13 +280,13 @@ impl Config {
         self.section_source(|f| f.pages.is_some())
     }
 
-    /// [`Source::File`] when the file has a `[layout]` section, otherwise
-    /// [`Source::Default`].
-    pub fn layout_source(&self) -> Source {
-        self.section_source(|f| f.layout.is_some())
+    /// [`Source::File`] when the file has the layout section of `tab`,
+    /// otherwise [`Source::Default`].
+    pub fn layout_source(&self, tab: Tab) -> Source {
+        self.section_source(|f| f.layouts.iter().any(|l| l.tab() == tab))
     }
 
-    fn section_source(&self, in_file: fn(&FileValues) -> bool) -> Source {
+    fn section_source(&self, in_file: impl Fn(&FileValues) -> bool) -> Source {
         if self.file.as_ref().is_some_and(in_file) {
             Source::File
         } else {
@@ -291,7 +295,7 @@ impl Config {
     }
 
     /// An error if `show` names a page that is off in `[pages]`, or a panel
-    /// that is off in `[layout]`.
+    /// that is off in the layout section of its page.
     pub fn check_show(&self) -> Result<(), ConfigError> {
         let Some(show) = self.show else {
             return Ok(());
@@ -302,11 +306,11 @@ impl Config {
             let expected = format!("the {} page is off in [pages]", show.tab.name());
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
-        let dashboard_panel = show
-            .panel
-            .filter(|_| show.tab == crate::ui::menu::Tab::Dashboard);
-        if dashboard_panel.is_some_and(|panel| !self.layout.is_on(panel)) {
-            let expected = format!("{show} is off in [layout]");
+        let layout = self.layouts.of(show.tab);
+        if let (Some(panel), Some(layout)) = (show.panel, layout)
+            && !layout.is_on(panel)
+        {
+            let expected = format!("{show} is off in [{}]", layout::section(show.tab));
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
         Ok(())
@@ -741,16 +745,41 @@ mod tests {
             assert!(check(name, false).is_ok(), "{name}");
         }
         assert!(defaults().check_show().is_ok());
+        // A panel of the Electrum page off in its own section.
+        let text = "[pages]\nelectrum = on\n[layout.electrum]\npeers = off 18 16 19 24\n";
+        let file = file::parse(text, Path::new("f")).unwrap();
+        let check = |name: &str| {
+            let cli = Cli {
+                show: Some(show::parse(name).unwrap()),
+                ..Cli::default()
+            };
+            Config::merge(&cli, Some(&file), home()).check_show()
+        };
+        assert_eq!(
+            check("electrum_peers").unwrap_err().to_string(),
+            "invalid show 'electrum_peers' from command line: electrum_peers is off in \
+             [layout.electrum]"
+        );
+        for name in ["electrum", "electrum_fees", "peers"] {
+            assert!(check(name).is_ok(), "{name}");
+        }
     }
 
     #[test]
     fn pages_and_layout_come_only_from_the_file() {
         let config = defaults();
         assert_eq!(config.pages, Pages::default());
-        assert!(config.layout.is_default());
+        assert_eq!(config.layouts, Layouts::default());
+        let sources = |c: &Config| {
+            (
+                c.pages_source(),
+                c.layout_source(Tab::Dashboard),
+                c.layout_source(Tab::Electrum),
+            )
+        };
         assert_eq!(
-            (config.pages_source(), config.layout_source()),
-            (Source::Default, Source::Default)
+            sources(&config),
+            (Source::Default, Source::Default, Source::Default)
         );
         // Not among the options.
         assert!(
@@ -759,24 +788,37 @@ mod tests {
                 .iter()
                 .all(|s| s.option != "pages" && s.option != "layout")
         );
-        // Only one of the two sections.
+        // Only some of the sections.
         let file = file::parse("[pages]\ntor = on\n", Path::new("f")).unwrap();
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(
-            (config.pages_source(), config.layout_source()),
-            (Source::File, Source::Default)
+            sources(&config),
+            (Source::File, Source::Default, Source::Default)
         );
         let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 10 7\n";
         let file = file::parse(text, Path::new("f")).unwrap();
         let config = Config::merge(&Cli::default(), Some(&file), home());
         assert_eq!(config.pages.names(), "dashboard tor settings");
-        assert!(!config.layout.is_on("Ram"));
+        assert!(!config.layouts.dashboard().is_on("Ram"));
         assert_eq!(
-            (config.pages_source(), config.layout_source()),
-            (Source::File, Source::File)
+            sources(&config),
+            (Source::File, Source::File, Source::Default)
+        );
+        let file = file::parse("[layout.electrum]\n", Path::new("f")).unwrap();
+        let only_electrum = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(
+            sources(&only_electrum),
+            (Source::Default, Source::Default, Source::File)
         );
         let json = config.verbose_json();
         assert!(json.contains(r#""ram": "off 0 16 10 7""#), "{json}");
+        // One key per layout section, the Electrum page after the dashboard.
+        let electrum = json.find(r#""layout.electrum": {"#).expect(&json);
+        assert!(
+            json.find(r#""layout": {"#).is_some_and(|i| i < electrum),
+            "{json}"
+        );
+        assert!(json.contains(r#""chaintip": "on 0 0 8 16""#), "{json}");
         assert!(json.contains(r#""tor","#), "{json}");
     }
 

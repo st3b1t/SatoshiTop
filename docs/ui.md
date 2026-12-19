@@ -31,7 +31,7 @@ what each panel of the dashboard shows.
 | page | what is below the menu: the dashboard, Settings, About |
 | panel | a box with a border and a title: Cpu, Fees, `↑` `↓` move between panels |
 
-The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 40x40 grid (see [Dashboard layout](config.md#dashboard-layout)).
+The numbers in each panel are its place in `[layout]`: row, column, height and width, in cells of the 40x40 grid (see [Layouts](config.md#layouts)).
 
 ## Pages
 
@@ -47,7 +47,7 @@ when there is room, a reminder of the keys.
 | About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
 
 Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` turns them on or off (see [Pages](config.md#pages)).
-The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them (see [Dashboard layout](config.md#dashboard-layout)).
+The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.electrum]` those of the Electrum page (see [Layouts](config.md#layouts)).
 
 On narrow terminals the dashboard tab shows only the version, and the key
 reminder is left out. Below 40x13 characters `satop` shows only
@@ -55,18 +55,24 @@ reminder is left out. Below 40x13 characters `satop` shows only
 
 ### Settings
 
-Three panels. At the top left, Options: each option, its value in effect and
+Four panels. At the top left, Options: each option, its value in effect and
 where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 `command line`. The password is shown as `***`, an unset value as `-`. The
 first row, `conf`, is the configuration file, `(not found)` when it does not
 exist; its source tells the default, `CONF` and `--conf` apart.
 
-Below it, side by side, the `[layout]` and `[pages]` sections as they are in
-effect: Layout, every panel of the dashboard `on` or `off` with its row, column, height and width (see [Dashboard layout](config.md#dashboard-layout)),
-and Pages, every page of `[pages]` `on` or `off` (About is not among them).
-Their titles say whether the values come from the file or are the default,
-such as `Layout (file)`; pages and panels that are off are dimmed. On a small
-screen Layout is cut at the bottom: `↓` and `Enter` show it whole.
+At its right, Pages: the `[pages]` section as it is in effect, every page
+`on` or `off` (About is not among them). When Options is too wide to leave
+room for it, Pages goes below Options.
+
+Below them, side by side and half of the width each, Layout and
+Layout.electrum: the `[layout]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
+
+The titles of Pages and of the two layouts say whether the values come from
+the file or are the default, each for its own section, such as
+`Layout (file)` and `Layout.electrum (default)`; pages and panels that are
+off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
+each one whole.
 
 ### About
 
@@ -91,8 +97,8 @@ then a link to a picture of the QR code.
 
 `↑` and `↓` go through the panels of the current page in reading order, top
 to bottom and then left to right, and round from one end to the other; on the
-dashboard, by the row and column of each panel in `[layout]`, skipping the
-panels that are off. The
+dashboard and on the Electrum page, by the row and column of each panel in
+its layout section, skipping the panels that are off. The
 highlighted panel has its border and title in bold white. With no panel
 highlighted, the first `↓` picks the first panel and the first `↑` the last.
 
@@ -117,7 +123,7 @@ satop --show settings              # the Settings page, whole
 ```
 
 To start on the same panel every time, set it in `~/.satoprc`, before the
-`[pages]` and `[layout]` sections:
+`[pages]` and layout sections:
 
 ```ini
 show=fees                          # the dashboard, Fees filling it
@@ -131,13 +137,13 @@ named by its title in lowercase without spaces; on the Electrum page, after
 |---|---|
 | `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
 | `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
-| `settings` | `options`, `pages`, `layout` |
+| `settings` | `options`, `pages`, `layout`, `layout.electrum` |
 | `about` | — |
 
 Names are not case sensitive. Any other value, `tor` included, stops `satop`
 with an error that lists the valid ones (see [Options](config.md#options)).
 So does a page that is off, a panel of a page that is off, or a panel that is
-off in `[layout]`.
+off in the layout section of its page.
 
 ## Panels
 

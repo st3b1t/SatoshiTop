@@ -1,6 +1,7 @@
 //! The Electrum page: the state of the Electrum server, its panels on the
-//! grid of [`gridset`]. On the left ChainTip above Server, on the right Fees
-//! above Peers, ElectrumAddress across the bottom.
+//! grid of [`gridset`], at the places of its layout (`[layout.electrum]`).
+//! By default, on the left ChainTip above Server, on the right Fees above
+//! Peers, ElectrumAddress across the bottom.
 //!
 //! The panels are in its submodules; the colors and helpers they
 //! share are here.
@@ -19,11 +20,13 @@ use ratatui::widgets::Paragraph;
 
 use crate::app::AppState;
 use crate::bitcoin::rpc::RpcError;
+use crate::config::layout::Layout;
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
-/// The titles of the panels of the page, in the order of the arrows.
+/// The titles of the panels of the page, in the order of `[layout.electrum]`
+/// and of the names of `--show`.
 pub const TITLES: [&str; 5] = [
     chaintip::TITLE,
     server::TITLE,
@@ -32,8 +35,8 @@ pub const TITLES: [&str; 5] = [
     address::TITLE,
 ];
 
-/// The place of each panel on the grid, in the order of [`TITLES`]: a
-/// narrower left column and a wider right one, each split in two, above a
+/// The default place of each panel on the grid, in the order of [`TITLES`]:
+/// a narrower left column and a wider right one, each split in two, above a
 /// row as wide as the page.
 /// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 5] = [
@@ -44,22 +47,23 @@ pub const CELLS: [Cell; 5] = [
     cell(address::TITLE, 37, 0, 3, 40),
 ];
 
-/// The panels of the page, title and place in `area`, in the order of
-/// [`TITLES`].
-pub fn panel_rects(area: Rect) -> Vec<(&'static str, Rect)> {
-    gridset::panel_rects(area, &CELLS)
+/// The panels of `layout` that are on, title and place in `area`, in reading
+/// order of the grid: the order of the arrows.
+pub fn panel_rects(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
+    gridset::panel_rects(area, &layout.on_cells())
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
-    gridset::draw(frame, &panel_rects(area), |frame, title, rect| {
+    let places = panel_rects(area, state.layouts.electrum());
+    gridset::draw(frame, &places, |frame, title, rect| {
         draw_panel(frame, title, rect, state)
     });
 }
 
-/// Draws panel `i` of the page (in the order of [`TITLES`]) in `rect`.
+/// Draws panel `i` of the page (in the order of [`panel_rects`]) in `rect`.
 pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
-    if let Some(title) = TITLES.get(i) {
-        draw_panel(frame, title, rect, state);
+    if let Some(cell) = state.layouts.electrum().on_cells().get(i) {
+        draw_panel(frame, cell.title, rect, state);
     }
 }
 
@@ -154,6 +158,8 @@ mod tests {
     use crate::bitcoin::rpc::RpcError;
     use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
     use crate::tests::electrum_fake::FrozenServer;
+    use crate::ui::gridset::{GRID_COLS, GRID_ROWS};
+    use crate::ui::menu::Tab;
 
     fn screen(width: u16, height: u16, state: &AppState) -> String {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
@@ -210,20 +216,57 @@ mod tests {
     }
 
     /// The size the page is designed for: a 100x37 terminal, whose first
-    /// row is the menu, leaves 100x36 to the page.
+    /// row is the menu, leaves 100x36 to the page. The panels in reading
+    /// order of the grid.
     #[test]
     fn rects_at_100x37() {
         let r = |x, y, w, h| Rect::new(x, y, w, h);
         assert_eq!(
-            panel_rects(Rect::new(0, 1, 100, 36)),
+            panel_rects(Rect::new(0, 1, 100, 36), &Layout::new(Tab::Electrum)),
             [
                 ("ChainTip", r(0, 1, 40, 7)),
-                ("Server", r(0, 8, 40, 26)),
                 ("Fees", r(40, 1, 60, 16)),
+                ("Server", r(0, 8, 40, 26)),
                 ("Peers", r(40, 17, 60, 17)),
                 ("ElectrumAddress", r(0, 34, 100, 3)),
             ]
         );
+    }
+
+    /// The default layout fills the page: no gaps, no overlaps.
+    #[test]
+    fn the_default_cells_cover_the_grid_once() {
+        let mut covered = vec![0u8; usize::from(GRID_ROWS) * usize::from(GRID_COLS)];
+        for c in CELLS {
+            for row in c.row..c.row + c.rows {
+                for col in c.col..c.col + c.cols {
+                    covered[usize::from(row) * usize::from(GRID_COLS) + usize::from(col)] += 1;
+                }
+            }
+        }
+        assert!(covered.iter().all(|&n| n == 1));
+    }
+
+    #[test]
+    fn a_layout_moves_and_turns_off_the_panels() {
+        let entries = [("fees".to_owned(), "on 0 16 37 24".to_owned())];
+        let mut state = AppState::for_tests();
+        state
+            .layouts
+            .set(crate::config::layout::parse(Tab::Electrum, &entries, "in test").unwrap());
+        let page = Rect::new(0, 1, 100, 36);
+        let titles: Vec<&str> = panel_rects(page, state.layouts.electrum())
+            .iter()
+            .map(|(t, _)| *t)
+            .collect();
+        // Peers, under the new place of Fees, is off.
+        assert_eq!(titles, ["ChainTip", "Fees", "Server", "ElectrumAddress"]);
+        let screen = screen(100, 37, &state);
+        assert!(
+            screen.contains("Fees") && !screen.contains("Peers"),
+            "{screen}"
+        );
+        assert_eq!(crate::ui::panel_count(Tab::Electrum, &state.layouts), 4);
     }
 
     #[test]

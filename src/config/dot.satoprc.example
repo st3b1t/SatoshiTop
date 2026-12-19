@@ -21,7 +21,7 @@
 #rpcuser = <username>
 #rpcpassword = <password>
 #
-## Electrum server (Electrs, Fulcrum) for the electrum page: host:port of its
+## Electrum server (such as Fulcrum) for the electrum page: host:port of its
 ## plain TCP port, protocol 1.6; SSL is not supported (ELECTRUMSERVER)
 #electrumserver=127.0.0.1:50001
 #
@@ -42,15 +42,15 @@
 ## temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, nodeaddress,
 ## electrum, electrum_chaintip, electrum_server, electrum_fees,
 ## electrum_peers, electrum_electrumaddress, settings, options, pages,
-## layout, about
+## layout, layout.electrum, about
 #show=mempool
 #
 ## Print the final configuration as JSON on stderr at start (VERBOSE)
 #verbose=false
 #
-## The two sections below go at the end of the file, after the options:
-## every key after [pages] or [layout] belongs to that section. They can be
-## set only in this file.
+## The sections below go at the end of the file, after the options: every
+## key after [pages], [layout] or [layout.electrum] belongs to that section.
+## They can be set only in this file.
 #
 ## Pages in the menu, on or off; the dashboard is always on, electrum needs
 ## electrumserver, tor is not written yet. About is always shown and is not
@@ -78,6 +78,15 @@
 #blocks      = on 24 12 13 14
 #peers       = on 22 26 15 14
 #nodeaddress = on 37 12 3  28
+#
+## Panels of the electrum page, as for the dashboard, on its own grid of 40
+## rows by 40 columns.
+#[layout.electrum]
+#chaintip        = on 0  0  8  16
+#server          = on 8  0  29 16
+#fees            = on 0  16 18 24
+#peers           = on 18 16 19 24
+#electrumaddress = on 37 0  3  40
 #
 ## Example layouts: copy one in place of the [layout] section above; a file
 ## has only one [layout] section. Beside each one, after #, a preview of the

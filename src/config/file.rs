@@ -6,17 +6,17 @@
 //! `#` (inline comment).
 //!
 //! The options are the keys of the general section, before any `[section]`.
-//! Two sections follow them, at the end of the file: `[pages]` (see
-//! [`super::pages`]) and `[layout]` (see [`super::layout`]); other sections
-//! are ignored.
+//! The sections follow them, at the end of the file: `[pages]` (see
+//! [`super::pages`]), `[layout]` and `[layout.<page>]` (see
+//! [`super::layout`]); other sections are ignored.
 
 use std::path::{Path, PathBuf};
 
 use ini::{Ini, ParseOption};
 
 use super::{
-    ConfigError, Layout, Pages, Show, layout, pages, parse_bool, parse_interval, parse_port,
-    parse_redraw, parse_server, parse_show, parse_timeout,
+    ConfigError, Layout, Pages, Show, invalid, layout, pages, parse_bool, parse_interval,
+    parse_port, parse_redraw, parse_server, parse_show, parse_timeout,
 };
 
 /// Values read from the configuration file. Every field is optional: missing
@@ -38,8 +38,9 @@ pub struct FileValues {
     pub verbose: Option<bool>,
     /// The `[pages]` section, when the file has one.
     pub pages: Option<Pages>,
-    /// The `[layout]` section, when the file has one.
-    pub layout: Option<Layout>,
+    /// The `[layout]` and `[layout.<page>]` sections, in the order of the
+    /// file; the pages without a section keep their default.
+    pub layouts: Vec<Layout>,
 }
 
 /// Loads the configuration file at `path`. A missing file is not an error and
@@ -57,8 +58,9 @@ pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
 
 /// Parses the text of a configuration file; `path` is only used in error
 /// messages. Unknown keys of the general section are ignored; in `[pages]`
-/// and `[layout]` they are errors, since a typo would turn off or move a
-/// page or a panel without a word.
+/// and in the layout sections they are errors, as a `[layout.<page>]` of a
+/// page not on the grid, since a typo would turn off or move a page or a
+/// panel without a word.
 pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     let options = ParseOption {
         enabled_quote: false,
@@ -112,10 +114,37 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         pages: entries("pages")
             .map(|e| pages::parse(&e, &source()))
             .transpose()?,
-        layout: entries("layout")
-            .map(|e| layout::parse(&e, &source()))
-            .transpose()?,
+        layouts: layouts(&ini, &source())?,
     })
+}
+
+/// The layouts of the layout sections of `ini`, in the order of the file.
+/// `source` says where they come from.
+fn layouts(ini: &Ini, source: &str) -> Result<Vec<Layout>, ConfigError> {
+    let mut layouts = Vec::new();
+    for (name, section) in ini.iter() {
+        let Some(name) = name.filter(|n| *n == "layout" || n.starts_with("layout.")) else {
+            continue;
+        };
+        let Some(tab) = layout::section_page(name) else {
+            let sections: Vec<String> = layout::GRID_PAGES
+                .into_iter()
+                .map(|tab| format!("[{}]", layout::section(tab)))
+                .collect();
+            return Err(invalid(
+                "section",
+                &format!("[{name}]"),
+                source,
+                &format!("expected one of {}", sections.join(", ")),
+            ));
+        };
+        let entries: Vec<(String, String)> = section
+            .iter()
+            .map(|(k, v)| (k.to_owned(), clean_value(v)))
+            .collect();
+        layouts.push(layout::parse(tab, &entries, source)?);
+    }
+    Ok(layouts)
 }
 
 /// Cleans a raw value: quotes, inline comments and escapes.
@@ -156,6 +185,7 @@ fn clean_value(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Layouts;
 
     const EXAMPLE: &str = include_str!("dot.satoprc.example");
 
@@ -221,11 +251,10 @@ mod tests {
                 1 + crate::ui::dashboard::PANELS.len(),
                 "{text}"
             );
-            let layout = parse(&text, Path::new("f"))
+            let layouts = parse(&text, Path::new("f"))
                 .unwrap_or_else(|e| panic!("{e}\n{text}"))
-                .layout
-                .unwrap();
-            assert_ne!(layout, Layout::default(), "{text}");
+                .layouts;
+            assert_ne!(Layouts::with(&layouts), Layouts::default(), "{text}");
         }
     }
 
@@ -253,7 +282,7 @@ mod tests {
             Some("mempool")
         );
         assert_eq!(values.pages, Some(Pages::default()));
-        assert_eq!(values.layout, Some(Layout::default()));
+        assert_eq!(values.layouts, Layouts::default().all());
     }
 
     #[test]
@@ -268,7 +297,7 @@ mod tests {
         assert_eq!(values.rpcport, Some(8333));
         let pages = values.pages.unwrap();
         assert!(pages.is_on(crate::ui::menu::Tab::Tor));
-        assert!(!values.layout.unwrap().is_on("Ram"));
+        assert!(!values.layouts[0].is_on("Ram"));
         // Without the sections, nothing is set.
         assert_eq!(parse_ok("rpcport = 8333\n").pages, None);
         let err = parse(
@@ -281,6 +310,57 @@ mod tests {
             err.starts_with(
                 "invalid [layout] key 'cpuu' in /home/u/.satoprc: expected one of cpu,"
             ),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_layout_section_for_each_page_on_the_grid() {
+        let values = parse_ok(
+            "[layout.electrum]\n\
+             peers = off 18 16 19 24\n",
+        );
+        assert_eq!(values.layouts.len(), 1);
+        let layouts = Layouts::with(&values.layouts);
+        assert!(!layouts.electrum().is_on("Peers"));
+        // The dashboard, without its section, keeps its default.
+        assert!(layouts.dashboard().is_default());
+        // Both sections, in any order.
+        let layouts = Layouts::with(
+            &parse_ok(
+                "[layout.electrum]\n\
+                 fees = on 0 16 37 24\n\
+                 [layout]\n\
+                 ram = off 0 16 10 7\n",
+            )
+            .layouts,
+        );
+        assert!(!layouts.electrum().is_on("Peers"));
+        assert!(!layouts.dashboard().is_on("Ram"));
+        // A page that is not on the grid, or a typo, is an error.
+        for section in [
+            "layout.tor",
+            "layout.settings",
+            "layout.dashboard",
+            "layout.electrun",
+        ] {
+            let err = parse(&format!("[{section}]\n"), Path::new("/home/u/.satoprc"))
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                err,
+                format!(
+                    "invalid section '[{section}]' in /home/u/.satoprc: expected one of \
+                     [layout], [layout.electrum]"
+                )
+            );
+        }
+        // Errors inside the section name it.
+        let err = parse("[layout.electrum]\nfees = on 0 16\n", Path::new("f"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.starts_with("invalid layout.electrum fees 'on 0 16' in f"),
             "{err}"
         );
     }
@@ -341,7 +421,7 @@ mod tests {
              ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
              peers, nodeaddress, electrum, electrum_chaintip, electrum_server, \
              electrum_fees, electrum_peers, electrum_electrumaddress, settings, options, \
-             pages, layout, about"
+             pages, layout, layout.electrum, about"
         );
     }
 

@@ -39,7 +39,7 @@ pub const PANELS: [Cell; 13] = [
 pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     gridset::draw(
         frame,
-        &panel_rects(area, &state.layout),
+        &panel_rects(area, state.layouts.dashboard()),
         |frame, title, rect| draw_panel(frame, title, rect, state),
     );
 }
@@ -94,6 +94,7 @@ mod tests {
 
     use super::*;
     use crate::system::CpuSample;
+    use crate::ui::menu::Tab;
 
     fn rects(width: u16, height: u16) -> Vec<(&'static str, Rect)> {
         gridset::panel_rects(Rect::new(0, 0, width, height), &PANELS)
@@ -127,7 +128,7 @@ mod tests {
     #[test]
     fn panels_in_reading_order() {
         let area = Rect::new(0, 0, 100, 37 - crate::ui::menu::HEIGHT);
-        let titles: Vec<&str> = panel_rects(area, &Layout::default())
+        let titles: Vec<&str> = panel_rects(area, &Layout::new(Tab::Dashboard))
             .iter()
             .map(|(t, _)| *t)
             .collect();
@@ -226,7 +227,7 @@ mod tests {
             .iter()
             .map(|&(k, v)| (k.to_owned(), v.to_owned()))
             .collect();
-        crate::config::layout::parse(&entries, "in test").unwrap()
+        crate::config::layout::parse(Tab::Dashboard, &entries, "in test").unwrap()
     }
 
     #[test]
@@ -244,7 +245,7 @@ mod tests {
         assert_eq!(rects[0].1, Rect::new(0, 0, 40, 7));
         assert_eq!(rects[1].1, Rect::new(57, 0, 43, 9));
         let mut state = AppState::for_tests();
-        state.layout = layout;
+        state.layouts.set(layout);
         // The menu takes the first row: the page is 100x36, as `area`.
         let screen = render(100, 37, &state);
         assert!(!screen.contains("┌Ram"), "{screen}");
@@ -399,7 +400,9 @@ mod tests {
                 (name, value)
             })
             .collect();
-        state.layout = crate::config::layout::parse(&off, "in test").unwrap();
+        state
+            .layouts
+            .set(crate::config::layout::parse(Tab::Dashboard, &off, "in test").unwrap());
         for (width, height) in [(0, 0), (40, 13), (100, 37), (200, 60)] {
             render(width, height, &state);
         }

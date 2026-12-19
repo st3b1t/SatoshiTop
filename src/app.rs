@@ -22,7 +22,7 @@ use tokio::time::{Interval, MissedTickBehavior};
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
-use crate::config::layout::Layout;
+use crate::config::layout::{GRID_PAGES, Layouts};
 use crate::config::pages::Pages;
 use crate::config::{Config, Setting, Source};
 use crate::electrum::client::AnyConnector;
@@ -85,12 +85,13 @@ pub struct AppState {
     pub settings: Vec<Setting>,
     /// The pages in the menu.
     pub pages: Pages,
-    /// The panels of the dashboard that are on, and their places.
-    pub layout: Layout,
-    /// Whether the pages and the layout come from the file or are the
-    /// default, for the Settings page.
+    /// The panels of each page on the grid that are on, and their places.
+    pub layouts: Layouts,
+    /// Whether the pages and the layout of each page on the grid, in the
+    /// order of [`GRID_PAGES`], come from the file or are the default, for
+    /// the Settings page.
     pub pages_source: Source,
-    pub layout_source: Source,
+    pub layout_sources: [Source; GRID_PAGES.len()],
     /// The page selected in the menu.
     pub tab: Tab,
     /// The panel of the page picked with the up and down arrows, highlighted;
@@ -115,17 +116,17 @@ impl AppState {
             electrum_address: config.electrumserver.clone(),
             settings: config.settings(),
             pages: config.pages.clone(),
-            layout: config.layout.clone(),
+            layouts: config.layouts.clone(),
             pages_source: config.pages_source(),
-            layout_source: config.layout_source(),
+            layout_sources: GRID_PAGES.map(|tab| config.layout_source(tab)),
             tab: config.show.map_or(Tab::default(), |s| s.tab),
             focus: config
                 .show
-                .and_then(|s| ui::panel_index(s.tab, s.panel?, &config.layout)),
+                .and_then(|s| ui::panel_index(s.tab, s.panel?, &config.layouts)),
             // A page is shown whole, a panel fills its page.
             zoomed: config.show.is_some_and(|s| {
                 s.panel
-                    .and_then(|panel| ui::panel_index(s.tab, panel, &config.layout))
+                    .and_then(|panel| ui::panel_index(s.tab, panel, &config.layouts))
                     .is_some()
             }),
             linux_console: false,
@@ -207,7 +208,11 @@ impl AppState {
 
     /// Highlights the next panel of the page (`forward`) or the previous one.
     pub fn move_focus(&mut self, forward: bool) {
-        self.focus = next_focus(self.focus, ui::panel_count(self.tab, &self.layout), forward);
+        self.focus = next_focus(
+            self.focus,
+            ui::panel_count(self.tab, &self.layouts),
+            forward,
+        );
     }
 
     /// A state with the default cadences, for view tests.
@@ -678,7 +683,9 @@ mod tests {
         // A page is shown whole, with no panel highlighted.
         assert_eq!(start("settings"), (Tab::Settings, None, false));
         assert_eq!(start("dashboard"), (Tab::Dashboard, None, false));
-        assert_eq!(start("electrum_server"), (Tab::Electrum, Some(1), true));
+        // Server is the third panel of the Electrum page in reading order,
+        // after ChainTip and Fees.
+        assert_eq!(start("electrum_server"), (Tab::Electrum, Some(2), true));
         // Mempool is the tenth panel of the dashboard in reading order.
         assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));
         let state = AppState::for_tests();
@@ -706,16 +713,17 @@ mod tests {
     fn the_arrows_skip_the_panels_that_are_off() {
         let entries = [("ram".to_owned(), "off 0 16 10 7".to_owned())];
         let mut state = AppState::for_tests();
-        state.layout = crate::config::layout::parse(&entries, "in test").unwrap();
+        let layout = crate::config::layout::parse(Tab::Dashboard, &entries, "in test").unwrap();
+        state.layouts.set(layout);
         state.move_focus(true);
         state.move_focus(true);
         // Cpu, then Disks: Ram is off.
         assert_eq!(state.focus, Some(1));
         let page = ratatui::layout::Rect::new(0, 1, 100, 36);
-        let rects = crate::ui::dashboard::panel_rects(page, &state.layout);
+        let rects = crate::ui::dashboard::panel_rects(page, state.layouts.dashboard());
         assert_eq!(rects[1].0, "Disks");
         assert_eq!(
-            ui::panel_count(Tab::Dashboard, &state.layout),
+            ui::panel_count(Tab::Dashboard, &state.layouts),
             crate::ui::dashboard::PANELS.len() - 1
         );
     }

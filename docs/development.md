@@ -115,11 +115,13 @@ Read the method in the [Electrum protocol](https://electrum-protocol.readthedocs
 1. Create `src/ui/<source>/<name>.rs` with `TITLE` and `render(frame, area, …)`,
    where `<source>` is `system`, `bitcoin` or `electrum`, and declare it in
    `src/ui/<source>/mod.rs` (`src/ui/electrum.rs` for Electrum).
-2. Register it: its default place in `PANELS` (`src/ui/dashboard.rs`, on the
-   40x40 grid of `src/ui/gridset.rs`), a branch in `draw_panel`, its line in `src/config/dot.satoprc.example`,
+2. Register it: its default place on the 40x40 grid of `src/ui/gridset.rs`,
+   in `PANELS` (`src/ui/dashboard.rs`) or `CELLS` (`src/ui/electrum.rs`, with
+   its title in `TITLES`), a branch in `draw_panel`, its line in the
+   `[layout]` or `[layout.electrum]` section of `src/config/dot.satoprc.example`,
    its name in `NAMES` (`src/config/show.rs`), and its colors as `pub` constants
    listed in its `PALETTE`, added to `PALETTES` (`src/ui/colors.rs`), so
-   `--dev-colors` shows them. The dashboard tests check
+   `--dev-colors` shows them. The tests of the page check
    that the default layout has no gaps or overlaps. Arrows and `Enter` reach it
    with no other change (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
 3. Draw an empty `panel_block(TITLE)` until the data arrives, and the error in

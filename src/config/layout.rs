@@ -1,19 +1,23 @@
-//! The panels of the dashboard, on or off, and their place: the `[layout]`
-//! section of the configuration file.
+//! The panels of the pages drawn on the grid, on or off, and their place:
+//! the `[layout]` section of the configuration file for the dashboard, and
+//! `[layout.<page>]` for the other pages, such as `[layout.electrum]`.
 //!
 //! ```ini
 //! [layout]
 //! cpu = on 0 0 8 16
 //! ram = off 0 16 10 7
+//!
+//! [layout.electrum]
+//! fees = on 0 16 37 24
 //! ```
 //!
-//! Each key is the name of a panel, as `--show` takes it; its value is `on`
-//! or `off`, then row, column, height and width on the grid of the dashboard
-//! (see [`dashboard`]). Panels not written keep their default, on, unless
-//! a panel written in the file covers part of it: then they are off, so a
-//! layout written before a panel was added stays valid. The place
-//! of a panel that is off, and any cell no panel covers, stays empty; panels
-//! that are on must not overlap.
+//! Each key is the name of a panel of the page, its title in lowercase
+//! without spaces; its value is `on` or `off`, then row, column, height and
+//! width on the grid of the page (see [`gridset`]). Panels not written keep
+//! their default, on, unless a panel written in the section covers part of
+//! it: then they are off, so a layout written before a panel was added stays
+//! valid. The place of a panel that is off, and any cell no panel covers,
+//! stays empty; panels that are on must not overlap.
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
@@ -21,9 +25,39 @@ use serde::{Serialize, Serializer};
 use super::show::panel_name;
 use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::PANELS;
+use crate::ui::electrum;
 use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
+use crate::ui::menu::Tab;
 
-/// A panel of the dashboard, its cell on the grid and whether it is shown.
+/// The pages whose panels are placed on the grid, each with its section.
+pub const GRID_PAGES: [Tab; 2] = [Tab::Dashboard, Tab::Electrum];
+
+/// The default places of the panels of `tab`, in the order of its section;
+/// none for a page not on the grid.
+fn defaults(tab: Tab) -> &'static [Cell] {
+    match tab {
+        Tab::Dashboard => &PANELS,
+        Tab::Electrum => &electrum::CELLS,
+        Tab::Tor | Tab::Settings | Tab::About => &[],
+    }
+}
+
+/// The name of the section of `tab` in the file, without brackets:
+/// `layout` for the dashboard, `layout.electrum` for the Electrum page.
+pub fn section(tab: Tab) -> String {
+    match tab {
+        Tab::Dashboard => "layout".to_owned(),
+        _ => format!("layout.{}", tab.name()),
+    }
+}
+
+/// The page of the section called `name`, such as `layout.electrum`; `None`
+/// when no page on the grid has it.
+pub fn section_page(name: &str) -> Option<Tab> {
+    GRID_PAGES.into_iter().find(|&tab| section(tab) == name)
+}
+
+/// A panel of a page, its cell on the grid and whether it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot {
     pub cell: Cell,
@@ -31,7 +65,7 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// The value of the panel in `[layout]`: `on 0 0 8 16`.
+    /// The value of the panel in its section: `on 0 0 8 16`.
     pub fn value(&self) -> String {
         let Cell {
             row,
@@ -45,23 +79,31 @@ impl Slot {
     }
 }
 
-/// Every panel of the dashboard, in the order of [`PANELS`].
+/// Every panel of a page on the grid, in the order of its defaults.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
-    slots: [Slot; PANELS.len()],
-}
-
-impl Default for Layout {
-    /// The cells of [`PANELS`], every panel on.
-    fn default() -> Self {
-        Self {
-            slots: PANELS.map(|cell| Slot { cell, on: true }),
-        }
-    }
+    tab: Tab,
+    slots: Vec<Slot>,
 }
 
 impl Layout {
-    /// Every panel, in the order of [`PANELS`]: the order of the file.
+    /// The default places of the panels of `tab`, every panel on.
+    pub fn new(tab: Tab) -> Self {
+        Self {
+            tab,
+            slots: defaults(tab)
+                .iter()
+                .map(|&cell| Slot { cell, on: true })
+                .collect(),
+        }
+    }
+
+    /// The page of the layout.
+    pub fn tab(&self) -> Tab {
+        self.tab
+    }
+
+    /// Every panel, in the order of the defaults: the order of the file.
     pub fn slots(&self) -> &[Slot] {
         &self.slots
     }
@@ -78,14 +120,14 @@ impl Layout {
         self.slots.iter().any(|s| s.on && s.cell.title == title)
     }
 
-    /// Whether this is the layout of [`PANELS`], every panel on.
+    /// Whether this is the default layout of its page, every panel on.
     #[cfg(test)]
     pub fn is_default(&self) -> bool {
-        *self == Self::default()
+        *self == Self::new(self.tab)
     }
 }
 
-/// As a map from the name of each panel to its value in `[layout]`.
+/// As a map from the name of each panel to its value in the section.
 impl Serialize for Layout {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(self.slots.len()))?;
@@ -96,11 +138,78 @@ impl Serialize for Layout {
     }
 }
 
-/// Builds the layout from the `(key, value)` entries of the `[layout]`
+/// The layout of every page on the grid, in the order of [`GRID_PAGES`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layouts {
+    layouts: [Layout; GRID_PAGES.len()],
+}
+
+impl Default for Layouts {
+    /// The default layout of every page.
+    fn default() -> Self {
+        Self {
+            layouts: GRID_PAGES.map(Layout::new),
+        }
+    }
+}
+
+impl Layouts {
+    /// The default layouts with `layouts` in place, a later one of a page
+    /// replacing an earlier one.
+    pub fn with(layouts: &[Layout]) -> Self {
+        let mut all = Self::default();
+        for layout in layouts {
+            all.set(layout.clone());
+        }
+        all
+    }
+
+    /// The layout of `tab`; `None` for a page not on the grid.
+    pub fn of(&self, tab: Tab) -> Option<&Layout> {
+        self.layouts.iter().find(|l| l.tab == tab)
+    }
+
+    /// The layout of the dashboard.
+    pub fn dashboard(&self) -> &Layout {
+        &self.layouts[0]
+    }
+
+    /// The layout of the Electrum page.
+    pub fn electrum(&self) -> &Layout {
+        &self.layouts[1]
+    }
+
+    /// Every layout, in the order of [`GRID_PAGES`].
+    pub fn all(&self) -> &[Layout] {
+        &self.layouts
+    }
+
+    /// Puts `layout` in place of the one of its page.
+    pub fn set(&mut self, layout: Layout) {
+        if let Some(slot) = self.layouts.iter_mut().find(|l| l.tab == layout.tab) {
+            *slot = layout;
+        }
+    }
+}
+
+/// As a map from the name of each section to its layout: `layout`,
+/// `layout.electrum`.
+impl Serialize for Layouts {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.layouts.len()))?;
+        for layout in &self.layouts {
+            map.serialize_entry(&section(layout.tab), layout)?;
+        }
+        map.end()
+    }
+}
+
+/// Builds the layout of `tab` from the `(key, value)` entries of its
 /// section, in the order of the file: a repeated key keeps its last value.
 /// `source` says where they come from, such as `in /home/u/.satoprc`.
-pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, ConfigError> {
-    let mut layout = Layout::default();
+pub fn parse(tab: Tab, entries: &[(String, String)], source: &str) -> Result<Layout, ConfigError> {
+    let section = section(tab);
+    let mut layout = Layout::new(tab);
     let mut written = Vec::new();
     for (key, value) in entries {
         let name = key.trim().to_lowercase();
@@ -109,15 +218,15 @@ pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, Confi
             .iter_mut()
             .find(|s| panel_name(s.cell.title) == name)
         else {
-            let names: Vec<String> = PANELS.iter().map(|c| panel_name(c.title)).collect();
+            let names: Vec<String> = defaults(tab).iter().map(|c| panel_name(c.title)).collect();
             return Err(invalid(
-                "[layout] key",
+                &format!("[{section}] key"),
                 key,
                 source,
                 &format!("expected one of {}", names.join(", ")),
             ));
         };
-        *slot = parse_slot(slot.cell.title, &name, value, source)?;
+        *slot = parse_slot(&section, slot.cell.title, &name, value, source)?;
         written.push(slot.cell.title);
     }
     let written_on: Vec<Cell> = layout
@@ -133,18 +242,19 @@ pub fn parse(entries: &[(String, String)], source: &str) -> Result<Layout, Confi
             slot.on = false;
         }
     }
-    check_overlaps(&layout, source)?;
+    check_overlaps(&section, &layout, source)?;
     Ok(layout)
 }
 
-/// The panel titled `title`, called `name` in the file, from its `value`.
+/// The panel titled `title`, called `name` in `section`, from its `value`.
 fn parse_slot(
+    section: &str,
     title: &'static str,
     name: &str,
     value: &str,
     source: &str,
 ) -> Result<Slot, ConfigError> {
-    let key = format!("layout {name}");
+    let key = format!("{section} {name}");
     let error = |expected: &str| invalid(&key, value, source, expected);
     let parts: Vec<&str> = value.split_whitespace().collect();
     let numbers: Option<Vec<u16>> = parts.iter().skip(1).map(|p| p.parse().ok()).collect();
@@ -181,13 +291,13 @@ fn parse_slot(
 
 /// An error if two panels that are on share a cell of the grid, naming the
 /// first cell they share.
-fn check_overlaps(layout: &Layout, source: &str) -> Result<(), ConfigError> {
+fn check_overlaps(section: &str, layout: &Layout, source: &str) -> Result<(), ConfigError> {
     let cells = layout.on_cells();
     for (i, a) in cells.iter().enumerate() {
         for b in &cells[i + 1..] {
             if let Some((row, col)) = overlap(a, b) {
                 return Err(ConfigError::new(format!(
-                    "invalid layout {source}: {} and {} overlap at row {row} column {col}",
+                    "invalid {section} {source}: {} and {} overlap at row {row} column {col}",
                     panel_name(a.title),
                     panel_name(b.title)
                 )));
@@ -217,11 +327,13 @@ mod tests {
     }
 
     fn parse_ok(entries: &[(&str, &str)]) -> Layout {
-        parse(&owned(entries), "in f").expect("valid [layout]")
+        parse(Tab::Dashboard, &owned(entries), "in f").expect("valid [layout]")
     }
 
     fn err(entries: &[(&str, &str)]) -> String {
-        parse(&owned(entries), "in f").unwrap_err().to_string()
+        parse(Tab::Dashboard, &owned(entries), "in f")
+            .unwrap_err()
+            .to_string()
     }
 
     fn names(layout: &Layout) -> Vec<String> {
@@ -234,7 +346,7 @@ mod tests {
 
     #[test]
     fn the_default_is_every_panel_on() {
-        let layout = Layout::default();
+        let layout = Layout::new(Tab::Dashboard);
         assert!(layout.is_default());
         assert_eq!(parse_ok(&[]), layout);
         // Every panel on; their reading order is checked with the dashboard.
@@ -243,12 +355,15 @@ mod tests {
 
     #[test]
     fn the_default_written_back_gives_the_default() {
-        let entries: Vec<(String, String)> = Layout::default()
+        let entries: Vec<(String, String)> = Layout::new(Tab::Dashboard)
             .slots
             .iter()
             .map(|s| (panel_name(s.cell.title), s.value()))
             .collect();
-        assert_eq!(parse(&entries, "in f").unwrap(), Layout::default());
+        assert_eq!(
+            parse(Tab::Dashboard, &entries, "in f").unwrap(),
+            Layout::new(Tab::Dashboard)
+        );
     }
 
     #[test]
@@ -295,7 +410,7 @@ mod tests {
                 (panel_name(c.title), on.value())
             })
             .collect();
-        let layout = parse(&entries, "in f").unwrap();
+        let layout = parse(Tab::Dashboard, &entries, "in f").unwrap();
         assert!(layout.on_cells().is_empty());
     }
 
@@ -367,9 +482,85 @@ mod tests {
 
     #[test]
     fn serialized_as_in_the_file() {
-        let json = serde_json::to_value(Layout::default()).unwrap();
+        let json = serde_json::to_value(Layout::new(Tab::Dashboard)).unwrap();
         assert_eq!(json["cpu"], "on 0 0 8 16");
         assert_eq!(json["nodeaddress"], "on 37 12 3 28");
         assert_eq!(json.as_object().unwrap().len(), PANELS.len());
+        // Every page under the name of its section.
+        let json = serde_json::to_value(Layouts::default()).unwrap();
+        assert_eq!(json["layout"]["cpu"], "on 0 0 8 16");
+        assert_eq!(json["layout.electrum"]["chaintip"], "on 0 0 8 16");
+        assert_eq!(json.as_object().unwrap().len(), GRID_PAGES.len());
+    }
+
+    #[test]
+    fn each_page_on_the_grid_has_its_section() {
+        assert_eq!(section(Tab::Dashboard), "layout");
+        assert_eq!(section(Tab::Electrum), "layout.electrum");
+        assert_eq!(section_page("layout.electrum"), Some(Tab::Electrum));
+        assert_eq!(section_page("layout"), Some(Tab::Dashboard));
+        for name in ["layout.dashboard", "layout.tor", "layout.settings", "pages"] {
+            assert_eq!(section_page(name), None, "{name}");
+        }
+        let layouts = Layouts::default();
+        for tab in GRID_PAGES {
+            assert_eq!(layouts.of(tab).map(Layout::tab), Some(tab));
+        }
+        assert_eq!(layouts.dashboard().tab(), Tab::Dashboard);
+        assert_eq!(layouts.electrum().tab(), Tab::Electrum);
+        assert!(layouts.of(Tab::Settings).is_none());
+    }
+
+    #[test]
+    fn the_electrum_page_has_its_own_layout() {
+        let electrum = |entries: &[(&str, &str)]| {
+            parse(Tab::Electrum, &owned(entries), "in f").map(|l| {
+                l.on_cells()
+                    .iter()
+                    .map(|c| panel_name(c.title))
+                    .collect::<Vec<_>>()
+            })
+        };
+        // The defaults, in reading order of the grid.
+        assert_eq!(
+            electrum(&[]).unwrap(),
+            ["chaintip", "fees", "server", "peers", "electrumaddress"]
+        );
+        // Fees down to the bottom row: Peers, not written, goes off.
+        assert_eq!(
+            electrum(&[("fees", "on 0 16 37 24")]).unwrap(),
+            ["chaintip", "fees", "server", "electrumaddress"]
+        );
+        // The names and the errors are those of the page and of its section.
+        assert_eq!(
+            electrum(&[("cpu", "on 0 0 8 16")]).unwrap_err().to_string(),
+            "invalid [layout.electrum] key 'cpu' in f: expected one of chaintip, server, \
+             fees, peers, electrumaddress"
+        );
+        assert_eq!(
+            electrum(&[("fees", "on 0 16 37")]).unwrap_err().to_string(),
+            "invalid layout.electrum fees 'on 0 16 37' in f: expected on|off row column \
+             height width"
+        );
+        assert_eq!(
+            electrum(&[("fees", "on 0 16 37 24"), ("peers", "on 18 16 19 24")])
+                .unwrap_err()
+                .to_string(),
+            "invalid layout.electrum in f: fees and peers overlap at row 18 column 16"
+        );
+    }
+
+    #[test]
+    fn a_layout_replaces_the_one_of_its_page() {
+        let mut layouts = Layouts::default();
+        let electrum = parse(
+            Tab::Electrum,
+            &owned(&[("peers", "off 18 16 19 24")]),
+            "in f",
+        )
+        .unwrap();
+        layouts.set(electrum.clone());
+        assert_eq!(layouts.electrum(), &electrum);
+        assert!(layouts.dashboard().is_default());
     }
 }

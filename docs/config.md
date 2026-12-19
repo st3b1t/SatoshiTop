@@ -7,8 +7,8 @@
 3. environment variables
 4. command-line options
 
-The pages of the menu and the layout of the dashboard are set only in the
-file, in its [`[pages]`](#pages) and [`[layout]`](#dashboard-layout) sections.
+The pages of the menu and the layout of each page on the grid are set only
+in the file, in its [`[pages]`](#pages), [`[layout]` and `[layout.electrum]`](#layouts) sections.
 
 Run `satop --help` for the short version of this page.
 The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
@@ -31,7 +31,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin and Electrum panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -71,12 +71,13 @@ Bitcoin Core utility [rpcauth.py](https://github.com/bitcoin/bitcoin/blob/master
 ## Electrum server
 
 The Electrum page (off by default, see [Pages](#pages)) shows the state of an
-Electrum server, such as Electrs or Fulcrum, read with the Electrum protocol:
+Electrum server, such as Fulcrum, read with the Electrum protocol:
 
 - `satop` connects to `electrumserver` over plain TCP, `50001` by default on
-  both servers. SSL ports (`50002`) and onion addresses are not supported.
-- The server must speak version 1.6 of the protocol: Electrs and Fulcrum
-  do; an older server closes the connection, and the page shows the error.
+  Fulcrum. SSL ports (`50002`) and onion addresses are not supported.
+- The server must speak version 1.6 of the protocol, as Fulcrum does.
+  Electrs speaks only version 1.4 and does not work: an older server closes
+  the connection, and the page shows the error.
 - The connection stays open: the server announces each new block at once,
   the other values are read again every `intervalrpc`. Each request waits up
   to `rpcclienttimeout`. When the connection drops, `satop` opens it again
@@ -160,12 +161,14 @@ Values are `on` or `off` (also `true`/`false`, `yes`/`no`, `1`/`0`). The menu
 keeps its order, and `←` `→` go only through the pages that are on. `--show`
 with a panel of a page that is off stops `satop` with an error.
 
-## Dashboard layout
+## Layouts
 
-The `[layout]` section turns the panels of the dashboard on or off and places
-them on a grid of 40 rows by 40 columns. Each line is a panel, named as for
-`--show` (see [Starting on a panel](ui.md#starting-on-a-panel)), then `on` or `off`, the row and column of its top left
-cell, its height and its width, in cells. These are the defaults:
+The dashboard and the Electrum page place their panels on a grid of 40 rows
+by 40 columns, each in its own section: `[layout]` for the dashboard,
+`[layout.electrum]` for the Electrum page. A section turns the panels of its
+page on or off and moves them. Each line is a panel, named by its title in
+lowercase without spaces, then `on` or `off`, the row and column of its top
+left cell, its height and its width, in cells. The defaults of the dashboard:
 
 ```ini
 [layout]
@@ -184,13 +187,30 @@ peers       = on 22 26 15 14
 nodeaddress = on 37 12 3  28
 ```
 
+The defaults of the Electrum page:
+
+```ini
+[layout.electrum]
+chaintip        = on 0  0  8  16
+server          = on 8  0  29 16
+fees            = on 0  16 18 24
+peers           = on 18 16 19 24
+electrumaddress = on 37 0  3  40
+```
+
+In both sections:
+
 - Only the panels to change need a line; the others keep their place, or
   are off when a panel written in the section covers part of it.
 - A panel that is off keeps the numbers written after `off`: `on` brings it
   back there. Its place, and any cell no panel covers, stays empty.
-- Panels that are on must not overlap.
+- Panels that are on must not overlap; panels of different pages never do.
 - The rows and columns of the grid share the screen, so a panel grows and
   shrinks with the terminal.
+- `↑` `↓` go through the panels that are on in reading order of the grid
+  (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
+- There is no section for the other pages: `[layout.tor]`, `[layout.settings]`
+  or any other `[layout.<name>]` stops `satop` with an error.
 
 For example, Cpu and Disks swapped and Ram off, its place left empty:
 
@@ -201,9 +221,18 @@ disks = on  0 0  8  16
 ram   = off 0 16 10 7
 ```
 
+On the Electrum page, Fees down to ElectrumAddress; Peers, under it and not
+written, is off:
+
+```ini
+[layout.electrum]
+fees = on 0 16 37 24
+```
+
 ### Rules of the sections
 
-- `[pages]` and `[layout]` go at the end of the file, after the options:
+- `[pages]`, `[layout]` and `[layout.electrum]` go at the end of the file,
+  after the options:
   every key after a `[section]` line belongs to that section.
 - They are set only in the file: there is no option or environment variable
   for them.
@@ -211,7 +240,7 @@ ram   = off 0 16 10 7
   error that names the file, as for the options. Unknown keys before the
   sections are ignored instead: in a section, a typo would turn off or move
   something without a word.
-- The [Settings](ui.md#settings) page shows both sections in its Pages and Layout panels; `--verbose` prints every page that is on and every panel with its line.
+- The [Settings](ui.md#settings) page shows the sections in its Pages, Layout and Layout.electrum panels; `--verbose` prints every page that is on and, under the name of each layout section, every panel with its line.
 
 ## Examples
 

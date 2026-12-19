@@ -47,7 +47,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell
 /// completion; a test keeps them equal to the names of [`all`].
-pub const NAMES: [&str; 25] = [
+pub const NAMES: [&str; 26] = [
     "dashboard",
     "cpu",
     "network",
@@ -72,6 +72,7 @@ pub const NAMES: [&str; 25] = [
     "options",
     "pages",
     "layout",
+    "layout.electrum",
     "about",
 ];
 
@@ -176,7 +177,7 @@ mod tests {
         );
         assert!(
             err.contains("electrum, electrum_chaintip, electrum_server, ")
-                && err.ends_with("settings, options, pages, layout, about"),
+                && err.ends_with("settings, options, pages, layout, layout.electrum, about"),
             "{err}"
         );
         // Electrum panels only with their prefix; Tor has nothing to show.
@@ -197,7 +198,7 @@ mod tests {
         for tab in Tab::ALL {
             assert_eq!(
                 panel_titles(tab).len(),
-                crate::ui::panel_count(tab, &crate::config::layout::Layout::default()),
+                crate::ui::panel_count(tab, &crate::config::layout::Layouts::default()),
                 "{tab:?}"
             );
         }

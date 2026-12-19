@@ -21,7 +21,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use crate::app::AppState;
-use crate::config::layout::Layout;
+use crate::config::layout::Layouts;
 use menu::Tab;
 
 /// Smallest terminal the application is drawn in: the menu row above the
@@ -166,13 +166,12 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
     }
 }
 
-/// How many panels the up and down arrows go through on `tab`: on the
-/// dashboard, the panels of `layout` that are on.
-pub fn panel_count(tab: Tab, layout: &Layout) -> usize {
+/// How many panels the up and down arrows go through on `tab`: on a page on
+/// the grid, the panels of its layout that are on.
+pub fn panel_count(tab: Tab, layouts: &Layouts) -> usize {
     match tab {
-        Tab::Dashboard => layout.on_cells().len(),
+        Tab::Dashboard | Tab::Electrum => layouts.of(tab).map_or(0, |l| l.on_cells().len()),
         Tab::Settings => settings::TITLES.len(),
-        Tab::Electrum => electrum::TITLES.len(),
         Tab::Tor | Tab::About => 0,
     }
 }
@@ -181,12 +180,12 @@ pub fn panel_count(tab: Tab, layout: &Layout) -> usize {
 /// down arrows go through them: [`panel_count`] of them.
 pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
     match tab {
-        Tab::Dashboard => dashboard::panel_rects(page, &state.layout)
+        Tab::Dashboard => dashboard::panel_rects(page, state.layouts.dashboard())
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
         Tab::Settings => settings::panel_rects(page, state).to_vec(),
-        Tab::Electrum => electrum::panel_rects(page)
+        Tab::Electrum => electrum::panel_rects(page, state.layouts.electrum())
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
@@ -196,12 +195,15 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
 
 /// The position of the panel titled `title` among the [`panels`] of `tab`,
 /// whose order does not depend on the size; `None` for a panel that is off
-/// in `layout`.
-pub fn panel_index(tab: Tab, title: &str, layout: &Layout) -> Option<usize> {
+/// in the layout of its page.
+pub fn panel_index(tab: Tab, title: &str, layouts: &Layouts) -> Option<usize> {
     match tab {
-        Tab::Dashboard => layout.on_cells().iter().position(|c| c.title == title),
+        Tab::Dashboard | Tab::Electrum => layouts
+            .of(tab)?
+            .on_cells()
+            .iter()
+            .position(|c| c.title == title),
         Tab::Settings => settings::TITLES.iter().position(|&t| t == title),
-        Tab::Electrum => electrum::TITLES.iter().position(|&t| t == title),
         Tab::Tor | Tab::About => None,
     }
 }
@@ -230,7 +232,8 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
 fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
     match state.tab {
         Tab::Dashboard => {
-            if let Some((title, _)) = dashboard::panel_rects(page, &state.layout).get(i) {
+            if let Some((title, _)) = dashboard::panel_rects(page, state.layouts.dashboard()).get(i)
+            {
                 dashboard::draw_panel(frame, title, page, state);
             }
         }
@@ -396,7 +399,7 @@ mod tests {
             let state = state_on(tab);
             assert_eq!(
                 panel_rects(tab, page, &state).len(),
-                panel_count(tab, &state.layout),
+                panel_count(tab, &state.layouts),
                 "{tab:?}"
             );
         }
@@ -406,7 +409,7 @@ mod tests {
     fn a_zoomed_panel_fills_the_page_alone() {
         let page = Rect::new(0, menu::HEIGHT, 100, 37 - menu::HEIGHT);
         let mut state = state_on(Tab::Dashboard);
-        let titles = dashboard::panel_rects(page, &state.layout);
+        let titles = dashboard::panel_rects(page, state.layouts.dashboard());
         state.focus = Some(9);
         state.zoomed = true;
         assert_eq!(titles[9].0, "Mempool");
@@ -434,8 +437,8 @@ mod tests {
 
     #[test]
     fn every_panel_zoomed_at_any_size_does_not_panic() {
-        for tab in [Tab::Dashboard, Tab::Settings] {
-            for i in 0..panel_count(tab, &Layout::default()) {
+        for tab in [Tab::Dashboard, Tab::Electrum, Tab::Settings] {
+            for i in 0..panel_count(tab, &Layouts::default()) {
                 let mut state = state_on(tab);
                 state.focus = Some(i);
                 state.zoomed = true;

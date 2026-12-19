@@ -28,9 +28,19 @@ electrum = on
 | `192.168.1.10:50001`, `mynode.local:50001` | on another machine of the network, by address or name |
 | `[::1]:50001` | an IPv6 address, in brackets |
 
-`50001` is the TCP port of Electrs and Fulcrum on mainnet. The SSL port
+`50001` is the TCP port of Fulcrum on mainnet. The SSL port
 (`50002`) and onion addresses do not work. The same value can be given with
 `--electrumserver` or `ELECTRUMSERVER`; the details are in [Electrum server](config.md#electrum-server).
+
+To start on the Electrum page with a server on another machine of the
+network, with the page on in `[pages]`:
+
+```sh
+satop --electrumserver=192.168.1.10:50001 --show electrum
+```
+
+With the page off, `satop` stops with the error
+`invalid show 'electrum' from command line: the electrum page is off in [pages]`.
 
 ## Panels
 
@@ -38,7 +48,8 @@ Five panels. Before the first answer of the server they are empty, except
 for the address in ElectrumAddress; when the server cannot be reached, Server
 shows the error in red, such as
 `Connection error: 127.0.0.1:50001 Connection refused`, and the others stay
-as they are before the first answer until it answers again.
+as they are before the first answer until it answers again. The places below
+are the defaults: the `[layout.electrum]` section turns the panels on or off and moves them (see [Layouts](config.md#layouts)).
 
 - **ChainTip**, top left: the height of the server and of Bitcoin Core,
   whether the server is in sync (`in sync`, `1 block behind`), and the time
