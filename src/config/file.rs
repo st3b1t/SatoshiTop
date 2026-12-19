@@ -35,6 +35,7 @@ pub struct FileValues {
     pub tty: Option<PathBuf>,
     pub show: Option<Show>,
     pub hideshortcuts: Option<bool>,
+    pub nocolor: Option<bool>,
     pub verbose: Option<bool>,
     /// The `[pages]` section, when the file has one.
     pub pages: Option<Pages>,
@@ -111,6 +112,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         show: get("show").map(|v| parse_show(&v, &source())).transpose()?,
         hideshortcuts: get("hideshortcuts")
             .map(|v| parse_bool("hideshortcuts", &v, &source()))
+            .transpose()?,
+        nocolor: get("nocolor")
+            .map(|v| parse_bool("nocolor", &v, &source()))
             .transpose()?,
         verbose: get("verbose")
             .map(|v| parse_bool("verbose", &v, &source()))
@@ -280,6 +284,7 @@ mod tests {
         assert_eq!(values.intervalredraw, Some(60000));
         assert_eq!(values.maxiterations, Some(10));
         assert_eq!(values.hideshortcuts, Some(false));
+        assert_eq!(values.nocolor, Some(false));
         assert_eq!(values.verbose, Some(false));
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
         assert_eq!(
@@ -423,6 +428,8 @@ mod tests {
         assert!(parse("verbose=maybe\n", Path::new("f")).is_err());
         assert!(parse("hideshortcuts=maybe\n", Path::new("f")).is_err());
         assert_eq!(parse_ok("hideshortcuts=off\n").hideshortcuts, Some(false));
+        assert_eq!(parse_ok("nocolor=on\n").nocolor, Some(true));
+        assert!(parse("nocolor=maybe\n", Path::new("f")).is_err());
         let err = parse("show=server\n", Path::new("f")).unwrap_err();
         assert_eq!(
             err.to_string(),

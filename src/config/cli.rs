@@ -136,6 +136,21 @@ pub struct Cli {
     )]
     pub hideshortcuts: Option<bool>,
 
+    /// Use a monochrome color scheme; with the output in a file, write the last screen as plain
+    /// text; also accepts --nocolor=true|false
+    #[arg(
+        short = 'c',
+        long,
+        env = "NOCOLOR",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true",
+        value_parser = BoolValues,
+        value_hint = ValueHint::Other
+    )]
+    pub nocolor: Option<bool>,
+
     /// Verbose mode on; also accepts --verbose=true|false
     #[arg(
         short = 'v',
@@ -162,6 +177,11 @@ pub struct Cli {
     /// from the command line; set by [`Cli::parse_with_sources`].
     #[arg(skip)]
     pub from_env: Vec<&'static str>,
+
+    /// Whether `NO_COLOR` (no-color.org) is set and not empty: monochrome unless `nocolor` says
+    /// otherwise; set by [`Cli::parse_with_sources`].
+    #[arg(skip)]
+    pub no_color: bool,
 }
 
 /// Checks `--electrumserver` as the file does, with clap's error.
@@ -174,7 +194,9 @@ impl Cli {
     /// Parses the arguments of the process like `Cli::parse`, and notes which options were read
     /// from the environment.
     pub fn parse_with_sources() -> Self {
-        Self::from_matches(&Self::command().get_matches())
+        let mut cli = Self::from_matches(&Self::command().get_matches());
+        cli.no_color = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
+        cli
     }
 
     /// The options in `matches`, with those read from the environment noted in [`Cli::from_env`].
@@ -342,6 +364,16 @@ mod tests {
     }
 
     #[test]
+    fn nocolor_accepts_an_optional_boolean() {
+        let nocolor = |args: &[&str]| parse(args).unwrap().nocolor;
+        assert_eq!(nocolor(&["-c"]), Some(true));
+        assert_eq!(nocolor(&["--nocolor"]), Some(true));
+        assert_eq!(nocolor(&["--nocolor=false"]), Some(false));
+        assert_eq!(nocolor(&["-c", "-n", "1"]), Some(true));
+        assert!(parse(&["--nocolor=maybe"]).is_err());
+    }
+
+    #[test]
     fn short_flags() {
         assert_eq!(parse(&["-?"]).unwrap_err().kind(), ErrorKind::DisplayHelp);
         assert_eq!(
@@ -407,6 +439,7 @@ mod tests {
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
             "--hideshortcuts",
+            "-c, --nocolor",
             "-v, --verbose",
             "-?, --help",
             "-V, --version",
@@ -428,6 +461,7 @@ mod tests {
             "MAXITERATIONS",
             "TTY",
             "HIDESHORTCUTS",
+            "NOCOLOR",
             "VERBOSE",
         ] {
             assert!(help.contains(&format!("[env: {env}")), "missing env {env}");

@@ -11,6 +11,7 @@ pub mod gridset;
 pub mod menu;
 pub mod settings;
 pub mod system;
+pub mod text;
 pub mod widgets;
 
 use ratatui::Frame;
@@ -149,11 +150,15 @@ pub fn too_small_message(area: Rect) -> [String; 2] {
 }
 
 /// Draws the whole screen: the menu on the first row, the selected page below. On the Linux
-/// console, glyphs its font lacks are then replaced.
+/// console, glyphs its font lacks are then replaced; with `--nocolor`, colors and modifiers are
+/// removed.
 pub fn draw(frame: &mut Frame, state: &AppState) {
     draw_screen(frame, state);
     if state.linux_console {
         console::fit_to_console(frame.buffer_mut());
+    }
+    if state.nocolor {
+        text::monochrome(frame.buffer_mut());
     }
 }
 

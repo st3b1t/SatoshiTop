@@ -261,3 +261,51 @@ TERM=linux satop --dev-colors /dev/tty1    # the console
 ```
 
 ![satop --dev-colors](images/colors.png)
+
+On a display without colors, such as e-paper or an LCD, start `satop` with `-c` (see [Options](config.md#options)):
+it draws in the default colors of the terminal only, with no bold or reverse.
+
+![satop -c](images/satoshitop-v3.0.9-monochrome.gif)
+
+With the output in a file, `satop -c -n 1 > satop.txt` writes the screen as plain text (see [Capturing the screen](config.md#capturing-the-screen)):
+
+```text
+ SatoshiTop v3.0.9  Electrum  Settings  About                                                     ←→ tabs  ↑↓ panels  enter +  esc -  q quit
+┌Cpu (4 cores)─────────────────────────────────────────┐┌Ram(10.6GB/17.2GB)────┐┌Disks (681.7GB/2.0TB)─────────────────────────────────────┐
+│100 ┤                                                •││100 ┤                 ││        /dev/sda1 ┤29%████████                            │
+│    │                                                •││    │                 ││                / └┬───────────┬───────────┬────────────┬─│
+│    │                                                 ││    │                 ││                  0GB        10GB        20GB         30GB│
+│    │                                                 ││ 50 ┤  ████████       ││                                                          │
+│  0 ┤                                                 ││    │  ████████       ││        /dev/sda2 ┤67%███████████████████████             │
+└──────────────────────────────────────────────────────┘│    │  ████████       ││/media/Blockchain └┬──────────────────┬───────────────────│
+┌Network (eth0, hostname: minibolt)────────────────────┐│  0 ┤  ███61%██ █6%█  ││                  0GB              1000GB           2000GB│
+│In: 0.00 B/s Tot: 1.0TB                               │└──────────────────────┘└──────────────────────────────────────────────────────────┘
+│                                                      │┌Temperature (CPU pkg)────────────┐┌Processes (17, 5 users)────────────────────────┐
+│                                                      ││        _   _   _         max 60C││%CPU %Ram User     Command                     │
+│Out: 0.00 B/s Tot: 160.5GB                            ││       │_  │ │ │                 ││96.3 0.0  electrum init                        │
+│                                                      ││        _│ │_│ │_         min 50C││81.6 0.0  electrum nvme-reset-wq               │
+└──────────────────────────────────────────────────────┘└─────────────────────────────────┘│29.5 0.0  bitcoin  bitcoin                     │
+┌NodeInfo (chain: main)──────────────────┐┌Fees (Estimate Priority)───────────────────────┐│28.9 0.0  root     irq/163:queue_3             │
+│Status: Syncing 3%                      ││              Low        Medium     High       ││27.4 0.0  root     irq/166-iwlwifi:queue_6     │
+│UpTime: 8D 10h 6m 11/12/26              ││              ██████████ ██████████ ██████████ ││26.1 0.0  electrum cryptd                      │
+│UserAgent: Satoshi:22.0.0               ││              ██████████ ██████████ ██████████ ││25.8 0.0  electrum nvme-wq                     │
+│minrelaytxfee: 1 SvB                    ││              ██████████ ██████████ ██████████ ││25.4 0.0  root     irq/164-system:queue_4      │
+│mempoolfullrbf: off           Pruned: no││   ██15 SvB██ ██41 SvB██ ██38 SvB██ ██44 SvB██ │└───────────────────────────────────────────────┘
+│                                        ││      Slow       1hour      1hour      20min   │┌Peers (20 connected, 9 in 11 out)──────────────┐
+└────────────────────────────────────────┘└───────────────────────────────────────────────┘│Type  UserAgent      Address                   │
+┌Mempool (295.7MB/300.0MB)───────────────┐┌Blocks (size on disk: 556.7GB)─────────────────┐│out   Satoshi:22.0.0 3qzn65cgxionqbmihrgh25l...│
+│Unconfirmed: 70853 TXs                  ││Difficulty: 52.35T                             ││out   Satoshi:25.0.0 blxa63ds5hxdh7ebnqyyiss...│
+│Unbroadcast: 0 TXs                      ││                                    ██████████ ││out   Satoshi:25.0.0 wf5ivjb7yczwbqgh5bemwnj...│
+│Min: 7 SvB, Tot: 8.0 BTC                ││                                    ██████████ ││out   Satoshi:24.0.1 z6rjobanyzl7f3hkwhhdtzw...│
+│Avg: 10 SvB                             ││                                    ██████████ ││out   Satoshi:0.21.0 ddwrfz5inomec6ccvr2nwrb...│
+│                                        ││   ██████████ ██████████ ██████████ ██████████ ││out   Satoshi:23.0.0 ycxok464w3jifwucwm7giht...│
+│99%████████████████████████████████████ ││   ██████████ ██████████ ██████████ ██████████ ││out   Satoshi:24.0.1 g4vpenb2c7upeqcnmlvlofu...│
+│┬───────────────────┬──────────────────┬││   ███1.4MB██ ███1.4MB██ ███1.4MB██ ███2.4MB██ ││out   Satoshi:0.21.0 satoshitop4uir46yp2csxh...│
+│0MB               150MB            300MB││   ██5328tx██ ██5288tx██ ██4216tx██ ██2823tx██ ││in    Satoshi:24.1.0 127.0.0.1:56150           │
+└────────────────────────────────────────┘│   ███9m29s██ ███6m45s██ ███6m14s██ ███1m27s██ ││in    Satoshi:25.0.0 127.0.0.1:56468           │
+┌SysInfo (Debian 12 Bookworm)────────────┐│     978655     978654     978653     978652   ││in    Satoshi:23.0.0 127.0.0.1:56142           │
+│Kernel: 6.1.0-18              28/11/2026│└───────────────────────────────────────────────┘└───────────────────────────────────────────────┘
+│Tor: 0.4.8.10  SSH: 9.2p1               │┌NodeAddress (tor, total: ↓29.1GB ↑87.3GB)───────────────────────────────────────────────────────┐
+│glibc: 2.36  OpenSSL: 3.0.15            ││satoshitopm72cepqoa2l54adxtg3qwdd7ci6oddzcco5yjqd7mrdwqk.onion:8333                             │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────────────┘
+```

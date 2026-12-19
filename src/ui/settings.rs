@@ -333,6 +333,7 @@ mod tests {
                 row("tty", "-", "default"),
                 row("show", "-", "default"),
                 row("hideshortcuts", "false", "default"),
+                row("nocolor", "false", "default"),
                 row("verbose", "false", "default"),
             ]
         );
@@ -405,12 +406,13 @@ mod tests {
         assert!(lines[12].starts_with("│intervalredraw "), "{text}");
         assert!(lines[13].starts_with("│maxiterations "), "{text}");
         assert!(lines[16].starts_with("│hideshortcuts "), "{text}");
-        assert!(lines[17].starts_with("│verbose "), "{text}");
-        assert!(lines[18].starts_with('└'), "{text}");
+        assert!(lines[17].starts_with("│nocolor "), "{text}");
+        assert!(lines[18].starts_with("│verbose "), "{text}");
+        assert!(lines[19].starts_with('└'), "{text}");
         // Pages at its right, the two layouts below them.
         assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        assert!(lines[19].starts_with("┌Layout (default)"), "{text}");
-        assert!(lines[19].contains("┐┌Layout.electrum (default)"), "{text}");
+        assert!(lines[20].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[20].contains("┐┌Layout.electrum (default)"), "{text}");
     }
 
     #[test]

@@ -99,10 +99,10 @@ satop --show mempool
 
 The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel).
 
-To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or in a file:
+To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or, with `-c`, writes it to a file as plain text:
 
 ```sh
-satop -n 1 > satop.txt     # show it again with: cat satop.txt
+satop -c -n 1 > satop.txt     # plain text, for any editor
 ```
 
 See [Capturing the screen](docs/config.md#capturing-the-screen) for the iterations, cron and more examples.

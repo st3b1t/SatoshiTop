@@ -52,6 +52,11 @@
 ## Hide the key shortcuts on the right of the menu (HIDESHORTCUTS)
 #hideshortcuts=false
 #
+## Monochrome, also for e-paper or LCD screens without colors; with the output in
+## a file, the last screen as plain text (NOCOLOR, or NO_COLOR, which this file
+## overrides)
+#nocolor=false
+#
 ## Print the final configuration as JSON on stderr at start (VERBOSE)
 #verbose=false
 #

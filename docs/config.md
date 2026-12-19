@@ -34,6 +34,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
 | `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
+| `-c`, `--nocolor[=BOOL]` | `NOCOLOR` | `nocolor` | `false` | monochrome, as htop's `-C`, also for e-paper or LCD screens without colors; with the output in a file, the last screen written as plain text (see [Capturing the screen](#capturing-the-screen)). [`NO_COLOR`](https://no-color.org), when set and not empty, turns it on too, below the file and `NOCOLOR` |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
@@ -270,6 +271,9 @@ as the node answers, each of the others after the larger of `intervalsys` and `i
   too.
 - The standard output can go to a file: it gets the escape sequences of every frame drawn, so
   `cat` on a terminal at least as large shows the last screen again.
+- With `-c` (`--nocolor`) and the output in a file, the file gets only the last screen as plain
+  text, one line per row with the glyphs of the Linux console, readable in any editor. Without `-n`
+  it is written when `satop` quits, with `q` or a signal.
 - With no terminal at all, such as from cron, the screen is drawn at 100x37 and no key is read.
 - In `~/.satoprc` or in `MAXITERATIONS` it applies at every start, the systemd unit too: keep it
   on the command line.
@@ -282,11 +286,14 @@ satop -n 1
 satop -n 1 > satop.txt
 cat satop.txt
 
+# Plain text, to open in any editor
+satop -c -n 1 > satop.txt
+
 # Only the Mempool panel, filling the screen
 satop -n 1 --show mempool > mempool.txt
 
 # Every ten minutes from cron, drawn at 100x37
-*/10 * * * * satop -n 1 > /tmp/satop.txt 2>&1
+*/10 * * * * satop -c -n 1 > /tmp/satop.txt 2>&1
 ```
 
 ## Bitcoin Core RPC Configuration

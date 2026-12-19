@@ -6,7 +6,7 @@
 //! separate task, so a slow node never blocks keys or redraws. The Electrum server has a task of
 //! its own, which keeps the connection and forwards the new chain tips it announces.
 
-use std::io;
+use std::io::{self, IsTerminal, Write};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -100,6 +100,8 @@ pub struct AppState {
     pub linux_console: bool,
     /// Whether the key shortcuts on the right of the menu are hidden.
     pub hideshortcuts: bool,
+    /// Monochrome: no colors nor modifiers.
+    pub nocolor: bool,
 }
 
 impl AppState {
@@ -129,6 +131,7 @@ impl AppState {
             }),
             linux_console: false,
             hideshortcuts: config.hideshortcuts,
+            nocolor: config.nocolor,
         }
     }
 
@@ -342,6 +345,9 @@ pub fn run(config: Config) -> io::Result<()> {
     let keep = config.maxiterations.is_some();
     runtime.block_on(async {
         match &config.tty {
+            // Monochrome with the output in a file: drawn in memory, the last screen written as
+            // plain text at the end.
+            None if config.nocolor && !io::stdout().is_terminal() => run_as_text(&config).await,
             // No terminal to draw on, such as from cron or a service: with an end in sight, draw
             // on the standard output anyway, at a fixed size and without keys.
             None if keep && !has_terminal() => {
@@ -380,6 +386,31 @@ pub fn run(config: Config) -> io::Result<()> {
             }
         }
     })
+}
+
+/// Runs the dashboard drawn in memory, with the glyphs of the Linux console, and writes its last
+/// screen as plain text on the standard output: nothing else goes there. The size and the keys come
+/// from the controlling terminal; without one, [`ui::device::DETACHED_SIZE`] and no keys.
+async fn run_as_text(config: &Config) -> io::Result<()> {
+    let keys = has_terminal();
+    let (width, height) = if keys {
+        crossterm::terminal::size()?
+    } else {
+        ui::device::DETACHED_SIZE
+    };
+    if keys {
+        restore_on_panic();
+        crossterm::terminal::enable_raw_mode()?;
+    }
+    let mut terminal = Terminal::new(ui::text::TextBackend::new(width, height))?;
+    let result = event_loop(&mut terminal, config, true, keys).await;
+    if keys {
+        crossterm::terminal::disable_raw_mode()?;
+    }
+    let mut stdout = io::stdout();
+    stdout.write_all(ui::text::plain_text(terminal.backend().buffer()).as_bytes())?;
+    stdout.flush()?;
+    result
 }
 
 /// Whether `satop` has a controlling terminal, where crossterm reads the size and the keys.
@@ -450,7 +481,6 @@ fn leave_in_place<B: Backend<Error = io::Error>>(terminal: &mut Terminal<B>) -> 
     let bottom = terminal.size()?.height.saturating_sub(1);
     terminal.set_cursor_position((0, bottom))?;
     terminal.show_cursor()?;
-    use std::io::Write;
     let mut stdout = io::stdout();
     stdout.write_all(b"\r\n")?;
     stdout.flush()

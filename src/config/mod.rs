@@ -83,6 +83,8 @@ pub struct Config {
     pub show: Option<Show>,
     /// Whether the key shortcuts on the right of the menu are hidden.
     pub hideshortcuts: bool,
+    /// Monochrome; with the output in a file, the last screen written as plain text.
+    pub nocolor: bool,
     pub verbose: bool,
     /// The pages in the menu: the `[pages]` section of the file, or the default.
     pub pages: Pages,
@@ -101,7 +103,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 15] = [
+pub const OPTIONS: [&str; 16] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -116,6 +118,7 @@ pub const OPTIONS: [&str; 15] = [
     "tty",
     "show",
     "hideshortcuts",
+    "nocolor",
     "verbose",
 ];
 
@@ -185,10 +188,16 @@ impl Config {
             (cli.tty.is_some(), file.tty.is_some()),
             (cli.show.is_some(), file.show.is_some()),
             (cli.hideshortcuts.is_some(), file.hideshortcuts.is_some()),
+            (cli.nocolor.is_some(), file.nocolor.is_some()),
             (cli.verbose.is_some(), file.verbose.is_some()),
         ];
-        let sources =
+        let mut sources: [Source; OPTIONS.len()] =
             std::array::from_fn(|i| Source::of(set[i], cli.from_env.contains(&OPTIONS[i])));
+        // `NO_COLOR` comes below the file and `nocolor` (no-color.org).
+        let no_color = cli.no_color && cli.nocolor.is_none() && file.nocolor.is_none();
+        if no_color && let Some(i) = OPTIONS.iter().position(|&o| o == "nocolor") {
+            sources[i] = Source::Environment;
+        }
         Self {
             conf,
             file: loaded,
@@ -226,6 +235,7 @@ impl Config {
             tty: cli.tty.clone().or(file.tty),
             show: cli.show.or(file.show),
             hideshortcuts: cli.hideshortcuts.or(file.hideshortcuts).unwrap_or(false),
+            nocolor: cli.nocolor.or(file.nocolor).unwrap_or(cli.no_color),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
             pages: file.pages.unwrap_or_default(),
             layouts: Layouts::with(&file.layouts),
@@ -258,6 +268,7 @@ impl Config {
             path(&self.tty),
             self.show.map_or_else(unset, |s| s.to_string()),
             self.hideshortcuts.to_string(),
+            self.nocolor.to_string(),
             self.verbose.to_string(),
         ];
         let conf = if self.file.is_some() {
@@ -593,7 +604,39 @@ mod tests {
         assert_eq!(config.tty, None);
         assert_eq!(config.maxiterations, None);
         assert!(!config.hideshortcuts);
+        assert!(!config.nocolor);
         assert!(!config.verbose);
+    }
+
+    #[test]
+    fn no_color_comes_below_the_file_and_nocolor() {
+        let source = |config: &Config| {
+            let setting = config
+                .settings()
+                .into_iter()
+                .find(|s| s.option == "nocolor");
+            setting.map(|s| (s.value, s.source)).unwrap()
+        };
+        let cli = Cli {
+            no_color: true,
+            ..Cli::default()
+        };
+        let config = Config::merge(&cli, None, home());
+        assert!(config.nocolor);
+        assert_eq!(source(&config), ("true".into(), Source::Environment));
+        // The file wins over NO_COLOR, nocolor over both.
+        let file = FileValues {
+            nocolor: Some(false),
+            ..FileValues::default()
+        };
+        let config = Config::merge(&cli, Some(&file), home());
+        assert!(!config.nocolor);
+        assert_eq!(source(&config), ("false".into(), Source::File));
+        let given = Cli {
+            nocolor: Some(true),
+            ..cli
+        };
+        assert!(Config::merge(&given, Some(&file), home()).nocolor);
     }
 
     #[test]

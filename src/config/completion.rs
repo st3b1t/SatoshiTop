@@ -90,6 +90,8 @@ mod tests {
             "-v",
             "--verbose",
             "--hideshortcuts",
+            "-c",
+            "--nocolor",
             "--rpcport",
             "--rpcuser",
         ] {
