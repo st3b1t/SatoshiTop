@@ -500,8 +500,8 @@ mod tests {
         );
         assert_eq!(title(TOR_LAYOUT_TITLE, tor), "Layout.tor (default)");
         let tor = layout_rows(state.layouts.tor());
-        assert_eq!(tor.len(), 5);
-        assert_eq!(tor[4][0], "onionservices");
+        assert_eq!(tor.len(), 6);
+        assert_eq!(tor[5][0], "streams");
     }
 
     #[test]
@@ -514,8 +514,8 @@ mod tests {
         // Half of the width each, side by side below Options; Layout.electrum below Layout.tor.
         // At 100x37 the last rows of Layout and Layout.electrum are cut: Enter shows them whole.
         assert_eq!(layout, Rect::new(0, options.bottom(), 50, 12));
-        assert_eq!(tor, Rect::new(50, options.bottom(), 50, 8));
-        assert_eq!(electrum, Rect::new(50, tor.bottom(), 50, 4));
+        assert_eq!(tor, Rect::new(50, options.bottom(), 50, 9));
+        assert_eq!(electrum, Rect::new(50, tor.bottom(), 50, 3));
         // Borders, header and the rows: 4 pages and 5 panels, whole.
         assert_eq!(pages.height, 7);
         assert!(layout.bottom() <= area.bottom() && electrum.bottom() == area.bottom());

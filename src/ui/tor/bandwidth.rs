@@ -9,14 +9,14 @@ use ratatui::widgets::Paragraph;
 use crate::tor::bandwidth::TorHistory;
 use crate::tor::snapshot::TorSnapshot;
 use crate::ui::panel_block;
-use crate::ui::system::network::sparkline;
+use crate::ui::system::network::{self, sparkline};
 use crate::util::human::human_bytes;
 
 pub const TITLE: &str = "Bandwidth";
-/// Colors of the bytes read and written: tor purple, the written ones lighter. Named colors, so
-/// they also work on a 16-color console.
-pub const IN_COLOR: Color = Color::Magenta;
-pub const OUT_COLOR: Color = Color::BrightMagenta;
+/// Colors of the bytes read and written: those of the traffic received and transmitted in the
+/// Network panel.
+pub const IN_COLOR: Color = network::RX_COLOR;
+pub const OUT_COLOR: Color = network::TX_COLOR;
 
 /// Panel title, with the limits of tor when known: `Bandwidth (limit 1.0GB/s, burst 1.0GB/s)`.
 pub fn title(snapshot: Option<&TorSnapshot>) -> String {

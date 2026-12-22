@@ -1,9 +1,9 @@
 //! Simulated tor for `FAKETOR`.
 //!
 //! It starts at the beginning of its bootstrap and goes through its phases, one per
-//! [`PHASE_TIME`], up to 100%; then it builds circuits, for itself and for its onion services, and
-//! reads and writes at changing rates. Its guards and onion services are made up, as on a MiniBolt
-//! node.
+//! [`PHASE_TIME`], up to 100%; then it builds circuits, for itself and for its onion services,
+//! carries the streams of a Bitcoin and a Lightning node, and reads and writes at changing rates.
+//! Its guards and onion services are made up, as on a MiniBolt node; its consensus is always fresh.
 
 use std::time::{Duration, Instant};
 
@@ -126,9 +126,16 @@ const SERVICES: [(&str, &[&str]); 3] = [
 const INTRO_CIRCUITS: usize = 3;
 /// Range of the general circuits, once bootstrapped.
 const GENERAL_CIRCUITS: (u64, u64) = (3, 9);
+/// Streams to Bitcoin peers on port 8333 and to Lightning peers on 9735, once bootstrapped.
+const STREAMS: [(u16, usize); 2] = [(8333, 8), (9735, 2)];
+/// How often the streams change.
+const STREAM_TIME: Duration = Duration::from_secs(10);
+/// The nickname of the torrc.
+const NICKNAME: &str = "satoshitop";
 
 /// A connection to the simulated tor.
 pub struct FakeTor {
+    seed: u64,
     rng: Rng,
     clock: Clock,
     /// Bytes read and written so far, and when they were last counted.
@@ -154,6 +161,7 @@ impl FakeTor {
             200_000_000 + rng.below(50_000_000),
         );
         Self {
+            seed,
             rng,
             counted: clock.elapsed(),
             clock,
@@ -234,6 +242,61 @@ impl FakeTor {
         lines.join("\n")
     }
 
+    /// `stream-status`: none before the bootstrap is done, then the peers of the nodes, a few
+    /// still connecting; the same for [`STREAM_TIME`].
+    fn streams(&self) -> String {
+        if !self.bootstrapped() {
+            return String::new();
+        }
+        let period = self.clock.elapsed().as_secs() / STREAM_TIME.as_secs();
+        let mut rng = Rng::new(self.seed ^ period.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let mut lines = Vec::new();
+        let mut id = 100;
+        for (port, count) in STREAMS {
+            for _ in 0..count {
+                id += 1;
+                let onion: String = (0..56)
+                    .map(|_| {
+                        char::from(b"abcdefghijklmnopqrstuvwxyz234567"[rng.below(32) as usize])
+                    })
+                    .collect();
+                let (status, circuit) = if rng.below(8) == 0 {
+                    ("SENTCONNECT", 11 + rng.below(3))
+                } else {
+                    ("SUCCEEDED", 11 + rng.below(3))
+                };
+                lines.push(format!("{id} {status} {circuit} {onion}.onion:{port}"));
+            }
+        }
+        lines.join("\n")
+    }
+
+    /// The times of the consensus and of tor, as `GETINFO` gives them: a consensus between 20 and
+    /// 50 minutes old, always fresh.
+    fn consensus(&self) -> Vec<String> {
+        let elapsed = self.clock.elapsed().as_secs();
+        let now = 10 * 3600 + elapsed % 3600;
+        let valid_after = now - (1200 + elapsed % 1800);
+        let time = |secs: u64, sep: char| {
+            format!(
+                "2026-12-22{sep}{:02}:{:02}:{:02}",
+                secs / 3600,
+                secs % 3600 / 60,
+                secs % 60
+            )
+        };
+        vec![
+            format!("consensus/valid-after={}", time(valid_after, ' ')),
+            format!("consensus/fresh-until={}", time(valid_after + 3600, ' ')),
+            format!(
+                "consensus/valid-until={}",
+                time(valid_after + 3 * 3600, ' ')
+            ),
+            format!("current-time/utc={}", time(now, 'T')),
+            "OK".to_owned(),
+        ]
+    }
+
     /// The reply to one command.
     fn answer(&mut self, command: &str) -> Answer {
         let bootstrapped = self.bootstrapped();
@@ -306,6 +369,21 @@ impl FakeTor {
                 }
                 let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
                 reply(&lines)
+            }
+            "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until \
+             current-time/utc" => {
+                let lines = self.consensus();
+                reply(&lines.iter().map(String::as_str).collect::<Vec<_>>())
+            }
+            "GETINFO net/listeners/socks" => {
+                reply(&["net/listeners/socks=\"127.0.0.1:9050\"", "OK"])
+            }
+            "GETCONF Nickname UseBridges" => {
+                reply(&[&format!("Nickname={NICKNAME}"), "UseBridges=0"])
+            }
+            "GETINFO stream-status" => {
+                let streams = self.streams();
+                reply(&[&format!("stream-status=\n{streams}"), "OK"])
             }
             _ => Err(RpcError::Rpc {
                 code: 510,

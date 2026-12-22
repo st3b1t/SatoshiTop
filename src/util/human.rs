@@ -120,6 +120,18 @@ pub fn human_date_long(unix_secs: u64) -> String {
     format!("{day:02}/{month:02}/{year:04}")
 }
 
+/// Days since the Unix epoch of a civil date in the proleptic Gregorian calendar: the inverse of
+/// [`civil_date`] (Howard Hinnant's days_from_civil). `month` is 1–12.
+pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = year - i64::from(month <= 2);
+    let era = year.div_euclid(400);
+    let year_of_era = year - era * 400;
+    let month_from_march = (month + 9) % 12;
+    let day_of_year = (153 * month_from_march + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
+}
+
 /// Day, month and year (UTC) of a time in seconds since the Unix epoch.
 fn civil_date(unix_secs: u64) -> (i64, i64, i64) {
     // Days to a civil date in the proleptic Gregorian calendar, on eras of 400 years starting in
@@ -269,6 +281,19 @@ mod tests {
         assert_eq!(human_date_long(0), "01/01/1970");
         assert_eq!(human_date_long(951_782_400), "29/02/2000");
         assert_eq!(human_date_long(1_798_761_600), "01/01/2027");
+    }
+
+    #[test]
+    fn days_from_civil_is_the_inverse_of_civil_date() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
+        for secs in [0, 951_782_400, 1_766_440_604, 4_107_542_400] {
+            let (day, month, year) = civil_date(secs);
+            assert_eq!(
+                days_from_civil(year, month, day),
+                (secs / SECS_PER_DAY as u64) as i64
+            );
+        }
     }
 
     #[test]

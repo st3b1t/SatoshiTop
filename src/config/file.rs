@@ -467,7 +467,7 @@ mod tests {
             "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
              ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
              peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, \
-             tor_onionservices, electrum, electrum_chaintip, electrum_server, electrum_fees, \
+             tor_onionservices, tor_streams, electrum, electrum_chaintip, electrum_server, electrum_fees, \
              electrum_peers, electrum_electrumaddress, settings, options, \
              pages, layout, layout.tor, layout.electrum, about"
         );

@@ -6,9 +6,13 @@
 
 use super::circuits::{Circuit, parse_circuits};
 use super::client::{Answer, Connect, Reply, TorBackend};
+use super::consensus::{Consensus, parse_consensus};
 use super::guards::{Guard, parse_guards};
 use super::onion::{OnionService, parse_services};
-use super::status::{Bootstrap, parse_bootstrap, parse_flag, parse_number, version_number};
+use super::status::{
+    Bootstrap, parse_bootstrap, parse_flag, parse_listeners, parse_number, version_number,
+};
+use super::streams::{Stream, parse_streams};
 use crate::bitcoin::rpc::RpcError;
 
 /// Everything the Tor panels show. Each field fails on its own, so one failing command only
@@ -39,6 +43,15 @@ pub struct TorSnapshot {
     pub guards: Result<Vec<Guard>, RpcError>,
     pub circuits: Result<Vec<Circuit>, RpcError>,
     pub services: Result<Vec<OnionService>, RpcError>,
+    /// How old the consensus is; `None` before tor has one.
+    pub consensus: Result<Option<Consensus>, RpcError>,
+    /// The addresses of the SOCKS port, none when it is off.
+    pub socks: Result<Vec<String>, RpcError>,
+    /// `Nickname` of the torrc, `None` when not set.
+    pub nickname: Result<Option<String>, RpcError>,
+    /// `UseBridges` of the torrc.
+    pub bridges: Result<bool, RpcError>,
+    pub streams: Result<Vec<Stream>, RpcError>,
 }
 
 impl TorSnapshot {
@@ -58,7 +71,12 @@ impl TorSnapshot {
             limits: Err(error.clone()),
             guards: Err(error.clone()),
             circuits: Err(error.clone()),
-            services: Err(error),
+            services: Err(error.clone()),
+            consensus: Err(error.clone()),
+            socks: Err(error.clone()),
+            nickname: Err(error.clone()),
+            bridges: Err(error.clone()),
+            streams: Err(error),
         }
     }
 
@@ -69,7 +87,7 @@ impl TorSnapshot {
 }
 
 /// The commands of a snapshot, in the order [`snapshot`] reads their replies.
-pub const COMMANDS: [&str; 13] = [
+pub const COMMANDS: [&str; 17] = [
     "GETINFO version",
     "GETINFO status/version/current",
     "GETINFO status/version/recommended",
@@ -83,6 +101,10 @@ pub const COMMANDS: [&str; 13] = [
     "GETINFO entry-guards",
     "GETINFO circuit-status",
     "GETCONF HiddenServiceOptions",
+    "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until current-time/utc",
+    "GETINFO net/listeners/socks",
+    "GETCONF Nickname UseBridges",
+    "GETINFO stream-status",
 ];
 
 /// The value of `key` in `answer`, through `parse`.
@@ -126,6 +148,13 @@ pub fn snapshot(answers: Vec<Answer>) -> TorSnapshot {
         guards: field(a(10), "entry-guards", |v| Ok(parse_guards(v))),
         circuits: field(a(11), "circuit-status", |v| Ok(parse_circuits(v))),
         services: a(12).as_ref().map(parse_services).map_err(Clone::clone),
+        consensus: parse_consensus(a(13)),
+        socks: field(a(14), "net/listeners/socks", |v| Ok(parse_listeners(v))),
+        nickname: field(a(15), "Nickname", |v| {
+            Ok(Some(v.trim()).filter(|v| !v.is_empty()).map(str::to_owned))
+        }),
+        bridges: field(a(15), "UseBridges", |v| parse_flag("UseBridges", v)),
+        streams: field(a(16), "stream-status", |v| Ok(parse_streams(v))),
     }
 }
 

@@ -1,6 +1,6 @@
 //! The Tor page: the state of the tor daemon, read from its control port, its panels on the grid of
 //! [`gridset`], at the places of its layout (`[layout.tor]`). By default, on the left Status above
-//! Circuits and OnionServices, on the right Bandwidth above Guards.
+//! Circuits, Streams and OnionServices, on the right Bandwidth above Guards.
 //!
 //! The panels are in its submodules; the colors they share are here.
 
@@ -9,6 +9,7 @@ pub mod circuits;
 pub mod guards;
 pub mod onion;
 pub mod status;
+pub mod streams;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -22,23 +23,25 @@ use crate::ui::{Palette, Swatch, panel_block};
 
 /// The titles of the panels of the page, in the order of `[layout.tor]` and of the names of
 /// `--show`.
-pub const TITLES: [&str; 5] = [
+pub const TITLES: [&str; 6] = [
     status::TITLE,
     bandwidth::TITLE,
     circuits::TITLE,
     guards::TITLE,
     onion::TITLE,
+    streams::TITLE,
 ];
 
 /// The default place of each panel on the grid, in the order of [`TITLES`]: a narrower left column
-/// with Status, Circuits and OnionServices, a wider right one with Bandwidth above Guards.
+/// with Status, Circuits, Streams and OnionServices, a wider right one with Bandwidth above Guards.
 /// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
-pub const CELLS: [Cell; 5] = [
+pub const CELLS: [Cell; 6] = [
     cell(status::TITLE, 0, 0, 14, 16),
     cell(bandwidth::TITLE, 0, 16, 14, 24),
-    cell(circuits::TITLE, 14, 0, 13, 16),
+    cell(circuits::TITLE, 14, 0, 7, 16),
     cell(guards::TITLE, 14, 16, 26, 24),
-    cell(onion::TITLE, 27, 0, 13, 16),
+    cell(onion::TITLE, 31, 0, 9, 16),
+    cell(streams::TITLE, 21, 0, 10, 16),
 ];
 
 /// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
@@ -73,6 +76,7 @@ fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
         circuits::TITLE => circuits::render(frame, rect, snapshot),
         guards::TITLE => guards::render(frame, rect, snapshot),
         onion::TITLE => onion::render(frame, rect, snapshot),
+        streams::TITLE => streams::render(frame, rect, snapshot),
         _ => {}
     }
 }
@@ -89,6 +93,7 @@ pub const PALETTE: Palette = &[
     ("idle", Swatch::Text(IDLE_COLOR)),
     ("new", Swatch::Text(status::NEW_COLOR)),
     ("bootstrap", Swatch::Text(status::BAR_COLOR)),
+    ("percent", Swatch::Text(status::PERCENT_COLOR)),
     ("in", Swatch::Chart(bandwidth::IN_COLOR)),
     ("out", Swatch::Chart(bandwidth::OUT_COLOR)),
 ];
@@ -160,7 +165,7 @@ mod tests {
             screen.contains("Version: 0.4.8.16 (recommended)"),
             "{screen}"
         );
-        assert!(screen.contains("Bootstrap: 100% done"), "{screen}");
+        assert!(screen.contains("Bootstrap: done"), "{screen}");
         assert!(screen.contains("SatoshiGuard"), "{screen}");
         assert!(screen.contains("bitcoind"), "{screen}");
     }
@@ -194,9 +199,10 @@ mod tests {
             [
                 ("Status", r(0, 1, 40, 12)),
                 ("Bandwidth", r(40, 1, 60, 12)),
-                ("Circuits", r(0, 13, 40, 12)),
+                ("Circuits", r(0, 13, 40, 6)),
                 ("Guards", r(40, 13, 60, 24)),
-                ("OnionServices", r(0, 25, 40, 12)),
+                ("Streams", r(0, 19, 40, 9)),
+                ("OnionServices", r(0, 28, 40, 9)),
             ]
         );
     }

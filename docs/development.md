@@ -166,8 +166,8 @@ cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
 versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that
 follows the fake node, each new block 1.5 seconds later; its features, fee
 histogram and peers come from the fixtures. The fake tor bootstraps in 18
-seconds, then builds circuits and moves traffic; it has six entry guards and
-three onion services.
+seconds, then builds circuits and moves traffic; it has six entry guards,
+three onion services and the streams of a Bitcoin and a Lightning node.
 
 ### Unit tests
 

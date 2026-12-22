@@ -48,7 +48,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell completion; a test keeps them
 /// equal to the names of [`all`].
-pub const NAMES: [&str; 33] = [
+pub const NAMES: [&str; 34] = [
     "dashboard",
     "cpu",
     "network",
@@ -69,6 +69,7 @@ pub const NAMES: [&str; 33] = [
     "tor_circuits",
     "tor_guards",
     "tor_onionservices",
+    "tor_streams",
     "electrum",
     "electrum_chaintip",
     "electrum_server",

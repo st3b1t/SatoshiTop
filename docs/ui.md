@@ -90,7 +90,7 @@ named by its title in lowercase without spaces; on the Electrum page, after
 | page | panels |
 |---|---|
 | `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
-| `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices` |
+| `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams` |
 | `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
 | `settings` | `options`, `pages`, `layout`, `layout.tor`, `layout.electrum` |
 | `about` | — |

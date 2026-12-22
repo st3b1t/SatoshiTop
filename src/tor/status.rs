@@ -87,6 +87,15 @@ pub fn parse_flag(key: &str, value: &str) -> Result<bool, RpcError> {
     }
 }
 
+/// The addresses of `net/listeners/*`, each between quotes, separated by spaces.
+pub fn parse_listeners(value: &str) -> Vec<String> {
+    value
+        .split_whitespace()
+        .map(|a| a.trim_matches('"').to_owned())
+        .filter(|a| !a.is_empty())
+        .collect()
+}
+
 /// A number of `GETINFO` or `GETCONF`.
 pub fn parse_number(key: &str, value: &str) -> Result<u64, RpcError> {
     value
@@ -98,6 +107,16 @@ pub fn parse_number(key: &str, value: &str) -> Result<u64, RpcError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listeners_between_quotes() {
+        assert_eq!(parse_listeners(r#""127.0.0.1:9050""#), ["127.0.0.1:9050"]);
+        assert_eq!(
+            parse_listeners(r#""127.0.0.1:9050" "[::1]:9050""#),
+            ["127.0.0.1:9050", "[::1]:9050"]
+        );
+        assert!(parse_listeners("").is_empty());
+    }
 
     #[test]
     fn bootstrap_phases_and_warnings() {
