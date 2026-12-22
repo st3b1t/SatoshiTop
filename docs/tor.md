@@ -65,9 +65,9 @@ section turns the panels on or off and moves them (see [Layouts](config.md#layou
 - **Status**, top left: the version of tor and what the directory
   authorities say of it (`recommended`, `new`, `obsolete`, …), the newest
   recommended version when it differs, uptime, network (`up` or `down`),
-  whether a circuit is established, whether tor is dormant, the bootstrap
-  with its progress bar and, until it is done, what tor is doing; last, the
-  control port.
+  whether a circuit is established, whether tor is dormant, the
+  [bootstrap](#bootstrap) with its progress bar and, until it is done, what
+  tor is doing; last, the control port.
 - **Bandwidth**, top right: the traffic in and out per second, as two
   sparklines, with the bytes since tor started. The title gives the
   `BandwidthRate` and `BandwidthBurst` limits of the torrc.
@@ -79,3 +79,22 @@ section turns the panels on or off and moves them (see [Layouts](config.md#layou
 - **OnionServices**, bottom left: the onion services of the torrc, by the
   name of their directory, each port with its target. The title gives how
   many there are and the circuits of the services.
+
+### Bootstrap
+
+The bootstrap is how far tor has come in joining the Tor network since it
+started. Until it reaches 100% tor builds no circuit: no traffic goes through
+it and its onion services cannot be reached. Status shows:
+
+- `Bootstrap: 75% enough_dirinfo`: the progress and the name of the phase,
+  yellow until 100%, then green when tor is ready;
+- a bar of the progress;
+- below 100%, what tor is doing, such as `Handshaking with a relay`;
+- in red, the problem tor reports when it is stuck, such as `Connection refused`.
+
+When it stays at the same phase:
+
+- below 75%, tor cannot reach the network or download the consensus: a
+  firewall, no connection, or a wrong clock;
+- at 75%, tor knows the network but cannot build a circuit: its guards cannot
+  be reached, or its version is too old (`obsolete` in Version).
