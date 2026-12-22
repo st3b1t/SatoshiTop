@@ -12,6 +12,7 @@ pub mod menu;
 pub mod settings;
 pub mod system;
 pub mod text;
+pub mod tor;
 pub mod widgets;
 
 use ratatui::Frame;
@@ -19,7 +20,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
-use ratatui::widgets::{Block, Paragraph, Wrap};
+use ratatui::widgets::{Block, Paragraph};
 
 use crate::app::AppState;
 use crate::config::layout::Layouts;
@@ -114,26 +115,6 @@ pub fn draw_cropped(
     }
 }
 
-/// A page of plain text: `lines` centered in a [`page_block`], vertically too when there is room.
-pub fn render_centered(frame: &mut Frame, area: Rect, lines: &[String]) {
-    let block = page_block();
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    if inner.is_empty() {
-        return;
-    }
-    let top = inner.height.saturating_sub(lines.len() as u16) / 2;
-    let text_area = Rect {
-        y: inner.y + top,
-        height: inner.height - top,
-        ..inner
-    };
-    let text = Paragraph::new(lines.join("\n"))
-        .alignment(Alignment::Center)
-        .wrap(Wrap { trim: true });
-    frame.render_widget(text, text_area);
-}
-
 pub fn fits(area: Rect) -> bool {
     area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
 }
@@ -166,9 +147,11 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
 /// its layout that are on.
 pub fn panel_count(tab: Tab, layouts: &Layouts) -> usize {
     match tab {
-        Tab::Dashboard | Tab::Electrum => layouts.of(tab).map_or(0, |l| l.on_cells().len()),
+        Tab::Dashboard | Tab::Electrum | Tab::Tor => {
+            layouts.of(tab).map_or(0, |l| l.on_cells().len())
+        }
         Tab::Settings => settings::TITLES.len(),
-        Tab::Tor | Tab::About => 0,
+        Tab::About => 0,
     }
 }
 
@@ -185,7 +168,11 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
-        Tab::Tor | Tab::About => Vec::new(),
+        Tab::Tor => tor::panel_rects(page, state.layouts.tor())
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect(),
+        Tab::About => Vec::new(),
     }
 }
 
@@ -193,13 +180,13 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
 /// depend on the size; `None` for a panel that is off in the layout of its page.
 pub fn panel_index(tab: Tab, title: &str, layouts: &Layouts) -> Option<usize> {
     match tab {
-        Tab::Dashboard | Tab::Electrum => layouts
+        Tab::Dashboard | Tab::Electrum | Tab::Tor => layouts
             .of(tab)?
             .on_cells()
             .iter()
             .position(|c| c.title == title),
         Tab::Settings => settings::TITLES.iter().position(|&t| t == title),
-        Tab::Tor | Tab::About => None,
+        Tab::About => None,
     }
 }
 
@@ -233,7 +220,8 @@ fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
         }
         Tab::Settings => settings::render_panel(frame, page, i, state),
         Tab::Electrum => electrum::render_panel(frame, page, i, state),
-        Tab::Tor | Tab::About => {}
+        Tab::Tor => tor::render_panel(frame, page, i, state),
+        Tab::About => {}
     }
 }
 
@@ -275,12 +263,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
         Tab::Electrum => electrum::render(frame, page, state),
-        // Not written yet.
-        Tab::Tor => render_centered(
-            frame,
-            page,
-            &["TODO".to_owned(), "monitoring tor via rpc".to_owned()],
-        ),
+        Tab::Tor => tor::render(frame, page, state),
         Tab::Settings => settings::render(frame, page, state),
         Tab::About => about::render(frame, page, state.linux_console),
     }
@@ -355,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_is_above_the_dashboard_without_electrum_and_tor() {
+    fn the_menu_is_above_the_dashboard_without_tor_and_electrum() {
         let rows = screen(100, 37, &state_on(Tab::Dashboard));
         assert!(rows[0].contains("SatoshiTop v") && rows[0].contains("Settings"));
         assert!(rows[0].contains("About"));
@@ -378,7 +361,7 @@ mod tests {
             (Tab::Settings, "┌Options─", &["rpcconnect"][..]),
             // Empty panels before the first snapshot.
             (Tab::Electrum, "┌ChainTip─", &["Server", "Fees", "Peers"]),
-            (Tab::Tor, "┌", &["TODO", "monitoring tor via rpc"]),
+            (Tab::Tor, "┌Status─", &["Bandwidth", "Circuits", "Guards"]),
             // The About page has no title.
             (Tab::About, about_border.as_str(), &["author: st3b1t"]),
         ] {
@@ -440,7 +423,7 @@ mod tests {
 
     #[test]
     fn every_panel_zoomed_at_any_size_does_not_panic() {
-        for tab in [Tab::Dashboard, Tab::Electrum, Tab::Settings] {
+        for tab in [Tab::Dashboard, Tab::Electrum, Tab::Tor, Tab::Settings] {
             for i in 0..panel_count(tab, &Layouts::default()) {
                 let mut state = state_on(tab);
                 state.focus = Some(i);

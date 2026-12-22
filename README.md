@@ -20,6 +20,8 @@ low-resolution, low-refresh displays.
   estimates, mempool usage, last blocks, connected peers, node address
 - **Electrum server:** an optional page for a server such as Fulcrum: chain tip,
   ping, fees, mempool, peers and address (see [Electrum](docs/electrum.md))
+- **Tor:** an optional page for the tor daemon, read from its control port: version,
+  bootstrap, bandwidth, circuits, entry guards and onion services (see [Tor](docs/tor.md))
 - **Fault tolerant:** if the node cannot be reached, the NodeInfo panel
   shows the error and `satop` keeps retrying, while the system panels keep
   working
@@ -32,6 +34,7 @@ low-resolution, low-refresh displays.
 - Linux, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
 - Optional, for the Electrum page: an Electrum server, such as Fulcrum, that speaks version 1.6 of the protocol, on its plain TCP port
+- Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user of `satop`
 - A terminal of at least 40x13 characters. The layout is designed for a 12-inch
   display with a 100x37 terminal; it adapts reasonably well to other sizes, but
   on very small screens some panels cannot show all of their content

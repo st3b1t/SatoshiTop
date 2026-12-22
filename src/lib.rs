@@ -9,6 +9,7 @@ pub mod config;
 pub mod electrum;
 pub mod system;
 pub mod tests;
+pub mod tor;
 pub mod ui;
 pub mod util;
 

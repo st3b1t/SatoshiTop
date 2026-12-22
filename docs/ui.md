@@ -51,7 +51,7 @@ The numbers in each panel are its place in `[layout]`: row, column, height and w
 
 `↑` and `↓` go through the panels of the current page in reading order, top
 to bottom and then left to right, and round from one end to the other; on the
-dashboard and on the Electrum page, by the row and column of each panel in
+dashboard, the Electrum and the Tor page, by the row and column of each panel in
 its layout section, skipping the panels that are off. The
 highlighted panel has its border and title in bold white. With no panel
 highlighted, the first `↓` picks the first panel and the first `↑` the last.
@@ -85,16 +85,17 @@ show=fees                          # the dashboard, Fees filling it
 
 A page is named as in `[pages]` (see [Pages](config.md#pages)). A panel is
 named by its title in lowercase without spaces; on the Electrum page, after
-`electrum_`. The name of a panel gives its page:
+`electrum_`, on the Tor page after `tor_`. The name of a panel gives its page:
 
 | page | panels |
 |---|---|
 | `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
+| `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices` |
 | `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
-| `settings` | `options`, `pages`, `layout`, `layout.electrum` |
+| `settings` | `options`, `pages`, `layout`, `layout.tor`, `layout.electrum` |
 | `about` | — |
 
-Names are not case sensitive. Any other value, `tor` included, stops `satop`
+Names are not case sensitive. Any other value stops `satop`
 with an error that lists the valid ones (see [Options](config.md#options)).
 So does a page that is off, a panel of a page that is off, or a panel that is
 off in the layout section of its page.
@@ -134,17 +135,21 @@ when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Opt
 | tab | page |
 |---|---|
 | `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
+| Tor | the state of the tor daemon: off by default (see [Tor page](tor.md)) |
 | Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
-| Tor | not written yet: off by default |
 | Settings | every option with its value and source, and the configuration file in use |
 | About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
 
 Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` turns them on or off (see [Pages](config.md#pages)).
-The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.electrum]` those of the Electrum page (see [Layouts](config.md#layouts)).
+The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.tor]` and `[layout.electrum]` those of the Tor and Electrum pages (see [Layouts](config.md#layouts)).
 
 On narrow terminals the dashboard tab shows only the version, and the key
 shortcuts are left out. Below 40x13 characters `satop` shows only
 `Terminal too small` with the current and the minimum size.
+
+### Tor
+
+Monitoring of the tor daemon through its control port: off by default (see [Tor page](tor.md))
 
 ### Electrum
 
@@ -152,7 +157,7 @@ Monitoring of an Electrum Server: off by default (see [Electrum page](electrum.m
 
 ### Settings
 
-Four panels. At the top left, Options: each option, its value in effect and
+Five panels. At the top left, Options: each option, its value in effect and
 where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 `command line`. The password is shown as `***`, an unset value as `-`. The
 first row, `conf`, is the configuration file, `(not found)` when it does not
@@ -163,11 +168,11 @@ At its right, Pages: the `[pages]` section as it is in effect, every page
 room for it, Pages goes below Options.
 
 Below them, side by side and half of the width each, Layout and
-Layout.electrum: the `[layout]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
+Layout.tor, with Layout.electrum under Layout.tor: the `[layout]`, `[layout.tor]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
 
 The titles of Pages and of the two layouts say whether the values come from
 the file or are the default, each for its own section, such as
-`Layout (file)` and `Layout.electrum (default)`; pages and panels that are
+`Layout (file)` and `Layout.tor (default)`; pages and panels that are
 off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
 each one whole.
 

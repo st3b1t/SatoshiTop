@@ -4,6 +4,7 @@
 pub mod electrum_fake;
 pub mod rpc_fake;
 pub mod sys_fake;
+pub mod tor_fake;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

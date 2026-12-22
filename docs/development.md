@@ -66,9 +66,10 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/tor/` | the same for the Tor page: `TorBackend` trait and TCP client of the control protocol (cookie authentication), `TorSnapshot` and `TorFetcher`, the parsing of the replies, `TorHistory` for the bandwidth |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`, one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
-| `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
+| `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM`/`FAKETOR` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
 
 ## Adding a feature
@@ -137,6 +138,7 @@ Environment variables replace the real data sources with simulated data:
 |---|---|
 | `FAKERPC=1` | simulates the Bitcoin node's RPC responses |
 | `FAKEELECTRUM=1` | simulates the Electrum server of the Electrum page |
+| `FAKETOR=1` | simulates the control port of tor for the Tor page |
 | `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
 | `FAKESEED=<n>` | fixes the random seed of the simulations, for reproducible runs |
 
@@ -152,7 +154,7 @@ FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
 ```
 
 `cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
-`FAKESYS=1 FAKERPC=1 FAKEELECTRUM=1 TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
+`FAKESYS=1 FAKERPC=1 FAKEELECTRUM=1 FAKETOR=1 TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
 everything simulated, faster refresh, and the final configuration printed on
 stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
@@ -163,7 +165,9 @@ peers, mempool and first blocks come from the fixtures. The fake system has 4
 cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
 versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that
 follows the fake node, each new block 1.5 seconds later; its features, fee
-histogram and peers come from the fixtures.
+histogram and peers come from the fixtures. The fake tor bootstraps in 18
+seconds, then builds circuits and moves traffic; it has six entry guards and
+three onion services.
 
 ### Unit tests
 

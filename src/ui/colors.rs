@@ -47,7 +47,7 @@ const MAX_GAP: usize = 2;
 
 /// Every palette, in the order of the list: the colors shared by the panels, the panels as in the
 /// default grid, then the pages.
-pub const PALETTES: [(&str, Palette); 17] = [
+pub const PALETTES: [(&str, Palette); 18] = [
     ("Panels", ui::PALETTE),
     (cpu::TITLE, cpu::PALETTE),
     (network::TITLE, network::PALETTE),
@@ -63,6 +63,7 @@ pub const PALETTES: [(&str, Palette); 17] = [
     (peers::TITLE, peers::PALETTE),
     (nodeaddress::TITLE, nodeaddress::PALETTE),
     ("Electrum", ui::electrum::PALETTE),
+    ("Tor", ui::tor::PALETTE),
     ("Settings", settings::PALETTE),
     ("About", about::PALETTE),
 ];

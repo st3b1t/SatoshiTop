@@ -7,8 +7,8 @@
 //! settings = on
 //! ```
 //!
-//! Each key turns one page on or off; pages not written keep their default. Electrum and Tor are
-//! off by default: Electrum needs a server, Tor is not written yet. The dashboard is always on.
+//! Each key turns one page on or off; pages not written keep their default. Electrum is off by
+//! default, since it needs a server. The dashboard is always on.
 //! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is ignored.
 
 use serde::{Serialize, Serializer};
@@ -128,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn electrum_and_tor_are_off_by_default() {
+    fn tor_and_electrum_are_off_by_default() {
         let pages = Pages::default();
         assert_eq!(pages.tabs(), [Tab::Dashboard, Tab::Settings, Tab::About]);
         assert!(!pages.is_on(Tab::Electrum) && !pages.is_on(Tab::Tor));
@@ -155,7 +155,7 @@ mod tests {
             |entries: &[(&str, &str)]| parse(&owned(entries), "in f").unwrap_err().to_string();
         assert_eq!(
             err(&[("tors", "on")]),
-            "invalid [pages] key 'tors' in f: expected one of dashboard, electrum, tor, \
+            "invalid [pages] key 'tors' in f: expected one of dashboard, tor, electrum, \
              settings"
         );
         assert_eq!(

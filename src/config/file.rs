@@ -15,7 +15,7 @@ use ini::{Ini, ParseOption};
 use super::{
     ConfigError, Layout, Pages, Show, Track, invalid, layout, pages, parse_autoplay,
     parse_autoplay_interval, parse_bool, parse_interval, parse_iterations, parse_port,
-    parse_redraw, parse_server, parse_show, parse_timeout,
+    parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol,
 };
 
 /// Values read from the configuration file. Every field is optional: missing keys fall back to
@@ -29,6 +29,8 @@ pub struct FileValues {
     pub rpcuser: Option<String>,
     pub rpcpassword: Option<String>,
     pub electrumserver: Option<String>,
+    pub torcontrol: Option<String>,
+    pub torcookiefile: Option<PathBuf>,
     pub intervalsys: Option<u64>,
     pub intervalrpc: Option<u64>,
     pub intervalredraw: Option<u64>,
@@ -99,6 +101,10 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         electrumserver: get("electrumserver")
             .map(|v| parse_server(&v, &source()))
             .transpose()?,
+        torcontrol: get("torcontrol")
+            .map(|v| parse_torcontrol(&v, &source()))
+            .transpose()?,
+        torcookiefile: get("torcookiefile").map(PathBuf::from),
         intervalsys: get("intervalsys")
             .map(|v| parse_interval("intervalsys", &v, &source()))
             .transpose()?,
@@ -288,6 +294,11 @@ mod tests {
         );
         assert_eq!(values.rpcuser.as_deref(), Some("<username>"));
         assert_eq!(values.rpcpassword.as_deref(), Some("<password>"));
+        assert_eq!(values.torcontrol.as_deref(), Some("127.0.0.1:9051"));
+        assert_eq!(
+            values.torcookiefile,
+            Some(PathBuf::from("/run/tor/control.authcookie"))
+        );
         assert_eq!(values.intervalsys, Some(3000));
         assert_eq!(values.intervalrpc, Some(5000));
         assert_eq!(values.intervalredraw, Some(60000));
@@ -369,7 +380,7 @@ mod tests {
         assert!(!layouts.dashboard().is_on("Ram"));
         // A page that is not on the grid, or a typo, is an error.
         for section in [
-            "layout.tor",
+            "layout.about",
             "layout.settings",
             "layout.dashboard",
             "layout.electrun",
@@ -381,7 +392,7 @@ mod tests {
                 err,
                 format!(
                     "invalid section '[{section}]' in /home/u/.satoprc: expected one of \
-                     [layout], [layout.electrum]"
+                     [layout], [layout.tor], [layout.electrum]"
                 )
             );
         }
@@ -455,9 +466,10 @@ mod tests {
             err.to_string(),
             "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
              ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
-             peers, nodeaddress, electrum, electrum_chaintip, electrum_server, \
-             electrum_fees, electrum_peers, electrum_electrumaddress, settings, options, \
-             pages, layout, layout.electrum, about"
+             peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, \
+             tor_onionservices, electrum, electrum_chaintip, electrum_server, electrum_fees, \
+             electrum_peers, electrum_electrumaddress, settings, options, \
+             pages, layout, layout.tor, layout.electrum, about"
         );
     }
 

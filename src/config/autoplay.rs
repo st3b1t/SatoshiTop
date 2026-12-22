@@ -113,7 +113,7 @@ mod tests {
             "mempool:",
             "mempool:1.5",
             "mempool:-1",
-            "tor",
+            "tor_server",
         ] {
             assert!(parse(value).is_err(), "{value:?}");
         }

@@ -28,8 +28,8 @@ impl Tab {
     /// Every tab, in menu order. A new page is a new entry here.
     pub const ALL: [Tab; 5] = [
         Tab::Dashboard,
-        Tab::Electrum,
         Tab::Tor,
+        Tab::Electrum,
         Tab::Settings,
         Tab::About,
     ];
@@ -45,8 +45,8 @@ impl Tab {
         Tab::ALL.into_iter().filter(|t| !Tab::FIXED.contains(t))
     }
 
-    /// Pages off unless turned on in `[pages]`: Electrum needs a server, Tor is not written yet.
-    pub const OFF_BY_DEFAULT: [Tab; 2] = [Tab::Electrum, Tab::Tor];
+    /// Pages off unless turned on in `[pages]`: Electrum needs a server.
+    pub const OFF_BY_DEFAULT: [Tab; 2] = [Tab::Tor, Tab::Electrum];
 
     /// The name of the page in `[pages]`: its label in lowercase, and `dashboard` for the
     /// dashboard.
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn tabs_are_in_menu_order() {
         let labels: Vec<&str> = Tab::ALL.iter().map(|t| t.label()).collect();
-        assert_eq!(labels[1..], ["Electrum", "Tor", "Settings", "About"]);
+        assert_eq!(labels[1..], ["Tor", "Electrum", "Settings", "About"]);
         assert!(labels[0].starts_with("SatoshiTop v3."), "{}", labels[0]);
         assert_eq!(Tab::default(), Tab::Dashboard);
     }
@@ -188,13 +188,13 @@ mod tests {
     #[test]
     fn next_and_prev_wrap_around() {
         let all = &Tab::ALL;
-        assert_eq!(Tab::Dashboard.next(all), Tab::Electrum);
-        assert_eq!(Tab::Electrum.next(all), Tab::Tor);
-        assert_eq!(Tab::Tor.next(all), Tab::Settings);
+        assert_eq!(Tab::Dashboard.next(all), Tab::Tor);
+        assert_eq!(Tab::Tor.next(all), Tab::Electrum);
+        assert_eq!(Tab::Electrum.next(all), Tab::Settings);
         assert_eq!(Tab::Settings.next(all), Tab::About);
         assert_eq!(Tab::About.next(all), Tab::Dashboard);
         assert_eq!(Tab::Dashboard.prev(all), Tab::About);
-        assert_eq!(Tab::Electrum.prev(all), Tab::Dashboard);
+        assert_eq!(Tab::Tor.prev(all), Tab::Dashboard);
         assert_eq!(Tab::About.prev(all), Tab::Settings);
         for tab in Tab::ALL {
             assert_eq!(tab.next(all).prev(all), tab);

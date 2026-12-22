@@ -8,7 +8,7 @@
 4. command-line options
 
 The pages of the menu and the layout of each page on the grid are set only
-in the file, in its [`[pages]`](#pages), [`[layout]` and `[layout.electrum]`](#layouts) sections.
+in the file, in its [`[pages]`](#pages), [`[layout]`, `[layout.tor]` and `[layout.electrum]`](#layouts) sections.
 
 Run `satop --help` for the short version of this page.
 The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
@@ -22,18 +22,20 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--conf <FILE>` | `CONF` | — | `.satoprc` | configuration file; a relative path is resolved against `$HOME` |
 | `--rpcconnect <IP>` | `RPCCONNECT` | `rpcconnect` | `127.0.0.1` | address of the Bitcoin node |
 | `--rpcport <PORT>` | `RPCPORT` | `rpcport` | `8332` | JSON-RPC port of the node (1–65535) |
-| `--rpcclienttimeout <MS>` | `RPCCLIENTTIMEOUT` | `rpcclienttimeout` | `5000` | timeout of a request to the node or to the Electrum server, in milliseconds; `0` disables it |
+| `--rpcclienttimeout <MS>` | `RPCCLIENTTIMEOUT` | `rpcclienttimeout` | `5000` | timeout of a request to the node, the Electrum server or tor, in milliseconds; `0` disables it |
 | `--rpccookiefile <FILE>` | `RPCCOOKIEFILE` | `rpccookiefile` | — | auth cookie written by the node; absolute path |
 | `--rpcuser <USER>` | `RPCUSER` | `rpcuser` | — | JSON-RPC username |
 | `--rpcpassword <PASSWORD>` | `RPCPASSWORD` | `rpcpassword` | — | JSON-RPC password |
 | `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum page, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
+| `--torcontrol <HOST:PORT>` | `TORCONTROL` | `torcontrol` | `127.0.0.1:9051` | the control port of tor, for the Tor page (see [Tor configuration](tor.md#configuration)) |
+| `--torcookiefile <FILE>` | `TORCOOKIEFILE` | `torcookiefile` | — | the cookie of the control port; unset, the one tor gives |
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
-| `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin and Electrum panels, in milliseconds (at least 1) |
+| `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin, Electrum and Tor panels, in milliseconds (at least 1) |
 | `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
 | `--intervalautoplay <SECS>` | `INTERVALAUTOPLAY` | `intervalautoplay` | `0` | how long each name of `autoplay` is shown, unless it has its own, in seconds (not milliseconds); `0` means 10 with `autoplay`, otherwise off; set alone, it shows the pages in turn (see [Autoplay](ui.md#autoplay)) |
 | `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `--autoplay <LIST>` | `AUTOPLAY` | `autoplay` | — | show in turn the pages and panels of `LIST`, names as in `--show` separated by commas, each with its own seconds after `:`, such as `dashboard:30,mempool,electrum`; a key stops it (see [Autoplay](ui.md#autoplay)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
 | `-c`, `--nocolor[=BOOL]` | `NOCOLOR` | `nocolor` | `false` | monochrome, as htop's `-C`, also for e-paper or LCD screens without colors; with the output in a file, the last screen written as plain text (see [Capturing the screen](#capturing-the-screen)). [`NO_COLOR`](https://no-color.org), when set and not empty, turns it on too, below the file and `NOCOLOR` |
@@ -118,6 +120,9 @@ rpccookiefile = /home/bitcoin/.bitcoin/.cookie
 # Electrum server of the Electrum page, plain TCP
 electrumserver = 127.0.0.1:50001
 
+# Control port of tor for the Tor page
+torcontrol = 127.0.0.1:9051
+
 intervalsys = 3000
 intervalrpc = 5000
 intervalredraw = 60000
@@ -150,15 +155,15 @@ password. If the file already exists, `satop` asks before overwriting it; only t
 
 ## Pages
 
-The `[pages]` section turns the pages of the menu on or off. Electrum and Tor
-are off by default: Electrum needs an [Electrum server](#electrum-server), Tor
-is not written yet. The dashboard is always on. About
+The `[pages]` section turns the pages of the menu on or off. Tor and Electrum
+are off by default: Tor needs the [control port of tor](tor.md#configuration),
+Electrum an [Electrum server](#electrum-server). The dashboard is always on. About
 is a page apart, always shown: it is not part of `[pages]`, and an `about`
 line is ignored. Only the pages to change need a line:
 
 ```ini
 [pages]
-tor = on          # shown, with its placeholder
+tor = on          # the Tor tab
 settings = off    # no Settings tab
 ```
 
@@ -168,9 +173,9 @@ with a panel of a page that is off stops `satop` with an error.
 
 ## Layouts
 
-The dashboard and the Electrum page place their panels on a grid of 40 rows
+The dashboard, the Tor and the Electrum page place their panels on a grid of 40 rows
 by 40 columns, each in its own section: `[layout]` for the dashboard,
-`[layout.electrum]` for the Electrum page. A section turns the panels of its
+`[layout.tor]` for the Tor page, `[layout.electrum]` for the Electrum page. A section turns the panels of its
 page on or off and moves them. Each line is a panel, named by its title in
 lowercase without spaces, then `on` or `off`, the row and column of its top
 left cell, its height and its width, in cells. The defaults of the dashboard:
@@ -192,6 +197,17 @@ peers       = on 22 26 15 14
 nodeaddress = on 37 12 3  28
 ```
 
+The defaults of the Tor page:
+
+```ini
+[layout.tor]
+status        = on 0  0  14 16
+bandwidth     = on 0  16 14 24
+circuits      = on 14 0  13 16
+guards        = on 14 16 26 24
+onionservices = on 27 0  13 16
+```
+
 The defaults of the Electrum page:
 
 ```ini
@@ -203,7 +219,7 @@ peers           = on 18 16 19 24
 electrumaddress = on 37 0  3  40
 ```
 
-In both sections:
+In every section:
 
 - Only the panels to change need a line; the others keep their place, or
   are off when a panel written in the section covers part of it.
@@ -214,7 +230,7 @@ In both sections:
   shrinks with the terminal.
 - `↑` `↓` go through the panels that are on in reading order of the grid
   (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
-- There is no section for the other pages: `[layout.tor]`, `[layout.settings]`
+- There is no section for the other pages: `[layout.settings]`
   or any other `[layout.<name>]` stops `satop` with an error.
 
 For example, Cpu and Disks swapped and Ram off, its place left empty:
@@ -236,7 +252,7 @@ fees = on 0 16 37 24
 
 ### Rules of the sections
 
-- `[pages]`, `[layout]` and `[layout.electrum]` go at the end of the file,
+- `[pages]`, `[layout]`, `[layout.tor]` and `[layout.electrum]` go at the end of the file,
   after the options:
   every key after a `[section]` line belongs to that section.
 - They are set only in the file: there is no option or environment variable
@@ -245,7 +261,7 @@ fees = on 0 16 37 24
   error that names the file, as for the options. Unknown keys before the
   sections are ignored instead: in a section, a typo would turn off or move
   something without a word.
-- The [Settings](ui.md#settings) page shows the sections in its Pages, Layout and Layout.electrum panels; `--verbose` prints every page that is on and, under the name of each layout section, every panel with its line.
+- The [Settings](ui.md#settings) page shows the sections in its Pages, Layout, Layout.tor and Layout.electrum panels; `--verbose` prints every page that is on and, under the name of each layout section, every panel with its line.
 
 ## Examples
 

@@ -1,12 +1,12 @@
 ## SatoshiTop v3.x configuration: copy to ~/.satoprc, or elsewhere with --conf (CONF PATH).
 #
-## A Environment variable in brackets overrides this file; a command-line option overrides both.
+## A Environment variable in brackets overrides this file a command-line option overrides both.
 
 ## Bitcoin RPC address and port (RPCCONNECT, RPCPORT)
 #rpcconnect=127.0.0.1
 #rpcport=8332
 
-## Cookie file of bitcoind, absolute path; preferred to user and password (RPCCOOKIEFILE)
+## Cookie file of bitcoind, absolute path preferred to user and password (RPCCOOKIEFILE)
 #rpccookiefile=/home/bitcoin/.bitcoin/.cookie
 
 ## Or user and password, from rpcauth.py (RPCUSER, RPCPASSWORD)
@@ -17,17 +17,21 @@
 ## HTTP timeout in milliseconds, 0 for none (RPCCLIENTTIMEOUT)
 #rpcclienttimeout=5000
 
-## Electrum server for the electrum page, such as Fulcrum: plain TCP, no SSL (ELECTRUMSERVER)
-#electrumserver=127.0.0.1:50001
-
 ## Refresh of the system and of the Bitcoin panels, in milliseconds (INTERVALSYS, INTERVALRPC)
 #intervalsys=3000
 #intervalrpc=5000
-
+#
 ## Full redraw in milliseconds, 0 for never: clears what other programs write (INTERVALREDRAW)
 #intervalredraw=60000
 
-## Exit after this many updates of system and node; unset for no limit (MAXITERATIONS)
+## Control port of tor and its cookie unset, the cookie tor gives (TORCONTROL, TORCOOKIEFILE)
+#torcontrol=127.0.0.1:9051
+#torcookiefile=/run/tor/control.authcookie
+
+## Electrum server for the electrum page, such as Fulcrum: plain TCP, no SSL (ELECTRUMSERVER)
+#electrumserver=127.0.0.1:50001
+
+## Exit after this many updates of system and node unset for no limit (MAXITERATIONS)
 #maxiterations=1
 
 ## Draw on another terminal, such as the console of this machine (TTY)
@@ -35,11 +39,12 @@
 
 ## Start on a page, or with a panel filling it (SHOW). Possible values: dashboard,
 ## cpu, network, ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks,
-## peers, nodeaddress, electrum, electrum_chaintip, electrum_server, electrum_fees, electrum_peers,
-## electrum_electrumaddress, settings, options, pages, layout, layout.electrum, about
+## peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, tor_onionservices,
+## electrum, electrum_chaintip, electrum_server, electrum_fees, electrum_peers,
+## electrum_electrumaddress, settings, options, pages, layout, layout.tor, layout.electrum, about
 #show=mempool
 
-## Show pages and panels in turn, for screens with no keyboard; names as in show, each with its
+## Show pages and panels in turn, for screens with no keyboard names as in show, each with its
 ## own seconds after ':', the others intervalautoplay or 10. A key stops it. Alone, the interval
 ## turns the pages (INTERVALAUTOPLAY, AUTOPLAY)
 #intervalautoplay=10
@@ -54,13 +59,13 @@
 ## Print the final configuration as JSON on stderr (VERBOSE)
 #verbose=false
 
-## Sections: only in this file, after the options; every key after [pages], [layout] or
-## [layout.electrum] belongs to that section.
+## Sections: only in this file, after the options every key after [pages], [layout],
+## [layout.tor] or [layout.electrum] belongs to that section.
 
-## Pages on or off; dashboard and About always on, electrum needs electrumserver
+## Pages on or off dashboard and About always on, tor needs torcontrol, electrum electrumserver
 #[pages]
-#electrum = off
 #tor = off
+#electrum = off
 #settings = on
 
 ## Dashboard panels: on|off row column height width, on a 40x40 grid, no overlaps. A panel not
@@ -80,6 +85,14 @@
 #peers       = on 22 26 15 14
 #nodeaddress = on 37 12 3  28
 
+## Tor page panels, as above, on its own grid
+#[layout.tor]
+#status        = on 0  0  14 16
+#bandwidth     = on 0  16 14 24
+#circuits      = on 14 0  13 16
+#guards        = on 14 16 26 24
+#onionservices = on 27 0  13 16
+
 ## Electrum page panels, as above, on its own grid
 #[layout.electrum]
 #chaintip        = on 0  0  8  16
@@ -88,8 +101,10 @@
 #peers           = on 18 16 19 24
 #electrumaddress = on 37 0  3  40
 
-## Example layouts: copy one in place of [layout] above; beside it, a preview of the dashboard.
 
+#
+## Example layouts: copy one in place of [layout] above beside it, a preview of the dashboard.
+#
 ## System only: no Bitcoin panels, no NodeAddress.
 #[layout]
 #cpu         = on  0  0  20 20      # ┌cpu───────────────┐┌ram───┐┌disks─────┐

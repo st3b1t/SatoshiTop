@@ -4,7 +4,8 @@
 //! the system timers, the RPC timer, the redraw timer and the RPC results. System metrics are
 //! sampled directly in the loop (sysinfo is synchronous and fast); node snapshots come from a
 //! separate task, so a slow node never blocks keys or redraws. The Electrum server has a task of
-//! its own, which keeps the connection and forwards the new chain tips it announces.
+//! its own, which keeps the connection and forwards the new chain tips it announces; so has tor,
+//! whose task keeps the connection to its control port.
 
 use std::io::{self, IsTerminal, Write};
 use std::time::{Duration, Instant};
@@ -28,6 +29,9 @@ use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
+use crate::tor::bandwidth::TorHistory;
+use crate::tor::client::TorConnector;
+use crate::tor::snapshot::{TorFetcher, TorSnapshot};
 use crate::ui;
 use crate::ui::menu::Tab;
 
@@ -43,7 +47,7 @@ pub struct Cadence {
     pub sys: Duration,
     /// `intervalsys*5`: disks.
     pub disks: Duration,
-    /// `intervalrpc`: every Bitcoin and Electrum panel.
+    /// `intervalrpc`: every Bitcoin, Electrum and Tor panel.
     pub rpc: Duration,
     /// `intervalredraw`: the whole screen cleared and drawn again; `None` for never.
     pub redraw: Option<Duration>,
@@ -78,6 +82,12 @@ pub struct AppState {
     pub electrum: Option<ElectrumSnapshot>,
     /// `electrumserver`, shown in the connection error.
     pub electrum_address: String,
+    /// Latest snapshot of tor; `None` until the first one arrives, and while the Tor page is off.
+    pub tor: Option<TorSnapshot>,
+    /// `torcontrol`, shown in the Status panel.
+    pub tor_address: String,
+    /// The rates of tor, from the counters of its snapshots.
+    pub tor_history: TorHistory,
     /// Every option in effect, with its source, for the Settings page.
     pub settings: Vec<Setting>,
     /// The pages in the menu.
@@ -121,6 +131,9 @@ impl AppState {
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             electrum: None,
             electrum_address: config.electrumserver.clone(),
+            tor: None,
+            tor_address: config.torcontrol.clone(),
+            tor_history: TorHistory::new(),
             settings: config.settings(),
             pages: config.pages.clone(),
             layouts: config.layouts.clone(),
@@ -208,6 +221,14 @@ impl AppState {
     /// Keeps `snapshot` as the latest of the Electrum server.
     pub fn set_electrum(&mut self, snapshot: ElectrumSnapshot) {
         self.electrum = Some(snapshot);
+    }
+
+    /// Keeps `snapshot` as the latest of tor, its counters taken `elapsed_secs` after the previous
+    /// ones.
+    pub fn set_tor(&mut self, snapshot: TorSnapshot, elapsed_secs: f64) {
+        self.tor_history
+            .push(snapshot.traffic.as_ref().ok().copied(), elapsed_secs);
+        self.tor = Some(snapshot);
     }
 
     /// A new chain tip announced by the Electrum server between two snapshots.
@@ -626,6 +647,23 @@ fn spawn_electrum(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<Electrum
     (request_tx, event_rx)
 }
 
+/// Starts the task that keeps the connection to the control port of tor and fetches a snapshot on
+/// request. Returns the request and result channels.
+fn spawn_tor(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<TorSnapshot>) {
+    let connector = TorConnector::from_env(config);
+    let (request_tx, mut request_rx) = mpsc::channel::<()>(1);
+    let (snapshot_tx, snapshot_rx) = mpsc::channel(1);
+    tokio::spawn(async move {
+        let mut fetcher = TorFetcher::new(connector);
+        while request_rx.recv().await.is_some() {
+            if snapshot_tx.send(fetcher.fetch().await).await.is_err() {
+                break;
+            }
+        }
+    });
+    (request_tx, snapshot_rx)
+}
+
 /// Runs the dashboard on `terminal` until a quit key, a signal or the last of `--maxiterations`.
 /// `linux_console` replaces the glyphs the Linux console lacks; `keys` reads the keyboard.
 async fn event_loop<B: Backend<Error = io::Error>>(
@@ -673,6 +711,16 @@ async fn event_loop<B: Backend<Error = io::Error>>(
         (None, None)
     };
     let mut electrum_in_flight = false;
+    // Tor, likewise only with its page on.
+    let mut tor_timer = timer(cadence.rpc);
+    let (tor_requests, mut tor_snapshots) = if config.pages.is_on(Tab::Tor) {
+        let (requests, snapshots) = spawn_tor(config);
+        (Some(requests), Some(snapshots))
+    } else {
+        (None, None)
+    };
+    let mut tor_in_flight = false;
+    let mut last_tor = Instant::now();
     let mut last_net = Instant::now();
     // Frames of the Blocks slide, only while one is running.
     let mut frames = timer(FRAME_TIME);
@@ -760,6 +808,22 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                 if let Some(requests) = &electrum_requests {
                     electrum_in_flight = requests.try_send(()).is_ok();
                 }
+            }
+            _ = tor_timer.tick(), if tor_snapshots.is_some() && !tor_in_flight => {
+                if let Some(requests) = &tor_requests {
+                    tor_in_flight = requests.try_send(()).is_ok();
+                }
+            }
+            snapshot = async { tor_snapshots.as_mut()?.recv().await }, if tor_snapshots.is_some() => {
+                match snapshot {
+                    Some(snapshot) => {
+                        let now = Instant::now();
+                        state.set_tor(snapshot, now.duration_since(last_tor).as_secs_f64());
+                        last_tor = now;
+                    }
+                    None => tor_snapshots = None,
+                }
+                tor_in_flight = false;
             }
             event = async { electrum_events.as_mut()?.recv().await }, if electrum_events.is_some() => {
                 match event {

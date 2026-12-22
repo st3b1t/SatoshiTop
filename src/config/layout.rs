@@ -24,12 +24,12 @@ use serde::{Serialize, Serializer};
 use super::show::panel_name;
 use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::PANELS;
-use crate::ui::electrum;
 use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
 use crate::ui::menu::Tab;
+use crate::ui::{electrum, tor};
 
 /// The pages whose panels are placed on the grid, each with its section.
-pub const GRID_PAGES: [Tab; 2] = [Tab::Dashboard, Tab::Electrum];
+pub const GRID_PAGES: [Tab; 3] = [Tab::Dashboard, Tab::Tor, Tab::Electrum];
 
 /// The default places of the panels of `tab`, in the order of its section; none for a page not on
 /// the grid.
@@ -37,7 +37,8 @@ fn defaults(tab: Tab) -> &'static [Cell] {
     match tab {
         Tab::Dashboard => &PANELS,
         Tab::Electrum => &electrum::CELLS,
-        Tab::Tor | Tab::Settings | Tab::About => &[],
+        Tab::Tor => &tor::CELLS,
+        Tab::Settings | Tab::About => &[],
     }
 }
 
@@ -173,6 +174,11 @@ impl Layouts {
 
     /// The layout of the Electrum page.
     pub fn electrum(&self) -> &Layout {
+        &self.layouts[2]
+    }
+
+    /// The layout of the Tor page.
+    pub fn tor(&self) -> &Layout {
         &self.layouts[1]
     }
 
@@ -494,7 +500,14 @@ mod tests {
         assert_eq!(section(Tab::Electrum), "layout.electrum");
         assert_eq!(section_page("layout.electrum"), Some(Tab::Electrum));
         assert_eq!(section_page("layout"), Some(Tab::Dashboard));
-        for name in ["layout.dashboard", "layout.tor", "layout.settings", "pages"] {
+        assert_eq!(section(Tab::Tor), "layout.tor");
+        assert_eq!(section_page("layout.tor"), Some(Tab::Tor));
+        for name in [
+            "layout.dashboard",
+            "layout.about",
+            "layout.settings",
+            "pages",
+        ] {
             assert_eq!(section_page(name), None, "{name}");
         }
         let layouts = Layouts::default();
@@ -503,6 +516,7 @@ mod tests {
         }
         assert_eq!(layouts.dashboard().tab(), Tab::Dashboard);
         assert_eq!(layouts.electrum().tab(), Tab::Electrum);
+        assert_eq!(layouts.tor().tab(), Tab::Tor);
         assert!(layouts.of(Tab::Settings).is_none());
     }
 

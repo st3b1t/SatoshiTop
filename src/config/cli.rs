@@ -80,6 +80,21 @@ pub struct Cli {
     #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_hint = ValueHint::Other, value_parser = parse_server_arg)]
     pub electrumserver: Option<String>,
 
+    /// Connect to the control port of tor at <host:port>, for the tor page (default:
+    /// 127.0.0.1:9051)
+    #[arg(long, env = "TORCONTROL", value_name = "HOST:PORT", value_hint = ValueHint::Other, value_parser = parse_torcontrol_arg)]
+    pub torcontrol: Option<String>,
+
+    /// Location of the auth cookie of tor, absolute path (default: the one tor gives)
+    #[arg(
+        long,
+        env = "TORCOOKIEFILE",
+        value_name = "FILE",
+        value_hint = ValueHint::FilePath,
+        hide_env_values = true
+    )]
+    pub torcookiefile: Option<PathBuf>,
+
     /// Connect to JSON-RPC on <port> (default: 8332)
     #[arg(long, env = "RPCPORT", value_name = "PORT", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
     pub rpcport: Option<u16>,
@@ -201,6 +216,12 @@ fn parse_server_arg(value: &str) -> Result<String, String> {
         .map_err(|_| "expected host:port, such as 127.0.0.1:50001".to_owned())
 }
 
+/// Checks `--torcontrol` as the file does, with clap's error.
+fn parse_torcontrol_arg(value: &str) -> Result<String, String> {
+    super::parse_torcontrol(value, "")
+        .map_err(|_| "expected host:port, such as 127.0.0.1:9051".to_owned())
+}
+
 impl Cli {
     /// Parses the arguments of the process like `Cli::parse`, and notes which options were read
     /// from the environment.
@@ -230,6 +251,7 @@ mod tests {
     use crate::config::{
         DEFAULT_CONF, DEFAULT_ELECTRUMSERVER, DEFAULT_INTERVALREDRAW, DEFAULT_INTERVALRPC,
         DEFAULT_INTERVALSYS, DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
+        DEFAULT_TORCONTROL,
     };
 
     // Environment variables could leak into these tests through clap's `env` support; the options
@@ -266,8 +288,12 @@ mod tests {
             show(&["--show=Settings"]).unwrap().as_deref(),
             Some("settings")
         );
-        // Tor has nothing to show yet.
-        let err = show(&["--show", "tor"]).unwrap_err();
+        assert_eq!(
+            show(&["--show=tor_guards"]).unwrap().as_deref(),
+            Some("tor_guards")
+        );
+        // Panels of the Tor page only with their prefix.
+        let err = show(&["--show", "guards"]).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(
             err.to_string()
@@ -334,9 +360,18 @@ mod tests {
             "/dev/tty1",
             "--electrumserver",
             "10.0.0.2:50001",
+            "--torcontrol",
+            "10.0.0.2:9051",
+            "--torcookiefile",
+            "/run/tor/control.authcookie",
         ])
         .unwrap();
         assert_eq!(cli.electrumserver.as_deref(), Some("10.0.0.2:50001"));
+        assert_eq!(cli.torcontrol.as_deref(), Some("10.0.0.2:9051"));
+        assert_eq!(
+            cli.torcookiefile,
+            Some(PathBuf::from("/run/tor/control.authcookie"))
+        );
         assert_eq!(cli.conf, Some(PathBuf::from("my.conf")));
         assert_eq!(cli.rpcconnect.as_deref(), Some("10.0.0.1"));
         assert_eq!(cli.rpcport, Some(18443));
@@ -425,6 +460,7 @@ mod tests {
         assert!(parse(&["--maxiterations", "0"]).is_err());
         assert!(parse(&["-n", "x"]).is_err());
         assert!(parse(&["--electrumserver", "127.0.0.1"]).is_err());
+        assert!(parse(&["--torcontrol", "9051"]).is_err());
     }
 
     #[test]
@@ -454,6 +490,8 @@ mod tests {
             "--rpcpassword",
             "--rpcport",
             "--electrumserver",
+            "--torcontrol <HOST:PORT>",
+            "--torcookiefile <FILE>",
             "--intervalsys",
             "--intervalrpc",
             "--intervalredraw",
@@ -481,6 +519,8 @@ mod tests {
             "RPCPASSWORD",
             "RPCPORT",
             "ELECTRUMSERVER",
+            "TORCONTROL",
+            "TORCOOKIEFILE",
             "INTERVALSYS",
             "INTERVALRPC",
             "INTERVALREDRAW",
@@ -500,6 +540,7 @@ mod tests {
             DEFAULT_RPCCLIENTTIMEOUT.to_string(),
             DEFAULT_RPCPORT.to_string(),
             DEFAULT_ELECTRUMSERVER.to_owned(),
+            DEFAULT_TORCONTROL.to_owned(),
             DEFAULT_INTERVALSYS.to_string(),
             DEFAULT_INTERVALRPC.to_string(),
             DEFAULT_INTERVALREDRAW.to_string(),

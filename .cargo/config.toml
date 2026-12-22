@@ -3,6 +3,7 @@ dev = [
   "--config", "env.FAKESYS=\"1\"",
   "--config", "env.FAKERPC=\"1\"",
   "--config", "env.FAKEELECTRUM=\"1\"",
+  "--config", "env.FAKETOR=\"1\"",
   "--config", "env.TERM.value=\"linux\"",
   "--config", "env.TERM.force=true",
   "run", "--", "--intervalsys=500", "--intervalrpc=1000",

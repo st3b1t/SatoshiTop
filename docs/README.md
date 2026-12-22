@@ -35,6 +35,11 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Panels](electrum.md#panels): what each panel of the Electrum page shows
 - [Electrum protocol: 1.4, 1.6 and 1.7](electrum-protocol.md): what changes between versions
 
+## [Tor](tor.md)
+
+- [Configuration](tor.md#configuration): the control port and the cookie
+- [Panels](tor.md#panels): what each panel of the Tor page shows
+
 ## [Showing satop on the machine's console](console.md)
 
 - [With --tty](console.md#with---tty): `satop --tty /dev/tty1`

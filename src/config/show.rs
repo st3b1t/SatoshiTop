@@ -1,9 +1,10 @@
 //! The page `satop` starts on, whole or with one of its panels filling it: `--show PAGE` or `--show
 //! PANEL`.
 //!
-//! A page is named as in `[pages]` (`dashboard`, `electrum`, `settings`, `about`). A panel is named
-//! by its title in lowercase without spaces, after the prefix of its page: none on the dashboard
-//! and on Settings (`mempool`, `options`), `electrum_` on the Electrum page (`electrum_server`).
+//! A page is named as in `[pages]` (`dashboard`, `electrum`, `tor`, `settings`, `about`). A panel is
+//! named by its title in lowercase without spaces, after the prefix of its page: none on the
+//! dashboard and on Settings (`mempool`, `options`), `electrum_` on the Electrum page
+//! (`electrum_server`), `tor_` on the Tor page (`tor_guards`).
 //! Each name is unique, and gives its page too.
 
 use std::fmt;
@@ -11,7 +12,7 @@ use std::fmt;
 use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
-use crate::ui::{dashboard, electrum, settings};
+use crate::ui::{dashboard, electrum, settings, tor};
 
 /// A page to start on, whole or with one of its panels filling it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +27,8 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
         Tab::Settings => settings::TITLES.to_vec(),
         Tab::Electrum => electrum::TITLES.to_vec(),
-        Tab::Tor | Tab::About => Vec::new(),
+        Tab::Tor => tor::TITLES.to_vec(),
+        Tab::About => Vec::new(),
     }
 }
 
@@ -34,7 +36,8 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
 fn prefix(tab: Tab) -> &'static str {
     match tab {
         Tab::Electrum => "electrum_",
-        Tab::Dashboard | Tab::Tor | Tab::Settings | Tab::About => "",
+        Tab::Tor => "tor_",
+        Tab::Dashboard | Tab::Settings | Tab::About => "",
     }
 }
 
@@ -45,7 +48,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell completion; a test keeps them
 /// equal to the names of [`all`].
-pub const NAMES: [&str; 26] = [
+pub const NAMES: [&str; 33] = [
     "dashboard",
     "cpu",
     "network",
@@ -60,6 +63,12 @@ pub const NAMES: [&str; 26] = [
     "blocks",
     "peers",
     "nodeaddress",
+    "tor",
+    "tor_status",
+    "tor_bandwidth",
+    "tor_circuits",
+    "tor_guards",
+    "tor_onionservices",
     "electrum",
     "electrum_chaintip",
     "electrum_server",
@@ -70,16 +79,15 @@ pub const NAMES: [&str; 26] = [
     "options",
     "pages",
     "layout",
+    "layout.tor",
     "layout.electrum",
     "about",
 ];
 
-/// Every value `--show` accepts, in menu order: each page, then its panels. Tor is left out, being
-/// empty.
+/// Every value `--show` accepts, in menu order: each page, then its panels.
 pub fn all() -> Vec<Show> {
     Tab::ALL
         .into_iter()
-        .filter(|&tab| tab != Tab::Tor)
         .flat_map(|tab| {
             let page = Show { tab, panel: None };
             let panels = panel_titles(tab).into_iter().map(move |title| Show {
@@ -137,6 +145,8 @@ mod tests {
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
         assert_eq!(parse("Electrum_Server"), show(Tab::Electrum, "Server"));
         assert_eq!(parse("electrum_chaintip"), show(Tab::Electrum, "ChainTip"));
+        assert_eq!(parse("TOR_Guards"), show(Tab::Tor, "Guards"));
+        assert_eq!(parse("tor_onionservices"), show(Tab::Tor, "OnionServices"));
     }
 
     #[test]
@@ -144,6 +154,7 @@ mod tests {
         for (value, tab) in [
             ("dashboard", Tab::Dashboard),
             ("Electrum", Tab::Electrum),
+            ("tor", Tab::Tor),
             ("settings", Tab::Settings),
             ("about", Tab::About),
         ] {
@@ -175,11 +186,20 @@ mod tests {
         );
         assert!(
             err.contains("electrum, electrum_chaintip, electrum_server, ")
-                && err.ends_with("settings, options, pages, layout, layout.electrum, about"),
+                && err.contains("tor, tor_status, tor_bandwidth, ")
+                && err.ends_with(
+                    "settings, options, pages, layout, layout.tor, layout.electrum, about"
+                ),
             "{err}"
         );
-        // Electrum panels only with their prefix; Tor has nothing to show.
-        for value in ["server", "electrum_latency", "tor", "dashboard/mempool", ""] {
+        // Electrum and Tor panels only with their prefix.
+        for value in [
+            "server",
+            "electrum_latency",
+            "guards",
+            "dashboard/mempool",
+            "",
+        ] {
             assert!(parse(value).is_err(), "{value}");
         }
     }

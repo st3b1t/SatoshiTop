@@ -37,6 +37,8 @@ pub const DEFAULT_RPCCONNECT: &str = "127.0.0.1";
 pub const DEFAULT_RPCPORT: u16 = 8332;
 /// Default address of the Electrum server: its plain TCP port.
 pub const DEFAULT_ELECTRUMSERVER: &str = "127.0.0.1:50001";
+/// Default address of the control port of tor.
+pub const DEFAULT_TORCONTROL: &str = "127.0.0.1:9051";
 /// Default HTTP timeout, in milliseconds.
 pub const DEFAULT_RPCCLIENTTIMEOUT: u64 = 5000;
 /// Default refresh interval of the system panels, in milliseconds.
@@ -70,6 +72,10 @@ pub struct Config {
     pub rpcpassword: Option<String>,
     /// Address of the Electrum server, `host:port`, already checked.
     pub electrumserver: String,
+    /// Address of the control port of tor, `host:port`, already checked.
+    pub torcontrol: String,
+    /// Cookie of the control port of tor; `None` for the path tor gives.
+    pub torcookiefile: Option<PathBuf>,
     /// Refresh interval of the system panels, in milliseconds (never 0).
     pub intervalsys: u64,
     /// Refresh interval of the Bitcoin panels, in milliseconds (never 0).
@@ -110,7 +116,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 18] = [
+pub const OPTIONS: [&str; 20] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -118,6 +124,8 @@ pub const OPTIONS: [&str; 18] = [
     "rpcuser",
     "rpcpassword",
     "electrumserver",
+    "torcontrol",
+    "torcookiefile",
     "intervalsys",
     "intervalrpc",
     "intervalredraw",
@@ -190,6 +198,8 @@ impl Config {
             (cli.rpcuser.is_some(), file.rpcuser.is_some()),
             (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
             (cli.electrumserver.is_some(), file.electrumserver.is_some()),
+            (cli.torcontrol.is_some(), file.torcontrol.is_some()),
+            (cli.torcookiefile.is_some(), file.torcookiefile.is_some()),
             (cli.intervalsys.is_some(), file.intervalsys.is_some()),
             (cli.intervalrpc.is_some(), file.intervalrpc.is_some()),
             (cli.intervalredraw.is_some(), file.intervalredraw.is_some()),
@@ -233,6 +243,12 @@ impl Config {
                 .clone()
                 .or(file.electrumserver)
                 .unwrap_or_else(|| DEFAULT_ELECTRUMSERVER.to_owned()),
+            torcontrol: cli
+                .torcontrol
+                .clone()
+                .or(file.torcontrol)
+                .unwrap_or_else(|| DEFAULT_TORCONTROL.to_owned()),
+            torcookiefile: cli.torcookiefile.clone().or(file.torcookiefile),
             intervalsys: cli
                 .intervalsys
                 .or(file.intervalsys)
@@ -277,6 +293,8 @@ impl Config {
                 .as_ref()
                 .map_or_else(unset, |_| "***".to_owned()),
             self.electrumserver.clone(),
+            self.torcontrol.clone(),
+            path(&self.torcookiefile),
             self.intervalsys.to_string(),
             self.intervalrpc.to_string(),
             self.intervalredraw.to_string(),
@@ -542,15 +560,30 @@ pub(crate) fn parse_port(value: &str, source: &str) -> Result<u16, ConfigError> 
         .ok_or_else(|| invalid("rpcport", value, source, "expected a port number (1-65535)"))
 }
 
-/// Parses the address of the Electrum server: `host:port`, with an IPv6 address between brackets
-/// (`[::1]:50001`) and a port from 1 to 65535.
+/// Parses the address of the Electrum server: see [`parse_address`].
 pub fn parse_server(value: &str, source: &str) -> Result<String, ConfigError> {
+    parse_address("electrumserver", value, source, DEFAULT_ELECTRUMSERVER)
+}
+
+/// Parses the address of the control port of tor: see [`parse_address`].
+pub fn parse_torcontrol(value: &str, source: &str) -> Result<String, ConfigError> {
+    parse_address("torcontrol", value, source, DEFAULT_TORCONTROL)
+}
+
+/// Parses the address of option `key`: `host:port`, with an IPv6 address between brackets
+/// (`[::1]:50001`) and a port from 1 to 65535; the error shows `example`.
+fn parse_address(
+    key: &str,
+    value: &str,
+    source: &str,
+    example: &str,
+) -> Result<String, ConfigError> {
     let error = || {
         invalid(
-            "electrumserver",
+            key,
             value,
             source,
-            "expected host:port, such as 127.0.0.1:50001",
+            &format!("expected host:port, such as {example}"),
         )
     };
     let (host, port) = value.rsplit_once(':').ok_or_else(error)?;
@@ -772,6 +805,32 @@ mod tests {
     }
 
     #[test]
+    fn torcontrol_from_the_file_the_command_line_or_the_default() {
+        assert_eq!(defaults().torcontrol, "127.0.0.1:9051");
+        assert_eq!(defaults().torcookiefile, None);
+        let file = file::parse(
+            "torcontrol = 10.0.0.2:9051\ntorcookiefile = /run/tor/cookie\n",
+            Path::new("f"),
+        )
+        .unwrap();
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(config.torcontrol, "10.0.0.2:9051");
+        assert_eq!(config.torcookiefile, Some(PathBuf::from("/run/tor/cookie")));
+        let cli = Cli {
+            torcontrol: Some("[::1]:9151".into()),
+            ..Cli::default()
+        };
+        assert_eq!(
+            Config::merge(&cli, Some(&file), home()).torcontrol,
+            "[::1]:9151"
+        );
+        assert_eq!(
+            parse_torcontrol("9051", "in f").unwrap_err().to_string(),
+            "invalid torcontrol '9051' in f: expected host:port, such as 127.0.0.1:9051"
+        );
+    }
+
+    #[test]
     fn file_overrides_defaults() {
         let file = FileValues {
             rpcconnect: Some("10.0.0.1".into()),
@@ -942,8 +1001,8 @@ mod tests {
         };
         assert_eq!(tracks(interval.clone(), ""), named(&[("dashboard", 7)]));
         assert_eq!(
-            tracks(interval, "[pages]\nelectrum = on\n"),
-            named(&[("dashboard", 7), ("electrum", 7)])
+            tracks(interval, "[pages]\nelectrum = on\ntor = on\n"),
+            named(&[("dashboard", 7), ("tor", 7), ("electrum", 7)])
         );
         // The list alone: 10 seconds, or its own; a page or a panel that is off is left out.
         let list = Cli {

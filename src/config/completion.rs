@@ -127,6 +127,7 @@ mod tests {
         for option in [
             "--conf",
             "--rpccookiefile",
+            "--torcookiefile",
             "--tty",
             "--confgen",
             "--dev-colors",
