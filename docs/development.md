@@ -194,12 +194,13 @@ panel that looks right in it can be broken on the node.
 `scripts/terminal.sh` shows on the desktop what such a node shows: it runs
 `cargo dev-watch` (see [Running checks at every save](#running-checks-at-every-save)),
 so `satop` starts again at every save, in an xterm drawn like a console of
-800x600 pixels.
+800x600 pixels, with every page on (`PAGES`).
 
 ```sh
 scripts/terminal.sh                       # Lat15-Fixed16, Debian's default
 FONT=Lat15-Terminus16 scripts/terminal.sh # another font of /usr/share/consolefonts
 scripts/terminal.sh --show mempool        # the options of satop, after those of cargo dev
+PAGES=tor=off scripts/terminal.sh         # the pages as in --pages
 scripts/terminal.sh --dev-colors          # the colors table, as the console draws it
 ```
 

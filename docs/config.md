@@ -7,8 +7,8 @@
 3. environment variables
 4. command-line options
 
-The pages of the menu and the layout of each page on the grid are set only
-in the file, in its [`[pages]`](#pages), [`[layout]`, `[layout.tor]` and `[layout.electrum]`](#layouts) sections.
+The pages of the menu are set in the [`[pages]`](#pages) section of the file,
+and changed by `--pages`; the layout of each page on the grid only in the file, in its [`[layout]`, `[layout.tor]` and `[layout.electrum]`](#layouts) sections.
 
 Run `satop --help` for the short version of this page.
 The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
@@ -36,6 +36,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
 | `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--pages <LIST>` | `PAGES` | — | — | turn pages on or off as in [`[pages]`](#pages), keys and values separated by commas, such as `tor=on,electrum=off`; the pages not written stay as the file says |
 | `--autoplay <LIST>` | `AUTOPLAY` | `autoplay` | — | show in turn the pages and panels of `LIST`, names as in `--show` separated by commas, each with its own seconds after `:`, such as `dashboard:30,mempool,electrum`; a key stops it (see [Autoplay](ui.md#autoplay)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
 | `-c`, `--nocolor[=BOOL]` | `NOCOLOR` | `nocolor` | `false` | monochrome, as htop's `-C`, also for e-paper or LCD screens without colors; with the output in a file, the last screen written as plain text (see [Capturing the screen](#capturing-the-screen)). [`NO_COLOR`](https://no-color.org), when set and not empty, turns it on too, below the file and `NOCOLOR` |
@@ -171,6 +172,15 @@ Values are `on` or `off` (also `true`/`false`, `yes`/`no`, `1`/`0`). The menu
 keeps its order, and `←` `→` go only through the pages that are on. `--show`
 with a panel of a page that is off stops `satop` with an error.
 
+`--pages` (environment `PAGES`) changes the pages for one run, with the same
+keys and values separated by commas. Only the pages it names change: the
+others stay as `[pages]` or the default says.
+
+```sh
+satop --pages tor=on --show tor           # the Tor page too, starting on it
+PAGES=electrum=off,settings=off satop     # without Electrum and Settings
+```
+
 ## Layouts
 
 The dashboard, the Tor and the Electrum page place their panels on a grid of 40 rows
@@ -256,7 +266,7 @@ fees = on 0 16 37 24
   after the options:
   every key after a `[section]` line belongs to that section.
 - They are set only in the file: there is no option or environment variable
-  for them.
+  for them, but `--pages` (see [Pages](#pages)).
 - An unknown key, a wrong value or overlapping panels stop `satop` with an
   error that names the file, as for the options. Unknown keys before the
   sections are ignored instead: in a section, a typo would turn off or move

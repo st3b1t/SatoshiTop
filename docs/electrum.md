@@ -20,6 +20,8 @@ electrumserver = 127.0.0.1:50001
 electrum = on
 ```
 
+For one run, `--pages electrum=on` turns it on too (see [Pages](config.md#pages)).
+
 `electrumserver` is `HOST:PORT`, the plain TCP port of the server:
 
 | value | server |

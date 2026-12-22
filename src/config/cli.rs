@@ -12,7 +12,8 @@ use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueH
 
 use super::OPTIONS;
 use super::autoplay::Tracks;
-use super::completion::{AutoplayValues, BoolValues, ShowValues};
+use super::completion::{AutoplayValues, BoolValues, PagesValues, ShowValues};
+use super::pages::Changes;
 use super::show::Show;
 
 /// First lines of `--help` and the whole output of `--version`.
@@ -126,7 +127,12 @@ pub struct Cli {
     #[arg(long, env = "TTY", value_name = "DEVICE", value_hint = ValueHint::FilePath)]
     pub tty: Option<PathBuf>,
 
-    /// Start with PANEL filling its page, or on a whole page: dashboard, electrum, settings, about
+    /// Turn pages on or off as in the [pages] section of the file, keys and values separated by
+    /// commas: tor=on,electrum=off; the pages not written stay as the file says
+    #[arg(long, env = "PAGES", value_name = "LIST", value_parser = PagesValues, hide_possible_values = true)]
+    pub pages: Option<Changes>,
+
+    /// Start with PANEL filling its page, or on a whole page: dashboard, tor, electrum, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
@@ -234,7 +240,8 @@ impl Cli {
     /// The options in `matches`, with those read from the environment noted in [`Cli::from_env`].
     fn from_matches(matches: &ArgMatches) -> Self {
         let mut cli = Self::from_arg_matches(matches).unwrap_or_else(|e| e.exit());
-        cli.from_env = std::iter::once("conf")
+        cli.from_env = ["conf", "pages"]
+            .into_iter()
             .chain(OPTIONS)
             .filter(|&option| matches.value_source(option) == Some(ValueSource::EnvVariable))
             .collect();
@@ -253,6 +260,7 @@ mod tests {
         DEFAULT_INTERVALSYS, DEFAULT_RPCCLIENTTIMEOUT, DEFAULT_RPCCONNECT, DEFAULT_RPCPORT,
         DEFAULT_TORCONTROL,
     };
+    use crate::ui::menu::Tab;
 
     // Environment variables could leak into these tests through clap's `env` support; the options
     // used here are always given on the command line, or are checked only for the error kind.
@@ -391,6 +399,20 @@ mod tests {
     }
 
     #[test]
+    fn pages_takes_a_list_as_one_value() {
+        let cli = parse(&["--pages", "tor=on,electrum=off"]).unwrap();
+        assert_eq!(
+            cli.pages,
+            Some(vec![(Tab::Tor, true), (Tab::Electrum, false)])
+        );
+        assert_eq!(parse(&[]).unwrap().pages, None);
+        for bad in ["tor", "tor=maybe", "dashboard=off", "tors=on"] {
+            let err = parse(&["--pages", bad]).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::ValueValidation, "{bad}");
+        }
+    }
+
+    #[test]
     fn autoplay_takes_a_list_as_one_value() {
         let cli = parse(&["--autoplay", "dashboard,mempool:20", "--intervalautoplay=5"]).unwrap();
         let tracks = cli.autoplay.unwrap();
@@ -500,6 +522,7 @@ mod tests {
             "--show <PANEL>",
             "--intervalautoplay <SECS>",
             "--autoplay <LIST>",
+            "--pages <LIST>",
             "--confgen [<FILE>]",
             "--dev-colors [<DEVICE>]",
             "--hideshortcuts",
@@ -528,6 +551,7 @@ mod tests {
             "TTY",
             "INTERVALAUTOPLAY",
             "AUTOPLAY",
+            "PAGES",
             "HIDESHORTCUTS",
             "NOCOLOR",
             "VERBOSE",

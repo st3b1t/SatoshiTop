@@ -170,9 +170,10 @@ room for it, Pages goes below Options.
 Below them, side by side and half of the width each, Layout and
 Layout.tor, with Layout.electrum under Layout.tor: the `[layout]`, `[layout.tor]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
 
-The titles of Pages and of the two layouts say whether the values come from
+The titles of Pages and of the layouts say whether the values come from
 the file or are the default, each for its own section, such as
-`Layout (file)` and `Layout.tor (default)`; pages and panels that are
+`Layout (file)` and `Layout.tor (default)`; Pages says `(command line)` or
+`(environment)` with `--pages` or `PAGES`. Pages and panels that are
 off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
 each one whole.
 

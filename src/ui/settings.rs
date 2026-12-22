@@ -435,6 +435,28 @@ mod tests {
     }
 
     #[test]
+    fn pages_from_the_command_line_in_the_title() {
+        let cli = Cli {
+            pages: Some(crate::config::pages::parse_list("tor=on").unwrap()),
+            ..Cli::default()
+        };
+        let state = state_with(&cli, Some("[pages]\nelectrum = on\n"));
+        assert_eq!(
+            title(PAGES_TITLE, state.pages_source),
+            "Pages (command line)"
+        );
+        assert_eq!(
+            pages_rows(&state.pages),
+            [
+                ["dashboard", "on"],
+                ["tor", "on"],
+                ["electrum", "on"],
+                ["settings", "on"]
+            ]
+        );
+    }
+
+    #[test]
     fn pages_and_layouts_as_in_effect() {
         let text = "[pages]\ntor = on\n[layout]\nram = off 0 16 10 7\n";
         let state = state(Some(text));

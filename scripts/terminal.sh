@@ -6,9 +6,12 @@
 # console palette. A glyph the font lacks shows as a box, where the console
 # shows a diamond.
 #
-# The arguments go to satop, after those of `cargo dev`. The window stays open
-# when satop exits, as cargo-watch waits for the next save.
-#   scripts/terminal.sh                         # the dashboard, all simulated
+# The arguments go to satop, after those of `cargo dev`. Every page is on
+# (PAGES, see --pages): set PAGES, or pass --pages, to change them. The window
+# stays open when satop exits, as cargo-watch waits for the next save.
+#   scripts/terminal.sh                         # every page, all simulated
+#   scripts/terminal.sh --show tor              # starting on the Tor page
+#   PAGES=electrum=off scripts/terminal.sh      # without the Electrum page
 #   scripts/terminal.sh --show mempool          # one panel filling the dashboard
 #   scripts/terminal.sh --dev-colors            # the colors table, as the console draws it
 #   FAKESEED=42 scripts/terminal.sh             # the same fake data at every start
@@ -36,6 +39,9 @@ fi
 # Add the font directory to the X font path only once.
 xset q | grep -q "$cache" || xset +fp "$cache"
 xset fp rehash
+
+# Every page on, unless PAGES says otherwise; --pages overrides it.
+export PAGES="${PAGES:-tor=on,electrum=on,settings=on}"
 
 # The command cargo-watch runs: `dev` and the arguments, each quoted for the
 # shell cargo-watch splits it with.

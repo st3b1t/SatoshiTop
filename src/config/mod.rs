@@ -113,6 +113,9 @@ pub struct Config {
     /// the file itself).
     #[serde(skip)]
     pub conf_source: Source,
+    /// The pages turned on or off by `--pages` or `PAGES`, with where they come from.
+    #[serde(skip)]
+    pub pages_changes: Option<(Source, pages::Changes)>,
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
@@ -269,10 +272,18 @@ impl Config {
             hideshortcuts: cli.hideshortcuts.or(file.hideshortcuts).unwrap_or(false),
             nocolor: cli.nocolor.or(file.nocolor).unwrap_or(cli.no_color),
             verbose: cli.verbose.or(file.verbose).unwrap_or(false),
-            pages: file.pages.unwrap_or_default(),
+            pages: {
+                let mut pages = file.pages.unwrap_or_default();
+                pages.set(cli.pages.as_deref().unwrap_or_default());
+                pages
+            },
             layouts: Layouts::with(&file.layouts),
             sources,
             conf_source: Source::of((cli.conf.is_some(), false), cli.from_env.contains(&"conf")),
+            pages_changes: cli.pages.clone().map(|changes| {
+                let source = Source::of((true, false), cli.from_env.contains(&"pages"));
+                (source, changes)
+            }),
         }
     }
 
@@ -330,9 +341,27 @@ impl Config {
             .collect()
     }
 
+    /// [`Source::CommandLine`] or [`Source::Environment`] with `--pages` or `PAGES`, otherwise
     /// [`Source::File`] when the file has a `[pages]` section, otherwise [`Source::Default`].
     pub fn pages_source(&self) -> Source {
-        self.section_source(|f| f.pages.is_some())
+        match &self.pages_changes {
+            Some((source, _)) => *source,
+            None => self.section_source(|f| f.pages.is_some()),
+        }
+    }
+
+    /// Where `tab` is turned off: `--pages` or `PAGES` when they name it, otherwise `[pages]`.
+    fn pages_origin(&self, tab: Tab) -> &'static str {
+        match &self.pages_changes {
+            Some((source, changes)) if changes.iter().any(|&(t, _)| t == tab) => {
+                if *source == Source::Environment {
+                    "PAGES"
+                } else {
+                    "--pages"
+                }
+            }
+            _ => "[pages]",
+        }
     }
 
     /// [`Source::File`] when the file has the layout section of `tab`, otherwise
@@ -358,7 +387,11 @@ impl Config {
         let source = self.sources[OPTIONS.iter().position(|&o| o == "show").unwrap_or(0)];
         let from = format!("from {}", source.name());
         if !self.pages.is_on(show.tab) {
-            let expected = format!("the {} page is off in [pages]", show.tab.name());
+            let expected = format!(
+                "the {} page is off in {}",
+                show.tab.name(),
+                self.pages_origin(show.tab)
+            );
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
         let layout = self.layouts.of(show.tab);
@@ -1036,6 +1069,61 @@ mod tests {
         assert!(config.verbose_json().contains(r#""autoplay": "mempool:5""#));
         assert!(file::parse("autoplay = mempool:0\n", Path::new("f")).is_err());
         assert!(file::parse("intervalautoplay = -1\n", Path::new("f")).is_err());
+    }
+
+    #[test]
+    fn pages_from_the_command_line_change_those_of_the_file() {
+        let file = file::parse("[pages]\nelectrum = on\n", Path::new("f")).unwrap();
+        let merged = |pages: &str, from_env: bool| {
+            let cli = Cli {
+                pages: Some(pages::parse_list(pages).unwrap()),
+                from_env: if from_env { vec!["pages"] } else { vec![] },
+                ..Cli::default()
+            };
+            Config::merge(&cli, Some(&file), home())
+        };
+        // Only the pages written change: Electrum stays on as in the file.
+        let config = merged("tor=on", false);
+        assert_eq!(config.pages.names(), "dashboard tor electrum settings");
+        assert_eq!(config.pages_source(), Source::CommandLine);
+        let config = merged("electrum=off, Settings=no", true);
+        assert_eq!(config.pages.names(), "dashboard");
+        assert_eq!(config.pages_source(), Source::Environment);
+        // Without them, the file.
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(config.pages_source(), Source::File);
+        // --show names where a page is turned off.
+        let show = |pages: &str, from_env: bool, name: &str| {
+            let config = Config {
+                show: Some(show::parse(name).unwrap()),
+                ..merged(pages, from_env)
+            };
+            config.check_show().unwrap_err().to_string()
+        };
+        assert_eq!(
+            show("tor=off", false, "tor_guards"),
+            "invalid show 'tor_guards' from default: the tor page is off in --pages"
+        );
+        assert_eq!(
+            show("electrum=off", true, "electrum"),
+            "invalid show 'electrum' from default: the electrum page is off in PAGES"
+        );
+        assert_eq!(
+            show("electrum=on", false, "tor"),
+            "invalid show 'tor' from default: the tor page is off in [pages]"
+        );
+        // Autoplay goes through the pages so turned on.
+        let cli = Cli {
+            pages: Some(pages::parse_list("tor=on,electrum=off").unwrap()),
+            intervalautoplay: Some(5),
+            ..Cli::default()
+        };
+        let tracks: Vec<String> = Config::merge(&cli, Some(&file), home())
+            .autoplay_tracks()
+            .into_iter()
+            .map(|(show, _)| show.to_string())
+            .collect();
+        assert_eq!(tracks, ["dashboard", "tor"]);
     }
 
     #[test]

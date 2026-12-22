@@ -8,7 +8,9 @@ use clap::{Arg, Command, CommandFactory};
 
 use super::Cli;
 use super::autoplay::{self, Track};
+use super::pages::{self, Changes};
 use super::show::{self, Show};
+use crate::ui::menu::Tab;
 
 /// The bash completion script of `satop`, generated from its options.
 pub fn bash() -> String {
@@ -63,6 +65,31 @@ impl TypedValueParser for AutoplayValues {
 
     fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
         ShowValues.possible_values()
+    }
+}
+
+/// Parses `--pages` with [`pages::parse_list`], and offers the shell completion `tor=on`,
+/// `tor=off` and so on for each page of `[pages]`; `--help` does not list them.
+#[derive(Clone)]
+pub(super) struct PagesValues;
+
+impl TypedValueParser for PagesValues {
+    type Value = Changes;
+
+    fn parse_ref(
+        &self,
+        cmd: &Command,
+        arg: Option<&Arg>,
+        value: &OsStr,
+    ) -> Result<Changes, clap::Error> {
+        pages::parse_list.parse_ref(cmd, arg, value)
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        // Leaked once per run, for the completion script: clap wants static names.
+        Some(Box::new(Tab::configurable().flat_map(|tab| {
+            ["on", "off"].map(|v| PossibleValue::new(&*format!("{}={v}", tab.name()).leak()))
+        })))
     }
 }
 
@@ -145,6 +172,12 @@ mod tests {
         let branch =
             format!("--autoplay)\n                    COMPREPLY=($(compgen -W \"{names}\"");
         assert!(script.contains(&branch), "{script}");
+        // And the pages of `[pages]` turned on or off.
+        let pages = super::tests::branch(&script, "--pages");
+        for word in ["tor=on", "tor=off", "electrum=on", "settings=off"] {
+            assert!(pages.contains(word), "{pages}");
+        }
+        assert!(!pages.contains("about="), "{pages}");
     }
 
     /// The lines the script runs after `option`, up to the end of its case branch.

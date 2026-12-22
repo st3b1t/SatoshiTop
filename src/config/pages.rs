@@ -7,8 +7,9 @@
 //! settings = on
 //! ```
 //!
-//! Each key turns one page on or off; pages not written keep their default. Electrum is off by
-//! default, since it needs a server. The dashboard is always on.
+//! Each key turns one page on or off; pages not written keep their default. Tor and Electrum are
+//! off by default, since they need a server. The dashboard is always on. `--pages` (`PAGES`)
+//! changes them again, with the same keys and values separated by commas ([`parse_list`]).
 //! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is ignored.
 
 use serde::{Serialize, Serializer};
@@ -46,6 +47,18 @@ impl Pages {
         self.tabs.contains(&tab)
     }
 
+    /// Turns the pages of `changes` on or off, in their order; the others stay as they are.
+    pub fn set(&mut self, changes: &[Change]) {
+        let on = |tab: Tab| {
+            changes
+                .iter()
+                .rev()
+                .find(|(t, _)| *t == tab)
+                .map_or(self.is_on(tab), |&(_, shown)| shown)
+        };
+        *self = Self::with(on);
+    }
+
     /// The names of the pages of `[pages]` that are on, separated by spaces.
     #[cfg(test)]
     pub fn names(&self) -> String {
@@ -77,39 +90,69 @@ impl Serialize for Pages {
 /// file: a repeated key keeps its last value, a page apart ([`Tab::FIXED`]) is ignored, whatever
 /// its value. `source` says where they come from, such as `in /home/u/.satoprc`.
 pub fn parse(entries: &[(String, String)], source: &str) -> Result<Pages, ConfigError> {
-    let mut on: Vec<(Tab, bool)> = Tab::ALL
-        .into_iter()
-        .map(|tab| (tab, !Tab::OFF_BY_DEFAULT.contains(&tab)))
-        .collect();
+    let mut pages = Pages::default();
     for (key, value) in entries {
-        let name = key.trim().to_lowercase();
-        if Tab::FIXED.iter().any(|t| t.name() == name) {
-            continue;
+        if let Some(change) = change(key, value, source)? {
+            pages.set(&[change]);
         }
-        let Some(i) = Tab::ALL.iter().position(|t| t.name() == name) else {
-            let names: Vec<&str> = Tab::configurable().map(|t| t.name()).collect();
-            return Err(invalid(
-                "[pages] key",
-                key,
-                source,
-                &format!("expected one of {}", names.join(", ")),
+    }
+    Ok(pages)
+}
+
+/// One page turned on or off.
+pub type Change = (Tab, bool);
+
+/// The pages of `--pages`, in its order: an alias, so clap takes the list as one value.
+pub type Changes = Vec<Change>;
+
+/// The value of `--pages`: `tor=on,electrum=off`, the keys and values of `[pages]` separated by
+/// commas, spaces around them allowed; `about` is ignored as in `[pages]`.
+pub fn parse_list(value: &str) -> Result<Vec<Change>, String> {
+    let mut changes = Vec::new();
+    for entry in value.split(',') {
+        let Some((key, value)) = entry.split_once('=') else {
+            return Err(format!(
+                "expected page=on or page=off, such as tor=on, not '{}'",
+                entry.trim()
             ));
         };
-        let tab = Tab::ALL[i];
-        let shown = parse_bool(&format!("pages {name}"), value, source)?;
-        if !shown && Tab::ALWAYS_ON.contains(&tab) {
-            return Err(invalid(
-                &format!("pages {name}"),
-                value,
-                source,
-                &format!("{name} is always shown"),
-            ));
+        if let Some(change) = change(key, value.trim(), "").map_err(|e| {
+            // The message without its key and value, already in the error of clap.
+            let text = e.to_string();
+            text.split_once(": ")
+                .map_or(text.clone(), |(_, t)| t.to_owned())
+        })? {
+            changes.push(change);
         }
-        on[i].1 = shown;
     }
-    Ok(Pages::with(|tab| {
-        on.iter().any(|&(t, shown)| t == tab && shown)
-    }))
+    Ok(changes)
+}
+
+/// The page of `key` and whether `value` turns it on; `None` for a page apart.
+fn change(key: &str, value: &str, source: &str) -> Result<Option<Change>, ConfigError> {
+    let name = key.trim().to_lowercase();
+    if Tab::FIXED.iter().any(|t| t.name() == name) {
+        return Ok(None);
+    }
+    let Some(tab) = Tab::ALL.into_iter().find(|t| t.name() == name) else {
+        let names: Vec<&str> = Tab::configurable().map(|t| t.name()).collect();
+        return Err(invalid(
+            "[pages] key",
+            key.trim(),
+            source,
+            &format!("expected one of {}", names.join(", ")),
+        ));
+    };
+    let shown = parse_bool(&format!("pages {name}"), value, source)?;
+    if !shown && Tab::ALWAYS_ON.contains(&tab) {
+        return Err(invalid(
+            &format!("pages {name}"),
+            value,
+            source,
+            &format!("{name} is always shown"),
+        ));
+    }
+    Ok(Some((tab, shown)))
 }
 
 #[cfg(test)]
@@ -166,6 +209,51 @@ mod tests {
             err(&[("dashboard", "no")]),
             "invalid pages dashboard 'no' in f: dashboard is always shown"
         );
+    }
+
+    #[test]
+    fn a_list_of_pages_as_in_the_section() {
+        assert_eq!(
+            parse_list("tor=on, Electrum = YES ,settings=0,about=off").unwrap(),
+            [
+                (Tab::Tor, true),
+                (Tab::Electrum, true),
+                (Tab::Settings, false)
+            ]
+        );
+        assert_eq!(
+            parse_list("dashboard=on").unwrap(),
+            [(Tab::Dashboard, true)]
+        );
+        assert_eq!(
+            parse_list("tor").unwrap_err(),
+            "expected page=on or page=off, such as tor=on, not 'tor'"
+        );
+        assert_eq!(
+            parse_list("tor=on,").unwrap_err(),
+            "expected page=on or page=off, such as tor=on, not ''"
+        );
+        assert_eq!(
+            parse_list("tors=on").unwrap_err(),
+            "expected one of dashboard, tor, electrum, settings"
+        );
+        assert_eq!(
+            parse_list("tor=maybe").unwrap_err(),
+            "expected true or false"
+        );
+        assert_eq!(
+            parse_list("dashboard=off").unwrap_err(),
+            "dashboard is always shown"
+        );
+    }
+
+    #[test]
+    fn set_changes_only_the_pages_written() {
+        let mut pages = parse_ok(&[("electrum", "on")]);
+        pages.set(&[(Tab::Tor, true), (Tab::Settings, false), (Tab::Tor, false)]);
+        assert_eq!(pages.tabs(), [Tab::Dashboard, Tab::Electrum, Tab::About]);
+        pages.set(&[]);
+        assert_eq!(pages.tabs(), [Tab::Dashboard, Tab::Electrum, Tab::About]);
     }
 
     #[test]
