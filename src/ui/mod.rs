@@ -190,8 +190,9 @@ pub fn panel_index(tab: Tab, title: &str, layouts: &Layouts) -> Option<usize> {
     }
 }
 
-/// Colors the border of `rect`, title included, in [`FOCUS_COLOR`] and bold.
-pub fn highlight(buf: &mut Buffer, rect: Rect) {
+/// Colors the border of `rect`, title included, in [`FOCUS_COLOR`] and bold; `mark` also puts `*`
+/// before its title, for a screen without colors.
+pub fn highlight(buf: &mut Buffer, rect: Rect, mark: bool) {
     let rect = rect.intersection(buf.area);
     if rect.is_empty() {
         return;
@@ -207,6 +208,28 @@ pub fn highlight(buf: &mut Buffer, rect: Rect) {
         buf[(rect.left(), y)].set_style(style);
         buf[(rect.right() - 1, y)].set_style(style);
     }
+    if mark {
+        mark_title(buf, rect);
+    }
+}
+
+/// Puts `*` before the title on the top border of `rect`, for a screen without colors: the title,
+/// which runs from the corner to the first `─`, moves one cell to the right over that `─`; a title
+/// that reaches the other corner loses its last character.
+fn mark_title(buf: &mut Buffer, rect: Rect) {
+    if rect.width < 3 {
+        return;
+    }
+    let y = rect.top();
+    let first = rect.left() + 1;
+    let last = rect.right() - 2;
+    let end = (first..=last)
+        .find(|&x| buf[(x, y)].symbol() == "─")
+        .unwrap_or(last);
+    for x in (first + 1..=end).rev() {
+        buf[(x, y)] = buf[(x - 1, y)].clone();
+    }
+    buf[(first, y)].set_symbol("*");
 }
 
 /// Draws only panel `i` of the page (in the order of [`panels`]), filling `page`.
@@ -254,10 +277,11 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         state.pages.tabs(),
         !state.hideshortcuts,
         autoplay.as_deref(),
+        state.nocolor,
     );
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);
-        highlight(frame.buffer_mut(), page);
+        highlight(frame.buffer_mut(), page, state.nocolor);
         return;
     }
     match state.tab {
@@ -271,7 +295,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         .focus
         .and_then(|i| panel_rects(state.tab, page, state).get(i).copied())
     {
-        highlight(frame.buffer_mut(), rect);
+        highlight(frame.buffer_mut(), rect, state.nocolor);
     }
 }
 
@@ -465,6 +489,42 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn without_colors_a_star_marks_the_tab_and_the_focused_panel() {
+        let mut state = state_on(Tab::Settings);
+        state.focus = Some(0);
+        let colored = screen(100, 37, &state);
+        assert!(!colored[0].contains('*'), "{}", colored[0]);
+        assert!(colored[1].starts_with("┌Options─"), "{}", colored[1]);
+        state.nocolor = true;
+        let plain = screen(100, 37, &state);
+        assert!(plain[0].contains(" *Settings "), "{}", plain[0]);
+        assert!(plain[1].starts_with("┌*Options─"), "{}", plain[1]);
+        assert_eq!(plain[1].matches('*').count(), 1, "{}", plain[1]);
+        // Zoomed, the panel fills the page and is marked the same way.
+        state.zoomed = true;
+        let zoomed = screen(100, 37, &state);
+        assert!(zoomed[1].starts_with("┌*Options─"), "{}", zoomed[1]);
+    }
+
+    #[test]
+    fn the_star_moves_the_title_over_the_border() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 10, 3));
+        panel_block("Status").render(Rect::new(0, 0, 10, 3), &mut buf);
+        highlight(&mut buf, Rect::new(0, 0, 10, 3), true);
+        let top: String = (0..10).map(|x| buf[(x, 0)].symbol()).collect();
+        assert_eq!(top, "┌*Status─┐");
+        // A title up to the other corner loses its last character; no title, only the star.
+        for (title, expected) in [("Bandwidth", "┌*Bandwidt┐"), ("", "┌*────────┐")]
+        {
+            let mut buf = Buffer::empty(Rect::new(0, 0, 11, 3));
+            panel_block(title).render(Rect::new(0, 0, 11, 3), &mut buf);
+            highlight(&mut buf, Rect::new(0, 0, 11, 3), true);
+            let top: String = (0..11).map(|x| buf[(x, 0)].symbol()).collect();
+            assert_eq!(top, expected);
         }
     }
 

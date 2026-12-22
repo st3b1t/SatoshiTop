@@ -102,8 +102,10 @@ impl Tab {
 }
 
 /// The tabs of the pages `tabs` as one line: each label padded with a space on both sides, so two
-/// spaces between labels, the selected one in reverse video. `short` uses the shorter labels.
-pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
+/// spaces between labels, the selected one in reverse video. `short` uses the shorter labels;
+/// `mark` puts `*` in place of the space before the selected one, for a screen without colors or
+/// reverse video.
+pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool, mark: bool) -> Line<'static> {
     let mut spans = Vec::new();
     for &tab in tabs {
         let style = if tab == selected {
@@ -116,7 +118,8 @@ pub fn tabs_line(selected: Tab, tabs: &[Tab], short: bool) -> Line<'static> {
         } else {
             tab.label()
         };
-        spans.push(Span::styled(format!(" {label} "), style));
+        let before = if mark && tab == selected { '*' } else { ' ' };
+        spans.push(Span::styled(format!("{before}{label} "), style));
     }
     Line::from(spans)
 }
@@ -131,7 +134,7 @@ pub fn autoplay_mark(track: Option<usize>, count: usize) -> String {
 }
 
 /// Draws the menu; `autoplay` adds the mark of the autoplay right after the tabs, `shortcuts` the
-/// key shortcuts on the right.
+/// key shortcuts on the right; `mark` marks the selected tab with `*` (see [`tabs_line`]).
 pub fn render(
     frame: &mut Frame,
     area: Rect,
@@ -139,6 +142,7 @@ pub fn render(
     tabs: &[Tab],
     shortcuts: bool,
     autoplay: Option<&str>,
+    mark: bool,
 ) {
     if area.is_empty() {
         return;
@@ -146,7 +150,7 @@ pub fn render(
     // The tabs, then the mark spaced as one more tab; the shorter labels when the full ones do not
     // fit.
     let line = |short: bool| {
-        let mut line = tabs_line(selected, tabs, short);
+        let mut line = tabs_line(selected, tabs, short, mark);
         if let Some(mark) = autoplay {
             line.push_span(Span::raw(format!(" {mark} ")));
         }
@@ -237,11 +241,47 @@ mod tests {
         shortcuts: bool,
         autoplay: Option<&str>,
     ) -> ratatui::buffer::Buffer {
+        draw_marked(width, selected, tabs, shortcuts, autoplay, false)
+    }
+
+    fn draw_marked(
+        width: u16,
+        selected: Tab,
+        tabs: &[Tab],
+        shortcuts: bool,
+        autoplay: Option<&str>,
+        mark: bool,
+    ) -> ratatui::buffer::Buffer {
         let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
         terminal
-            .draw(|frame| render(frame, frame.area(), selected, tabs, shortcuts, autoplay))
+            .draw(|frame| {
+                render(
+                    frame,
+                    frame.area(),
+                    selected,
+                    tabs,
+                    shortcuts,
+                    autoplay,
+                    mark,
+                )
+            })
             .unwrap();
         terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn the_mark_takes_the_place_of_the_space_before_the_selected_tab() {
+        let tabs = [Tab::Dashboard, Tab::Tor, Tab::Settings];
+        let plain = text(&draw_marked(100, Tab::Tor, &tabs, false, None, false));
+        let marked = text(&draw_marked(100, Tab::Tor, &tabs, false, None, true));
+        assert!(plain.contains("  Tor  Settings "), "{plain}");
+        assert!(!plain.contains('*'), "{plain}");
+        assert!(marked.contains(" *Tor  Settings "), "{marked}");
+        assert_eq!(marked.matches('*').count(), 1, "{marked}");
+        assert_eq!(
+            tabs_line(Tab::Tor, &tabs, false, true).width(),
+            tabs_line(Tab::Tor, &tabs, false, false).width()
+        );
     }
 
     #[test]
