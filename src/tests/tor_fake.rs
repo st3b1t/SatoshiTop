@@ -130,6 +130,33 @@ const GENERAL_CIRCUITS: (u64, u64) = (3, 9);
 const STREAMS: [(u16, usize); 2] = [(8333, 8), (9735, 2)];
 /// How often the streams change.
 const STREAM_TIME: Duration = Duration::from_secs(10);
+/// Address, port and country of each of [`GUARDS`], in its order, from the ranges reserved for
+/// documentation.
+const GUARD_PLACES: [(&str, u16, &str); 6] = [
+    ("192.0.2.17", 9001, "de"),
+    ("198.51.100.42", 443, "fr"),
+    ("203.0.113.8", 9001, "nl"),
+    ("192.0.2.200", 9100, "ch"),
+    ("198.51.100.7", 8443, "se"),
+    ("203.0.113.91", 9001, "us"),
+];
+/// Circuits to the onion services of others, always built.
+const CLIENT_CIRCUITS: usize = 2;
+/// Nicknames of the middle and exit relays of the circuits.
+const RELAYS: [&str; 12] = [
+    "Quintex32",
+    "ForPrivacyNET",
+    "artikel10",
+    "zwiebeltoralf",
+    "Sanngrior",
+    "chaosDelroth",
+    "bauruine",
+    "RickRelay",
+    "Vigilance",
+    "fuchs2",
+    "whatconfig",
+    "NTH12R1",
+];
 /// The nickname of the torrc.
 const NICKNAME: &str = "satoshitop";
 
@@ -195,49 +222,107 @@ impl FakeTor {
         self.traffic
     }
 
+    /// The time of tor, in seconds of 2026-12-22: 10:00 at its start, then as it runs.
+    fn now(&self) -> u64 {
+        (10 * 3600 + self.clock.elapsed().as_secs()).min(86_399)
+    }
+
     /// `circuit-status`: none before the bootstrap is done, then general and introduction
-    /// circuits, a few still being built.
-    fn circuits(&mut self) -> String {
+    /// circuits, a few still being built; the same for [`STREAM_TIME`], growing older.
+    fn circuits(&self) -> String {
         if !self.bootstrapped() {
             return String::new();
         }
+        let elapsed = self.clock.elapsed().as_secs();
+        let period = elapsed / STREAM_TIME.as_secs();
+        let mut rng = Rng::new(self.seed ^ period.wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
+        // Created before the start of this period, so that each circuit only grows older.
+        let start = self.now() - (elapsed - period * STREAM_TIME.as_secs());
         let mut lines = Vec::new();
         let mut id = 10;
-        let hop = |rng: &mut Rng| {
+        let path = |rng: &mut Rng, hops: usize| {
             let (fingerprint, nickname, _) = GUARDS[rng.below(2) as usize];
+            let mut path = vec![format!("${fingerprint}~{nickname}")];
+            // Different relays, as tor never uses one twice in a circuit.
+            let first = rng.below(RELAYS.len() as u64) as usize;
+            for hop in 1..hops {
+                let relay = RELAYS[(first + hop * 5) % RELAYS.len()];
+                path.push(format!(
+                    "${:016X}{:024X}~{relay}",
+                    rng.next_u64(),
+                    rng.next_u64()
+                ));
+            }
+            path.join(",")
+        };
+        let created = |rng: &mut Rng, oldest: u64| {
             format!(
-                "${fingerprint}~{nickname},$AB{:038X}~relay,$CD{:038X}~exit",
-                rng.next_u64(),
-                rng.next_u64()
+                " TIME_CREATED={}",
+                time(start.saturating_sub(rng.below(oldest)), 'T')
             )
         };
         let (low, high) = GENERAL_CIRCUITS;
-        let general = low + self.rng.below(high - low);
+        let general = low + rng.below(high - low);
         for _ in 0..general {
             id += 1;
-            let line = if self.rng.below(5) == 0 {
-                format!("{id} LAUNCHED BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL")
-            } else {
-                let path = hop(&mut self.rng);
-                format!("{id} BUILT {path} BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL")
+            let line = match rng.below(6) {
+                0 => format!("{id} LAUNCHED BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL"),
+                1 => format!(
+                    "{id} EXTENDED {} BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL",
+                    path(&mut rng, 2)
+                ),
+                _ => format!(
+                    "{id} BUILT {} BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL",
+                    path(&mut rng, 3)
+                ),
             };
-            lines.push(line);
+            let age = if line.contains(" BUILT ") { 1200 } else { 5 };
+            lines.push(line + &created(&mut rng, age));
         }
         for _ in 0..SERVICES.len() * INTRO_CIRCUITS {
             id += 1;
-            let path = hop(&mut self.rng);
-            lines.push(format!(
-                "{id} BUILT {path} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY,NEED_UPTIME \
-                 PURPOSE=HS_SERVICE_INTRO HS_STATE=HSSI_ESTABLISHED"
-            ));
+            let line = format!(
+                "{id} BUILT {} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY,NEED_UPTIME \
+                 PURPOSE=HS_SERVICE_INTRO HS_STATE=HSSI_ESTABLISHED",
+                path(&mut rng, 3)
+            );
+            lines.push(line + &created(&mut rng, 3600));
         }
-        if self.rng.below(3) == 0 {
+        if rng.below(3) == 0 {
             id += 1;
-            let path = hop(&mut self.rng);
-            lines.push(format!(
-                "{id} BUILT {path} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY PURPOSE=HS_SERVICE_REND \
-                 HS_STATE=HSSR_JOINED"
-            ));
+            let line = format!(
+                "{id} BUILT {} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY PURPOSE=HS_SERVICE_REND \
+                 HS_STATE=HSSR_JOINED",
+                path(&mut rng, 4)
+            );
+            lines.push(line + &created(&mut rng, 120));
+        }
+        // To the onion peers of bitcoind, as its streams.
+        for _ in 0..CLIENT_CIRCUITS {
+            id += 1;
+            let line = format!(
+                "{id} BUILT {} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY PURPOSE=HS_CLIENT_REND \
+                 HS_STATE=HSCR_JOINED",
+                path(&mut rng, 3)
+            );
+            lines.push(line + &created(&mut rng, 900));
+        }
+        if rng.below(3) == 0 {
+            id += 1;
+            let line = format!(
+                "{id} BUILT {} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY PURPOSE=HS_CLIENT_INTRO \
+                 HS_STATE=HSCI_INTRO_SENT",
+                path(&mut rng, 3)
+            );
+            lines.push(line + &created(&mut rng, 30));
+        }
+        if rng.below(4) == 0 {
+            id += 1;
+            let line = format!(
+                "{id} BUILT {} BUILD_FLAGS=IS_INTERNAL,NEED_CAPACITY PURPOSE=HS_SERVICE_HSDIR",
+                path(&mut rng, 3)
+            );
+            lines.push(line + &created(&mut rng, 60));
         }
         lines.join("\n")
     }
@@ -271,20 +356,11 @@ impl FakeTor {
         lines.join("\n")
     }
 
-    /// The times of the consensus and of tor, as `GETINFO` gives them: a consensus between 20 and
-    /// 50 minutes old, always fresh.
+    /// The times of the consensus, as `GETINFO` gives them: between 20 and 50 minutes old, always
+    /// fresh.
     fn consensus(&self) -> Vec<String> {
         let elapsed = self.clock.elapsed().as_secs();
-        let now = 10 * 3600 + elapsed % 3600;
-        let valid_after = now - (1200 + elapsed % 1800);
-        let time = |secs: u64, sep: char| {
-            format!(
-                "2026-12-22{sep}{:02}:{:02}:{:02}",
-                secs / 3600,
-                secs % 3600 / 60,
-                secs % 60
-            )
-        };
+        let valid_after = self.now() - (1200 + elapsed % 1800);
         vec![
             format!("consensus/valid-after={}", time(valid_after, ' ')),
             format!("consensus/fresh-until={}", time(valid_after + 3600, ' ')),
@@ -292,13 +368,18 @@ impl FakeTor {
                 "consensus/valid-until={}",
                 time(valid_after + 3 * 3600, ' ')
             ),
-            format!("current-time/utc={}", time(now, 'T')),
             "OK".to_owned(),
         ]
     }
 
     /// The reply to one command.
     fn answer(&mut self, command: &str) -> Answer {
+        if let Some(fingerprint) = command.strip_prefix("GETINFO ns/id/") {
+            return router(fingerprint);
+        }
+        if let Some(ip) = command.strip_prefix("GETINFO ip-to-country/") {
+            return country(ip);
+        }
         let bootstrapped = self.bootstrapped();
         let flag = |on: bool| if on { "1" } else { "0" };
         match command {
@@ -370,8 +451,10 @@ impl FakeTor {
                 let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
                 reply(&lines)
             }
-            "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until \
-             current-time/utc" => {
+            "GETINFO current-time/utc" => {
+                reply(&[&format!("current-time/utc={}", time(self.now(), 'T')), "OK"])
+            }
+            "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until" => {
                 let lines = self.consensus();
                 reply(&lines.iter().map(String::as_str).collect::<Vec<_>>())
             }
@@ -391,6 +474,47 @@ impl FakeTor {
             }),
         }
     }
+}
+
+/// The consensus entry of a guard, as `GETINFO ns/id/<fingerprint>` gives it; `552` for a relay
+/// that is not one of [`GUARDS`].
+fn router(fingerprint: &str) -> Answer {
+    let Some(i) = GUARDS.iter().position(|(f, _, _)| *f == fingerprint) else {
+        return Err(RpcError::Rpc {
+            code: 552,
+            message: format!("Unrecognized key \"ns/id/{fingerprint}\""),
+        });
+    };
+    let (_, nickname, _) = GUARDS[i];
+    let (ip, port, _) = GUARD_PLACES[i];
+    reply(&[
+        &format!(
+            "ns/id/{fingerprint}=\nr {nickname} AAAAAAAAAAAAAAAAAAAAAAAAAAA BBBBBBBBBBBBBBBBBBBBBBBBBBB \
+             2038-01-01 00:00:00 {ip} {port} 0\ns Fast Guard HSDir Running Stable V2Dir Valid\n\
+             w Bandwidth=20000"
+        ),
+        "OK",
+    ])
+}
+
+/// The country of an address of [`GUARD_PLACES`], as `GETINFO ip-to-country/<ip>` gives it; `??`
+/// for the others.
+fn country(ip: &str) -> Answer {
+    let country = GUARD_PLACES
+        .iter()
+        .find(|(i, _, _)| *i == ip)
+        .map_or("??", |(_, _, country)| country);
+    reply(&[&format!("ip-to-country/{ip}={country}"), "OK"])
+}
+
+/// A time of 2026-12-22, `secs` after midnight, as tor writes it, `sep` between date and time.
+fn time(secs: u64, sep: char) -> String {
+    format!(
+        "2026-12-22{sep}{:02}:{:02}:{:02}",
+        secs / 3600,
+        secs % 3600 / 60,
+        secs % 60
+    )
 }
 
 impl TorBackend for FakeTor {
@@ -427,6 +551,10 @@ mod tests {
             assert!(tor.answer(command).is_ok(), "{command}");
         }
         assert!(tor.answer("SIGNAL NEWNYM").is_err());
+        let (fingerprint, _, _) = GUARDS[0];
+        assert!(tor.answer(&format!("GETINFO ns/id/{fingerprint}")).is_ok());
+        assert!(tor.answer("GETINFO ns/id/00").is_err());
+        assert!(tor.answer("GETINFO ip-to-country/192.0.2.17").is_ok());
     }
 
     #[test]
@@ -442,6 +570,14 @@ mod tests {
         assert_eq!(done.circuit_established, Ok(true));
         let circuits = done.circuits.unwrap();
         assert!(circuits.len() >= SERVICES.len() * INTRO_CIRCUITS + 3);
+        for circuit in &circuits {
+            // Each relay once, and an age from the time of tor.
+            let mut relays = circuit.path.clone();
+            relays.sort();
+            relays.dedup();
+            assert_eq!(relays.len(), circuit.path.len(), "{circuit:?}");
+            assert!(circuit.created <= done.now.clone().ok(), "{circuit:?}");
+        }
         assert_eq!(done.services.unwrap().len(), SERVICES.len());
         assert_eq!(done.guards.unwrap().len(), GUARDS.len());
     }

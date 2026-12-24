@@ -89,10 +89,10 @@
 #[layout.tor]
 #status        = on 0  0  14 16
 #bandwidth     = on 0  16 14 24
-#circuits      = on 14 0  7  16
-#guards        = on 14 16 26 24
-#onionservices = on 31 0  9  16
-#streams       = on 21 0  10 16
+#circuits      = on 27 16 13 24
+#guards        = on 14 16 13 24
+#onionservices = on 33 0  7  16
+#streams       = on 14 0  19 16
 
 ## Electrum page panels, as above, on its own grid
 #[layout.electrum]

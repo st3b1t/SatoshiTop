@@ -57,39 +57,41 @@ empty until it answers again. A value Tor does not give shows its error in
 red, the others stay. The places below are the defaults: the `[layout.tor]`
 section turns the panels on or off and moves them (see [Layouts](config.md#layouts)).
 
-- **Status**, top left, with the `Nickname` of the torrc in the title when
-  it has one: the version of Tor and what the directory authorities say of
-  it (`recommended`, `new`, `obsolete`, …), the newest recommended version
-  when it differs, uptime, network (`up` or `down`), `Bridges: on` when the
-  torrc has `UseBridges 1`, whether a circuit is established, how old the
-  consensus is, whether Tor is dormant, its SOCKS port, the control port
-  `satop` reads and last the [bootstrap](#bootstrap).
-  - The consensus is the list of the relays of the network, signed every
-    hour: `fresh` in green, `valid` in yellow once Tor should have a newer
-    one, `expired` in red when Tor can no longer build circuits with it.
-  - The SOCKS port is the one to give the applications, such as `proxy=` in
+- **Status**, top left, with the `Nickname` of the torrc in the title: the
+  version of Tor and what the directory authorities say of it (`recommended`,
+  `obsolete`, …), the recommended version when it differs, uptime, network,
+  `Bridges: on` with `UseBridges 1`, circuit established, the age of the
+  consensus, dormant, the SOCKS port, the control port and the
+  [bootstrap](#bootstrap).
+  - The consensus is the list of the relays, signed every hour: `fresh` in
+    green, `valid` in yellow once a newer one is due, `expired` in red when
+    Tor can no longer build circuits with it.
+  - The SOCKS port is the one for the applications, such as `proxy=` in
     `bitcoin.conf`; `off` in yellow when Tor has none.
-  - When the panel is short, the control port goes first, then the SOCKS
-    port, dormant, uptime, the recommended version, a fresh consensus and
-    network.
-- **Bandwidth**, top right: the traffic in and out per second, as two
-  sparklines, with the bytes since Tor started. The title gives the
-  `BandwidthRate` and `BandwidthBurst` limits of the torrc.
-- **Circuits**, below Status: how many circuits by state, then by purpose,
-  built and in total. The title counts them.
-- **Guards**, below Bandwidth: the entry guards, by nickname, state (`up`
-  green, `down` red, `never-connected` dimmed) and fingerprint; those up come
-  first. The title counts those up.
+  - When the panel is short, the least useful lines go first, from the
+    control port up.
+- **Bandwidth**, top right: the traffic in and out per second, with the bytes
+  since Tor started; the `BandwidthRate` and `BandwidthBurst` of the torrc in
+  the title.
+- **Streams**, below Status: the connections the applications open through
+  Tor, such as bitcoind to its peers. The first row counts them by
+  application, guessed from the port; then target, process and status of
+  each, the open ones first. `bitcoin` is orange, `lightning` light magenta,
+  `electrum` light cyan; the status `open` green, `connecting` dimmed,
+  `failed` red.
+- **Guards**, below Bandwidth: the entry guards, those up first: nickname,
+  status (`up` green, `down` red, `never` dimmed when never connected),
+  address, country and fingerprint. Address and country come from the
+  consensus, asked again only when it or the guards change; `—` when the
+  consensus does not list the guard. A narrow panel leaves out the
+  fingerprint, then the address.
 - **OnionServices**, bottom left: the onion services of the torrc, by the
-  name of their directory, each port with its target. The title gives how
-  many there are and the circuits of the services.
-- **Streams**, below Circuits: the connections the applications of the node
-  open through Tor, such as bitcoind to its peers. The first row counts them
-  by application, guessed from the port (`bitcoin` for 8333, `lightning` for
-  9735, `electrum` for 50001 and 50002, otherwise the port), then one row
-  each: target, application and status (`open` green, `connecting` dimmed,
-  `failed` or `closed` red), the open ones first. The title counts them and
-  those open. `no streams` means no application is using Tor.
+  name of their directory, each port with its target.
+- **Circuits**, bottom right: one row per circuit, the built ones first:
+  purpose, age and path from the guard. Colored by purpose: `svc` green for
+  the onion services of the torrc, `cli` light blue for those of others, such
+  as the onion peers of bitcoind, `hsdir` cyan, `general` plain. A circuit
+  being built is dimmed, a failed one red; a wide panel adds its status.
 
 ### Bootstrap
 
@@ -97,9 +99,9 @@ The bootstrap is how far Tor has come in joining the Tor network since it
 started. Until it reaches 100% Tor builds no circuit: no traffic goes through
 it and its onion services cannot be reached. Status shows:
 
-- `Bootstrap: 75% enough_dirinfo`: the progress and the name of the phase,
-  yellow until 100%, then green when Tor is ready;
-- a bar of the progress;
+- `Bootstrap: enough_dirinfo`: the name of the phase in yellow, `done` in
+  green when Tor is ready;
+- a bar with the percent;
 - below 100%, what Tor is doing, such as `Handshaking with a relay`;
 - in red, the problem Tor reports when it is stuck, such as `Connection refused`.
 

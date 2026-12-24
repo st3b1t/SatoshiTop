@@ -1,5 +1,7 @@
-//! Logic of the Circuits panel: the circuits tor has open, from `circuit-status`, counted by
-//! purpose.
+//! Logic of the Circuits panel: the circuits tor has open, from `circuit-status`, with their path
+//! and age.
+
+use super::consensus::parse_time;
 
 /// A circuit, as one line of `circuit-status`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -9,13 +11,30 @@ pub struct Circuit {
     pub status: String,
     /// What the circuit is for, such as `GENERAL` or `HS_SERVICE_INTRO`.
     pub purpose: String,
-    /// Relays on its path so far.
-    pub hops: usize,
+    /// The relays on its path so far, guard first: their nicknames, or the start of their
+    /// fingerprint when they have none.
+    pub path: Vec<String>,
+    /// When tor created it, in seconds since the Unix epoch, from `TIME_CREATED`.
+    pub created: Option<i64>,
 }
 
 impl Circuit {
     pub fn is_built(&self) -> bool {
         self.status == "BUILT"
+    }
+
+    pub fn is_failed(&self) -> bool {
+        matches!(self.status.as_str(), "FAILED" | "CLOSED")
+    }
+}
+
+/// A relay of a path, `$FINGERPRINT~nickname` or `$FINGERPRINT=nickname`: its nickname, or the
+/// first 8 characters of its fingerprint.
+fn relay(hop: &str) -> String {
+    let hop = hop.trim_start_matches('$');
+    match hop.split_once(['~', '=']) {
+        Some((_, nickname)) if !nickname.is_empty() => nickname.to_owned(),
+        _ => hop.chars().take(8).collect(),
     }
 }
 
@@ -27,83 +46,75 @@ pub fn parse_circuits(text: &str) -> Vec<Circuit> {
             let mut words = line.split_whitespace();
             let id = words.next()?.to_owned();
             let status = words.next()?.to_owned();
-            let mut hops = 0;
+            let mut path = Vec::new();
             let mut purpose = "GENERAL".to_owned();
+            let mut created = None;
             for word in words {
+                if word.starts_with('$') {
+                    // The path: relays separated by commas.
+                    path = word.split(',').map(relay).collect();
+                    continue;
+                }
                 match word.split_once('=') {
                     Some(("PURPOSE", value)) => purpose = value.to_owned(),
-                    Some(_) => {}
-                    // The path: relays separated by commas.
-                    None if word.starts_with('$') => hops = word.split(',').count(),
-                    None => {}
+                    Some(("TIME_CREATED", value)) => created = parse_time(value),
+                    _ => {}
                 }
             }
             Some(Circuit {
                 id,
                 status,
                 purpose,
-                hops,
+                path,
+                created,
             })
         })
         .collect()
 }
 
-/// The circuits of one purpose: how many are built and how many in all.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PurposeRow {
-    /// The purpose in lowercase, with spaces: `hs service intro`.
-    pub purpose: String,
-    pub built: usize,
-    pub total: usize,
-}
-
-/// One row per purpose, the most circuits first, then by name.
-pub fn by_purpose(circuits: &[Circuit]) -> Vec<PurposeRow> {
-    let mut rows: Vec<PurposeRow> = Vec::new();
-    for circuit in circuits {
-        let purpose = circuit.purpose.to_lowercase().replace('_', " ");
-        let i = match rows.iter().position(|r| r.purpose == purpose) {
-            Some(i) => i,
-            None => {
-                rows.push(PurposeRow {
-                    purpose,
-                    built: 0,
-                    total: 0,
-                });
-                rows.len() - 1
-            }
-        };
-        rows[i].total += 1;
-        rows[i].built += usize::from(circuit.is_built());
+/// A purpose in a word or two: `general`, `svc intro`, `cli rend`, `hsdir`…; others in
+/// lowercase with spaces.
+pub fn short_purpose(purpose: &str) -> String {
+    match purpose {
+        "GENERAL" => "general",
+        "HS_SERVICE_INTRO" => "svc intro",
+        "HS_SERVICE_REND" => "svc rend",
+        "HS_CLIENT_INTRO" => "cli intro",
+        "HS_CLIENT_REND" => "cli rend",
+        "HS_CLIENT_HSDIR" | "HS_SERVICE_HSDIR" => "hsdir",
+        "HS_VANGUARDS" => "vanguards",
+        "MEASURE_TIMEOUT" => "timeout",
+        "PATH_BIAS_TESTING" | "TESTING" => "testing",
+        p if p.starts_with("CONFLUX") => "conflux",
+        p => return p.to_lowercase().replace('_', " "),
     }
-    rows.sort_by(|a, b| {
-        b.total
-            .cmp(&a.total)
-            .then_with(|| a.purpose.cmp(&b.purpose))
-    });
-    rows
+    .to_owned()
 }
 
-/// How many circuits are in each status, in the order of their life: `BUILT 5, LAUNCHED 1`.
-pub fn by_status(circuits: &[Circuit]) -> Vec<(String, usize)> {
-    const ORDER: [&str; 6] = [
-        "BUILT",
-        "EXTENDED",
-        "LAUNCHED",
-        "GUARD_WAIT",
-        "FAILED",
-        "CLOSED",
-    ];
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    for circuit in circuits {
-        match counts.iter_mut().find(|(s, _)| *s == circuit.status) {
-            Some((_, n)) => *n += 1,
-            None => counts.push((circuit.status.clone(), 1)),
+/// The circuits to list: the built ones first, then those being built, then the failed ones; by
+/// purpose inside each group, the oldest first.
+pub fn sorted(circuits: &[Circuit]) -> Vec<&Circuit> {
+    let rank = |c: &Circuit| {
+        if c.is_built() {
+            0
+        } else if c.is_failed() {
+            2
+        } else {
+            1
         }
-    }
-    let rank = |s: &str| ORDER.iter().position(|o| *o == s).unwrap_or(ORDER.len());
-    counts.sort_by_key(|(s, _)| rank(s));
-    counts
+    };
+    let mut sorted: Vec<&Circuit> = circuits.iter().collect();
+    sorted.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| short_purpose(&a.purpose).cmp(&short_purpose(&b.purpose)))
+            .then_with(|| {
+                a.created
+                    .unwrap_or(i64::MAX)
+                    .cmp(&b.created.unwrap_or(i64::MAX))
+            })
+    });
+    sorted
 }
 
 /// The circuits of the onion services of this tor: purposes `HS_SERVICE_*`.
@@ -119,11 +130,11 @@ mod tests {
     use super::*;
 
     const STATUS: &str = "\
-5 BUILT $AA~a,$BB~b,$CC~c BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL TIME_CREATED=2026-12-22T10:00:00
-6 LAUNCHED BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL
-7 BUILT $AA~a,$DD~d,$EE~e PURPOSE=HS_SERVICE_INTRO HS_STATE=HSSI_ESTABLISHED
+5 BUILT $AA~a,$BB~b,$CC~c BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL TIME_CREATED=2026-12-22T10:00:00.123456
+6 LAUNCHED BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL TIME_CREATED=2026-12-22T10:05:00.000000
+7 BUILT $AA~a,$DD~d,$EE~e PURPOSE=HS_SERVICE_INTRO HS_STATE=HSSI_ESTABLISHED TIME_CREATED=2026-12-22T09:00:00.0
 8 EXTENDED $AA~a PURPOSE=HS_SERVICE_INTRO
-9 BUILT $AA~a,$FF~f,$GG~g
+9 BUILT $0123456789ABCDEF,$FF=f,$GG~g TIME_CREATED=2026-12-22T09:30:00
 ";
 
     #[test]
@@ -136,35 +147,35 @@ mod tests {
                 id: "5".into(),
                 status: "BUILT".into(),
                 purpose: "GENERAL".into(),
-                hops: 3
+                path: vec!["a".into(), "b".into(), "c".into()],
+                created: parse_time("2026-12-22T10:00:00"),
             }
         );
-        assert_eq!((circuits[1].hops, circuits[3].hops), (0, 1));
+        assert!(circuits[1].path.is_empty());
+        assert_eq!(circuits[3].path, ["a"]);
+        assert_eq!(circuits[3].created, None);
+        // A relay without nickname shows the start of its fingerprint.
+        assert_eq!(circuits[4].path, ["01234567", "f", "g"]);
         assert_eq!(circuits[4].purpose, "GENERAL");
         assert!(parse_circuits("").is_empty());
         assert!(parse_circuits("lonely\n").is_empty());
+        assert_eq!(service_circuits(&circuits), 2);
     }
 
     #[test]
-    fn counted_by_purpose_and_by_status() {
+    fn purposes_in_short() {
+        assert_eq!(short_purpose("GENERAL"), "general");
+        assert_eq!(short_purpose("HS_SERVICE_INTRO"), "svc intro");
+        assert_eq!(short_purpose("HS_CLIENT_HSDIR"), "hsdir");
+        assert_eq!(short_purpose("HS_CLIENT_REND"), "cli rend");
+        assert_eq!(short_purpose("CONFLUX_LINKED"), "conflux");
+        assert_eq!(short_purpose("SOMETHING_NEW"), "something new");
+    }
+
+    #[test]
+    fn built_first_then_by_purpose_and_age() {
         let circuits = parse_circuits(STATUS);
-        let row = |purpose: &str, built, total| PurposeRow {
-            purpose: purpose.into(),
-            built,
-            total,
-        };
-        assert_eq!(
-            by_purpose(&circuits),
-            [row("general", 2, 3), row("hs service intro", 1, 2)]
-        );
-        assert_eq!(
-            by_status(&circuits),
-            [
-                ("BUILT".to_owned(), 3),
-                ("EXTENDED".to_owned(), 1),
-                ("LAUNCHED".to_owned(), 1)
-            ]
-        );
-        assert_eq!(service_circuits(&circuits), 2);
+        let ids: Vec<&str> = sorted(&circuits).iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["9", "5", "7", "6", "8"]);
     }
 }

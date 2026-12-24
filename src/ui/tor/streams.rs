@@ -1,20 +1,30 @@
 //! Streams panel: the connections that applications open through tor, counted by application in
-//! the first row, then one row each, the open ones first.
+//! the first row, then one row each, the open ones first; each application in its color.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Row, Table};
 
 use crate::tor::snapshot::TorSnapshot;
 use crate::tor::streams::{Stream, by_app, sorted};
-use crate::ui::electrum::{LABEL_COLOR, field};
+use crate::ui::electrum::field;
 use crate::ui::tor::{GOOD_COLOR, IDLE_COLOR, answered};
-use crate::ui::{ERROR_COLOR, panel_block};
+use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 use crate::util::truncate;
 
 pub const TITLE: &str = "Streams";
+/// The applications, by the name [`Stream::app`] gives them; the others, such as `web`, plain.
+pub const BITCOIN_COLOR: Color = Color::Indexed(208);
+pub const LIGHTNING_COLOR: Color = Color::LightMagenta;
+pub const ELECTRUM_COLOR: Color = Color::LightCyan;
+/// The colors of the panel, apart from those of the page.
+pub const PALETTE: Palette = &[
+    ("bitcoin", Swatch::Text(BITCOIN_COLOR)),
+    ("lightning", Swatch::Text(LIGHTNING_COLOR)),
+    ("electrum", Swatch::Text(ELECTRUM_COLOR)),
+];
 /// Width of the application (`lightning` and a space) and of the status (`connecting` and a
 /// space).
 const APP_WIDTH: u16 = 10;
@@ -26,13 +36,32 @@ pub fn title(streams: &[Stream]) -> String {
     format!("{TITLE} ({}, {open} open)", streams.len())
 }
 
-/// The applications in a line: `bitcoin 8, lightning 2`.
-pub fn apps(streams: &[Stream]) -> String {
-    by_app(streams)
-        .iter()
-        .map(|(app, n)| format!("{app} {n}"))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// The color of an application; `None` for the others.
+pub fn app_color(app: &str) -> Option<Color> {
+    match app {
+        "bitcoin" => Some(BITCOIN_COLOR),
+        "lightning" => Some(LIGHTNING_COLOR),
+        "electrum" => Some(ELECTRUM_COLOR),
+        _ => None,
+    }
+}
+
+/// The style of the text of an application.
+fn app_style(app: &str) -> Style {
+    app_color(app).map_or_else(Style::default, |color| Style::default().fg(color))
+}
+
+/// The applications in a line, each in its color: `bitcoin 8, lightning 2`.
+pub fn apps(streams: &[Stream]) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (i, (app, n)) in by_app(streams).into_iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::raw(", "));
+        }
+        let style = app_style(&app);
+        spans.push(Span::styled(format!("{app} {n}"), style));
+    }
+    Line::from(spans)
 }
 
 /// The status of a stream in a word, and its color: `open`, `connecting` while tor opens it,
@@ -66,13 +95,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&TorSnapshot>) {
         return;
     }
     let apps_row = Rect { height: 1, ..inner };
-    frame.render_widget(
-        Paragraph::new(Line::styled(
-            apps(streams),
-            Style::default().fg(LABEL_COLOR),
-        )),
-        apps_row,
-    );
+    frame.render_widget(Paragraph::new(apps(streams)), apps_row);
     let table_area = Rect {
         y: inner.y + 1,
         height: inner.height - 1,
@@ -81,12 +104,16 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&TorSnapshot>) {
     let target_width = inner.width.saturating_sub(APP_WIDTH + STATUS_WIDTH);
     let rows = sorted(streams).into_iter().map(|s| {
         let (status, color) = status(s);
+        let app = s.app();
+        let style = app_style(&app);
         Row::new(vec![
-            truncate(&s.host, usize::from(target_width.saturating_sub(1))),
-            truncate(&s.app(), usize::from(APP_WIDTH - 1)),
-            status,
+            Line::styled(
+                truncate(&s.host, usize::from(target_width.saturating_sub(1))),
+                style,
+            ),
+            Line::styled(truncate(&app, usize::from(APP_WIDTH - 1)), style),
+            Line::styled(status, Style::default().fg(color)),
         ])
-        .style(Style::default().fg(color))
     });
     let widths = [
         Constraint::Length(target_width),
@@ -94,7 +121,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&TorSnapshot>) {
         Constraint::Length(STATUS_WIDTH),
     ];
     let table = Table::new(rows, widths)
-        .header(Row::new(["Target", "App", "Status"]))
+        .header(Row::new(["Target", "Process", "Status"]))
         .column_spacing(0);
     frame.render_widget(table, table_area);
 }
@@ -118,7 +145,11 @@ mod tests {
     fn title_apps_and_statuses() {
         let streams = parse_streams(STATUS);
         assert_eq!(title(&streams), "Streams (5, 3 open)");
-        assert_eq!(apps(&streams), "bitcoin 3, lightning 2");
+        assert_eq!(apps(&streams).to_string(), "bitcoin 3, lightning 2");
+        let colors: Vec<Option<Color>> = apps(&streams).spans.iter().map(|s| s.style.fg).collect();
+        assert_eq!(colors, [Some(BITCOIN_COLOR), None, Some(LIGHTNING_COLOR)]);
+        assert_eq!(app_color("electrum"), Some(ELECTRUM_COLOR));
+        assert_eq!(app_color("web"), None);
         assert_eq!(status(&streams[0]), ("connecting".to_owned(), IDLE_COLOR));
         assert_eq!(status(&streams[1]), ("open".to_owned(), GOOD_COLOR));
         assert_eq!(status(&streams[2]), ("failed".to_owned(), ERROR_COLOR));
@@ -144,7 +175,7 @@ mod tests {
         assert!(rows[0].starts_with("┌Streams (5, 3 open)─"), "{rows:?}");
         assert!(rows[1].starts_with("│bitcoin 3, lightning 2 "), "{rows:?}");
         assert!(
-            rows[2].starts_with("│Target           App       Status"),
+            rows[2].starts_with("│Target           Process   Status"),
             "{rows:?}"
         );
         assert!(

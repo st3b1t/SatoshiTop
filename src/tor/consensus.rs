@@ -1,5 +1,5 @@
 //! Logic of the consensus line of the Status panel: how old the consensus of tor is, against the
-//! clock of tor itself.
+//! clock of tor itself; the times of tor.
 
 use super::client::Answer;
 use crate::bitcoin::rpc::RpcError;
@@ -37,11 +37,12 @@ impl Consensus {
     }
 }
 
-/// Seconds since the Unix epoch of a UTC time of tor: `2026-12-22 01:00:00` or
-/// `2026-12-22T01:00:00`.
+/// Seconds since the Unix epoch of a UTC time of tor: `2026-12-22 01:00:00`,
+/// `2026-12-22T01:00:00`, the fraction of a second left out (`01:00:00.123456`).
 pub fn parse_time(text: &str) -> Option<i64> {
     let text = text.trim();
     let (date, time) = text.split_once([' ', 'T'])?;
+    let time = time.split('.').next()?;
     let numbers = |s: &str, sep: char| -> Option<Vec<i64>> {
         let parts: Option<Vec<i64>> = s.split(sep).map(|n| n.parse().ok()).collect();
         parts.filter(|p| p.len() == 3)
@@ -51,10 +52,20 @@ pub fn parse_time(text: &str) -> Option<i64> {
     Some(days * 86_400 + time[0] * 3_600 + time[1] * 60 + time[2])
 }
 
+/// The current time of tor, from the reply to `GETINFO current-time/utc`.
+pub fn parse_now(answer: &Answer) -> Result<i64, RpcError> {
+    let reply = answer.as_ref().map_err(Clone::clone)?;
+    let value = reply.value("current-time/utc")?;
+    parse_time(value).ok_or_else(|| RpcError::InvalidResponse(format!("current-time/utc: {value}")))
+}
+
 /// The consensus from the reply to `GETINFO consensus/valid-after consensus/fresh-until
-/// consensus/valid-until current-time/utc`; `None` when tor has no consensus yet, which it answers
-/// with a 551 error.
-pub fn parse_consensus(answer: &Answer) -> Result<Option<Consensus>, RpcError> {
+/// consensus/valid-until`, against `now` of tor; `None` when tor has no consensus yet, which it
+/// answers with a 551 error.
+pub fn parse_consensus(
+    answer: &Answer,
+    now: &Result<i64, RpcError>,
+) -> Result<Option<Consensus>, RpcError> {
     let reply = match answer {
         Ok(reply) => reply,
         Err(RpcError::Rpc { code: 551, .. }) => return Ok(None),
@@ -64,7 +75,7 @@ pub fn parse_consensus(answer: &Answer) -> Result<Option<Consensus>, RpcError> {
         let value = reply.value(key)?;
         parse_time(value).ok_or_else(|| RpcError::InvalidResponse(format!("{key}: {value}")))
     };
-    let now = time("current-time/utc")?;
+    let now = now.clone()?;
     Ok(Some(Consensus {
         age: now - time("consensus/valid-after")?,
         fresh_for: time("consensus/fresh-until")? - now,
@@ -77,14 +88,20 @@ mod tests {
     use super::*;
     use crate::tor::client::Reply;
 
-    fn at(now: &str) -> Answer {
+    fn consensus() -> Answer {
         Ok(Reply::new(&[
             "consensus/valid-after=2026-12-21 22:00:00",
             "consensus/fresh-until=2026-12-21 23:00:00",
             "consensus/valid-until=2026-12-22 01:00:00",
-            &format!("current-time/utc={now}"),
             "OK",
         ]))
+    }
+
+    fn now(time: &str) -> Result<i64, RpcError> {
+        parse_now(&Ok(Reply::new(&[
+            &format!("current-time/utc={time}"),
+            "OK",
+        ])))
     }
 
     #[test]
@@ -94,11 +111,12 @@ mod tests {
         assert_eq!(parse_time("2026-12-22 01:00:00"), Some(1_797_901_200));
         assert_eq!(parse_time("2026-12-22"), None);
         assert_eq!(parse_time("2026-12-22 01:00"), None);
+        assert_eq!(parse_time("1970-01-01T00:01:00.999999"), Some(60));
     }
 
     #[test]
     fn fresh_valid_and_expired() {
-        let consensus = |now| parse_consensus(&at(now)).unwrap().unwrap();
+        let consensus = |time| parse_consensus(&consensus(), &now(time)).unwrap().unwrap();
         let fresh = consensus("2026-12-21T22:20:00");
         assert_eq!((fresh.age, fresh.fresh_for), (1_200, 2_400));
         assert_eq!(fresh.freshness(), Freshness::Fresh);
@@ -125,13 +143,15 @@ mod tests {
             code: 551,
             message: "Could not find consensus".into(),
         });
-        assert_eq!(parse_consensus(&none), Ok(None));
+        let time = now("2026-12-22T10:00:00");
+        assert_eq!(parse_consensus(&none, &time), Ok(None));
         let refused: Answer = Err(RpcError::Rpc {
             code: 552,
             message: "Unrecognized key".into(),
         });
-        assert!(parse_consensus(&refused).is_err());
-        let wrong = Ok(Reply::new(&["current-time/utc=soon", "OK"]));
-        assert!(parse_consensus(&wrong).is_err());
+        assert!(parse_consensus(&refused, &time).is_err());
+        assert!(now("soon").is_err());
+        // Without the time of tor the age is unknown.
+        assert!(parse_consensus(&consensus(), &now("soon")).is_err());
     }
 }

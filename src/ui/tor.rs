@@ -1,6 +1,6 @@
 //! The Tor page: the state of the tor daemon, read from its control port, its panels on the grid of
 //! [`gridset`], at the places of its layout (`[layout.tor]`). By default, on the left Status above
-//! Circuits, Streams and OnionServices, on the right Bandwidth above Guards.
+//! Streams and OnionServices, on the right Bandwidth above Guards and Circuits.
 //!
 //! The panels are in its submodules; the colors they share are here.
 
@@ -33,15 +33,15 @@ pub const TITLES: [&str; 6] = [
 ];
 
 /// The default place of each panel on the grid, in the order of [`TITLES`]: a narrower left column
-/// with Status, Circuits, Streams and OnionServices, a wider right one with Bandwidth above Guards.
+/// with Status, Streams and OnionServices, a wider right one with Bandwidth, Guards and Circuits.
 /// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 6] = [
     cell(status::TITLE, 0, 0, 14, 16),
     cell(bandwidth::TITLE, 0, 16, 14, 24),
-    cell(circuits::TITLE, 14, 0, 7, 16),
-    cell(guards::TITLE, 14, 16, 26, 24),
-    cell(onion::TITLE, 31, 0, 9, 16),
-    cell(streams::TITLE, 21, 0, 10, 16),
+    cell(circuits::TITLE, 27, 16, 13, 24),
+    cell(guards::TITLE, 14, 16, 13, 24),
+    cell(onion::TITLE, 33, 0, 7, 16),
+    cell(streams::TITLE, 14, 0, 19, 16),
 ];
 
 /// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
@@ -199,10 +199,10 @@ mod tests {
             [
                 ("Status", r(0, 1, 40, 12)),
                 ("Bandwidth", r(40, 1, 60, 12)),
-                ("Circuits", r(0, 13, 40, 6)),
-                ("Guards", r(40, 13, 60, 24)),
-                ("Streams", r(0, 19, 40, 9)),
-                ("OnionServices", r(0, 28, 40, 9)),
+                ("Streams", r(0, 13, 40, 17)),
+                ("Guards", r(40, 13, 60, 12)),
+                ("Circuits", r(40, 25, 60, 12)),
+                ("OnionServices", r(0, 30, 40, 7)),
             ]
         );
     }

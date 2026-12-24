@@ -4,10 +4,16 @@
 //! when it fails: the next tick opens a new one. Each value is one command, so a key tor does not
 //! know only fails its own field.
 
+use std::collections::HashMap;
+use std::net::IpAddr;
+
 use super::circuits::{Circuit, parse_circuits};
 use super::client::{Answer, Connect, Reply, TorBackend};
-use super::consensus::{Consensus, parse_consensus};
-use super::guards::{Guard, parse_guards};
+use super::consensus::{Consensus, parse_consensus, parse_now};
+use super::guards::{
+    Guard, GuardDetails, Router, country_command, parse_country, parse_guards, parse_router,
+    router_command,
+};
 use super::onion::{OnionService, parse_services};
 use super::status::{
     Bootstrap, parse_bootstrap, parse_flag, parse_listeners, parse_number, version_number,
@@ -43,6 +49,9 @@ pub struct TorSnapshot {
     pub guards: Result<Vec<Guard>, RpcError>,
     pub circuits: Result<Vec<Circuit>, RpcError>,
     pub services: Result<Vec<OnionService>, RpcError>,
+    /// The time of tor, in seconds since the Unix epoch: the ages of the consensus and the
+    /// circuits are counted from it.
+    pub now: Result<i64, RpcError>,
     /// How old the consensus is; `None` before tor has one.
     pub consensus: Result<Option<Consensus>, RpcError>,
     /// The addresses of the SOCKS port, none when it is off.
@@ -72,6 +81,7 @@ impl TorSnapshot {
             guards: Err(error.clone()),
             circuits: Err(error.clone()),
             services: Err(error.clone()),
+            now: Err(error.clone()),
             consensus: Err(error.clone()),
             socks: Err(error.clone()),
             nickname: Err(error.clone()),
@@ -87,7 +97,7 @@ impl TorSnapshot {
 }
 
 /// The commands of a snapshot, in the order [`snapshot`] reads their replies.
-pub const COMMANDS: [&str; 17] = [
+pub const COMMANDS: [&str; 18] = [
     "GETINFO version",
     "GETINFO status/version/current",
     "GETINFO status/version/recommended",
@@ -101,7 +111,8 @@ pub const COMMANDS: [&str; 17] = [
     "GETINFO entry-guards",
     "GETINFO circuit-status",
     "GETCONF HiddenServiceOptions",
-    "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until current-time/utc",
+    "GETINFO current-time/utc",
+    "GETINFO consensus/valid-after consensus/fresh-until consensus/valid-until",
     "GETINFO net/listeners/socks",
     "GETCONF Nickname UseBridges",
     "GETINFO stream-status",
@@ -131,6 +142,7 @@ pub fn snapshot(answers: Vec<Answer>) -> TorSnapshot {
     let missing: Answer = Err(RpcError::InvalidResponse("no reply".into()));
     let a = |i: usize| answers.get(i).unwrap_or(&missing);
     let text = |value: &str| Ok(value.to_owned());
+    let now = parse_now(a(13));
     TorSnapshot {
         connection: Ok(()),
         version: field(a(0), "version", |v| Ok(version_number(v).to_owned())),
@@ -148,13 +160,14 @@ pub fn snapshot(answers: Vec<Answer>) -> TorSnapshot {
         guards: field(a(10), "entry-guards", |v| Ok(parse_guards(v))),
         circuits: field(a(11), "circuit-status", |v| Ok(parse_circuits(v))),
         services: a(12).as_ref().map(parse_services).map_err(Clone::clone),
-        consensus: parse_consensus(a(13)),
-        socks: field(a(14), "net/listeners/socks", |v| Ok(parse_listeners(v))),
-        nickname: field(a(15), "Nickname", |v| {
+        consensus: parse_consensus(a(14), &now),
+        now,
+        socks: field(a(15), "net/listeners/socks", |v| Ok(parse_listeners(v))),
+        nickname: field(a(16), "Nickname", |v| {
             Ok(Some(v.trim()).filter(|v| !v.is_empty()).map(str::to_owned))
         }),
-        bridges: field(a(15), "UseBridges", |v| parse_flag("UseBridges", v)),
-        streams: field(a(16), "stream-status", |v| Ok(parse_streams(v))),
+        bridges: field(a(16), "UseBridges", |v| parse_flag("UseBridges", v)),
+        streams: field(a(17), "stream-status", |v| Ok(parse_streams(v))),
     }
 }
 
@@ -162,6 +175,8 @@ pub fn snapshot(answers: Vec<Answer>) -> TorSnapshot {
 pub struct TorFetcher<C: Connect> {
     connector: C,
     connection: Option<C::Backend>,
+    /// Address and country of the guards, asked again only when the consensus or the guards change.
+    details: GuardDetails,
 }
 
 impl<C: Connect> TorFetcher<C> {
@@ -169,6 +184,7 @@ impl<C: Connect> TorFetcher<C> {
         Self {
             connector,
             connection: None,
+            details: GuardDetails::default(),
         }
     }
 
@@ -190,14 +206,69 @@ impl<C: Connect> TorFetcher<C> {
             unreachable!("connected above");
         };
         let commands: Vec<String> = COMMANDS.iter().map(|&c| c.to_owned()).collect();
-        match backend.send(&commands).await {
+        let mut snapshot = match backend.send(&commands).await {
             Ok(answers) => snapshot(answers),
             Err(e) => {
                 self.connection = None;
-                TorSnapshot::failed(e)
+                return TorSnapshot::failed(e);
             }
+        };
+        let valid_after = match (&snapshot.now, &snapshot.consensus) {
+            (Ok(now), Ok(Some(consensus))) => Some(now - consensus.age),
+            _ => None,
+        };
+        if let Ok(guards) = snapshot.guards.as_mut() {
+            let key = GuardDetails::key(valid_after, guards);
+            if !self.details.is_for(&key) {
+                match ask_details(backend, guards).await {
+                    Ok((routers, countries)) => {
+                        self.details = GuardDetails::new(key, guards, &routers, &countries);
+                    }
+                    // The snapshot stands; the next tick opens a new connection and asks again.
+                    Err(_) => self.connection = None,
+                }
+            }
+            self.details.fill(guards);
         }
+        snapshot
     }
+}
+
+/// The addresses of `guards` in the consensus, one per guard, then the country of each address.
+async fn ask_details<B: TorBackend>(
+    backend: &mut B,
+    guards: &[Guard],
+) -> Result<(Vec<Option<Router>>, HashMap<IpAddr, Option<String>>), RpcError> {
+    let commands: Vec<Option<String>> = guards.iter().map(router_command).collect();
+    let valid: Vec<String> = commands.iter().flatten().cloned().collect();
+    let mut answers = if valid.is_empty() {
+        Vec::new()
+    } else {
+        backend.send(&valid).await?
+    }
+    .into_iter();
+    let routers: Vec<Option<Router>> = commands
+        .iter()
+        .map(|command| {
+            command
+                .as_ref()
+                .and_then(|_| answers.next())
+                .and_then(|answer| parse_router(&answer))
+        })
+        .collect();
+    let mut ips: Vec<IpAddr> = routers.iter().flatten().map(|r| r.ip).collect();
+    ips.sort();
+    ips.dedup();
+    let countries = if ips.is_empty() {
+        HashMap::new()
+    } else {
+        let commands: Vec<String> = ips.iter().map(country_command).collect();
+        let answers = backend.send(&commands).await?;
+        ips.into_iter()
+            .zip(answers.iter().map(parse_country))
+            .collect()
+    };
+    Ok((routers, countries))
 }
 
 /// A reply of `lines`, for tests and the simulated tor.
@@ -207,14 +278,58 @@ pub fn reply(lines: &[&str]) -> Answer {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
     use super::*;
-    use crate::tests::tor_fake::FrozenTor;
+    use crate::tests::tor_fake::{FakeTor, FrozenTor};
+
+    /// A frozen tor that counts the commands it receives.
+    struct Counting(Arc<AtomicUsize>);
+    struct CountingTor(FakeTor, Arc<AtomicUsize>);
+
+    impl TorBackend for CountingTor {
+        async fn send(&mut self, commands: &[String]) -> Result<Vec<Answer>, RpcError> {
+            self.1.fetch_add(commands.len(), Ordering::SeqCst);
+            self.0.send(commands).await
+        }
+    }
+
+    impl Connect for Counting {
+        type Backend = CountingTor;
+
+        async fn connect(&self) -> Result<CountingTor, RpcError> {
+            let tor = FakeTor::frozen(1, Duration::from_secs(60));
+            Ok(CountingTor(tor, self.0.clone()))
+        }
+    }
+
+    #[tokio::test]
+    async fn the_guards_asked_once_for_the_same_consensus() {
+        let sent = Arc::new(AtomicUsize::new(0));
+        let mut fetcher = TorFetcher::new(Counting(sent.clone()));
+        let first = fetcher.fetch().await;
+        let guards = first.guards.as_ref().unwrap().len();
+        // The commands of the tick, an address per guard, a country per address.
+        assert_eq!(sent.load(Ordering::SeqCst), COMMANDS.len() + 2 * guards);
+        let second = fetcher.fetch().await;
+        assert_eq!(sent.load(Ordering::SeqCst), 2 * COMMANDS.len() + 2 * guards);
+        assert_eq!(first.guards, second.guards);
+    }
 
     #[tokio::test]
     async fn every_field_from_the_simulated_tor() {
         let mut fetcher = TorFetcher::new(FrozenTor);
         let snapshot = fetcher.fetch().await;
         assert!(fetcher.is_connected());
+        let guards = snapshot.guards.as_ref().unwrap();
+        assert!(
+            guards
+                .iter()
+                .all(|g| g.address.is_some() && g.country.is_some()),
+            "{guards:?}"
+        );
         assert_eq!(snapshot.connection, Ok(()));
         assert!(
             snapshot
