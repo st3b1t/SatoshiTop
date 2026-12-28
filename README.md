@@ -14,32 +14,25 @@ low-resolution, low-refresh displays.
 
 ## Features
 
-- **System resources:** cpu, memory, disks, network, processes, temperature,
+- **System Resources:** cpu, memory, disks, network, processes, temperature,
   kernel, last apt upgrade, Tor, SSH, glibc and OpenSSL versions
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, node address
-- **Electrum server:** an optional page for a server such as Fulcrum: chain tip,
+- **Electrum Server:** an optional page for a server such as Fulcrum: chain tip,
   ping, fees, mempool, peers and address (see [Electrum](docs/electrum.md))
-- **Tor:** an optional page for the tor daemon, read from its control port: version,
+- **Tor Network:** an optional page for the tor daemon, read from its control port: version,
   bootstrap, bandwidth, circuits, entry guards and onion services (see [Tor](docs/tor.md))
-- **Fault tolerant:** if the node cannot be reached, the NodeInfo panel
-  shows the error and `satop` keeps retrying, while the system panels keep
-  working
+
 
 ## Requirements
 
 - Zero dependencies: a single binary with nothing to install at runtime
-  (no Node.js, OpenSSL or ncurses), only the system C library; the static musl
-  build does not need even that
-- Linux, the only supported platform
+- Linux and Raspberry Pi, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
-- Optional, for the Electrum page: an Electrum server, such as Fulcrum, that speaks version 1.6 of the protocol, on its plain TCP port
-- Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user of `satop`
+- Optional an Electrum server, that supports version 1.6 of the Electrum Protocol
+- Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user running the binary (see [Tor Control Port Configuration](docs/config.md#tor-control-port-configuration))
 - A terminal of at least 40x13 characters. The layout is designed for a 12-inch
-  display with a 100x37 terminal; it adapts reasonably well to other sizes, but
-  on very small screens some panels cannot show all of their content
-- A UTF-8 locale: if you see strange characters or question marks (`?`), add
-  `export LANG=en_US.utf8 TERM=xterm-256color` to `~/.profile`
+  display with a 100x37 terminal; it adapts reasonably well to other sizes
 
 ## Quick start
 
@@ -52,9 +45,11 @@ cd SatoshiTop
 cargo dev
 ```
 
-The panels adapt to the size of the terminal:
-
+BitcoinCore and Electrum Server monitor:
 ![Screenshot](docs/images/satoshitop-v3.0.8.gif)
+
+Tor Network monitor:
+![Screenshot](docs/images/satoshitop-v3.1.1-tor.gif)
 
 The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a panel of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
 
