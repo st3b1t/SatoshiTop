@@ -19,6 +19,7 @@ pub enum Tab {
     #[default]
     Dashboard,
     Electrum,
+    Mempool,
     Explorer,
     Tor,
     Settings,
@@ -27,11 +28,12 @@ pub enum Tab {
 
 impl Tab {
     /// Every tab, in menu order. A new page is a new entry here.
-    pub const ALL: [Tab; 6] = [
+    pub const ALL: [Tab; 7] = [
         Tab::Dashboard,
-        Tab::Tor,
-        Tab::Electrum,
+        Tab::Mempool,
         Tab::Explorer,
+        Tab::Electrum,
+        Tab::Tor,
         Tab::Settings,
         Tab::About,
     ];
@@ -48,7 +50,7 @@ impl Tab {
     }
 
     /// Pages off unless turned on in `[pages]`: they need a server beside the node.
-    pub const OFF_BY_DEFAULT: [Tab; 3] = [Tab::Tor, Tab::Electrum, Tab::Explorer];
+    pub const OFF_BY_DEFAULT: [Tab; 4] = [Tab::Tor, Tab::Electrum, Tab::Mempool, Tab::Explorer];
 
     /// The name of the page in `[pages]`: its label in lowercase, and `dashboard` for the
     /// dashboard.
@@ -56,6 +58,7 @@ impl Tab {
         match self {
             Tab::Dashboard => "dashboard",
             Tab::Electrum => "electrum",
+            Tab::Mempool => "mempool",
             Tab::Explorer => "explorer",
             Tab::Tor => "tor",
             Tab::Settings => "settings",
@@ -67,6 +70,7 @@ impl Tab {
         match self {
             Tab::Dashboard => concat!("SatoshiTop v", env!("CARGO_PKG_VERSION")),
             Tab::Electrum => "Electrum",
+            Tab::Mempool => "Mempool",
             Tab::Explorer => "Explorer",
             Tab::Tor => "Tor",
             Tab::Settings => "Settings",
@@ -190,7 +194,9 @@ mod tests {
         let labels: Vec<&str> = Tab::ALL.iter().map(|t| t.label()).collect();
         assert_eq!(
             labels[1..],
-            ["Tor", "Electrum", "Explorer", "Settings", "About"]
+            [
+                "Mempool", "Explorer", "Electrum", "Tor", "Settings", "About"
+            ]
         );
         assert!(labels[0].starts_with("SatoshiTop v3."), "{}", labels[0]);
         assert_eq!(Tab::default(), Tab::Dashboard);
@@ -199,14 +205,15 @@ mod tests {
     #[test]
     fn next_and_prev_wrap_around() {
         let all = &Tab::ALL;
-        assert_eq!(Tab::Dashboard.next(all), Tab::Tor);
-        assert_eq!(Tab::Tor.next(all), Tab::Electrum);
-        assert_eq!(Tab::Electrum.next(all), Tab::Explorer);
-        assert_eq!(Tab::Explorer.next(all), Tab::Settings);
+        assert_eq!(Tab::Dashboard.next(all), Tab::Mempool);
+        assert_eq!(Tab::Mempool.next(all), Tab::Explorer);
+        assert_eq!(Tab::Explorer.next(all), Tab::Electrum);
+        assert_eq!(Tab::Electrum.next(all), Tab::Tor);
+        assert_eq!(Tab::Tor.next(all), Tab::Settings);
         assert_eq!(Tab::Settings.next(all), Tab::About);
         assert_eq!(Tab::About.next(all), Tab::Dashboard);
         assert_eq!(Tab::Dashboard.prev(all), Tab::About);
-        assert_eq!(Tab::Tor.prev(all), Tab::Dashboard);
+        assert_eq!(Tab::Mempool.prev(all), Tab::Dashboard);
         assert_eq!(Tab::About.prev(all), Tab::Settings);
         for tab in Tab::ALL {
             assert_eq!(tab.next(all).prev(all), tab);
@@ -297,7 +304,7 @@ mod tests {
         assert_eq!(autoplay_mark(Some(1), 5), "▶ 2/5");
         assert_eq!(autoplay_mark(None, 3), "▶ -/3");
         let mark = Some("▶ 2/5");
-        let line = text(&draw_autoplay(120, Tab::Dashboard, &Tab::ALL, true, mark));
+        let line = text(&draw_autoplay(130, Tab::Dashboard, &Tab::ALL, true, mark));
         assert!(line.contains("  About  ▶ 2/5 "), "{line}");
         assert!(line.trim_end().ends_with(SHORTCUTS), "{line}");
         // Without the shortcuts, hidden or with no room for them.
@@ -334,9 +341,9 @@ mod tests {
 
     #[test]
     fn only_the_selected_tab_is_highlighted() {
-        let buffer = draw(110, Tab::About);
+        let buffer = draw(120, Tab::About);
         let line = text(&buffer);
-        let reversed: String = (0..110)
+        let reversed: String = (0..120)
             .filter(|&x| buffer[(x, 0)].modifier.contains(Modifier::REVERSED))
             .map(|x| buffer[(x, 0)].symbol())
             .collect();
@@ -361,7 +368,7 @@ mod tests {
         );
         assert!(!line.contains("quit"), "{line}");
         // Narrower, the dashboard tab keeps only its version.
-        let line = text(&draw(50, Tab::Dashboard));
+        let line = text(&draw(60, Tab::Dashboard));
         assert!(!line.contains("SatoshiTop"), "{line}");
         assert!(line.contains(" v3.") && line.contains("About"), "{line}");
         // Narrower than the tabs: cut, no panic.

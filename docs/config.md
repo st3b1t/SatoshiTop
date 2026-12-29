@@ -8,7 +8,7 @@
 4. command-line options
 
 The pages of the menu are set in the [`[pages]`](#pages) section of the file,
-and changed by `--pages`; the layout of each page on the grid only in the file, in its [`[layout]`, `[layout.tor]` and `[layout.electrum]`](#layouts) sections.
+and changed by `--pages`; the layout of each page on the grid only in the file, in its [`[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]`](#layouts) sections.
 
 Run `satop --help` for the short version of this page.
 The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
@@ -26,7 +26,10 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--rpccookiefile <FILE>` | `RPCCOOKIEFILE` | `rpccookiefile` | — | auth cookie written by the node; absolute path |
 | `--rpcuser <USER>` | `RPCUSER` | `rpcuser` | — | JSON-RPC username |
 | `--rpcpassword <PASSWORD>` | `RPCPASSWORD` | `rpcpassword` | — | JSON-RPC password |
-| `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum page, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
+| `--zmqpubrawblock <ADDRESS>` | `ZMQPUBRAWBLOCK` | `zmqpubrawblock` | `tcp://<rpcconnect>:28332` | where the node publishes its new blocks, for the Mempool page, written as in `bitcoin.conf` (see [ZMQ channels](#zmq-channels)) |
+| `--zmqpubrawtx <ADDRESS>` | `ZMQPUBRAWTX` | `zmqpubrawtx` | `tcp://<rpcconnect>:28333` | the same for the transactions that enter its mempool |
+| `--incomingtxhist <MINUTES>` | `INCOMINGTXHIST` | `incomingtxhist` | `60` | how much time the IncomingTransactions panel of the [Mempool page](mempool.md) shows, in minutes (10–1440) |
+| `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum and Mempool pages, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
 | `--torcontrol <HOST:PORT>` | `TORCONTROL` | `torcontrol` | `127.0.0.1:9051` | the control port of tor, for the Tor page (see [Tor configuration](tor.md#configuration)) |
 | `--torcookiefile <FILE>` | `TORCOOKIEFILE` | `torcookiefile` | — | the cookie of the control port; unset, the one tor gives |
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
@@ -35,9 +38,9 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalautoplay <SECS>` | `INTERVALAUTOPLAY` | `intervalautoplay` | `0` | how long each name of `autoplay` is shown, unless it has its own, in seconds (not milliseconds); `0` means 10 with `autoplay`, otherwise off; set alone, it shows the pages in turn (see [Autoplay](ui.md#autoplay)) |
 | `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempoolinfo`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `mempool`, `mempool_mempool`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions`, `explorer`, `explorer_search`, `explorer_results`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `layout.mempool`, `layout.explorer`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `--pages <LIST>` | `PAGES` | — | — | turn pages on or off as in [`[pages]`](#pages), keys and values separated by commas, such as `tor=on,electrum=off`; the pages not written stay as the file says |
-| `--autoplay <LIST>` | `AUTOPLAY` | `autoplay` | — | show in turn the pages and panels of `LIST`, names as in `--show` separated by commas, each with its own seconds after `:`, such as `dashboard:30,mempool,electrum`; a key stops it (see [Autoplay](ui.md#autoplay)) |
+| `--autoplay <LIST>` | `AUTOPLAY` | `autoplay` | — | show in turn the pages and panels of `LIST`, names as in `--show` separated by commas, each with its own seconds after `:`, such as `dashboard:30,mempoolinfo,electrum`; a key stops it (see [Autoplay](ui.md#autoplay)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
 | `-c`, `--nocolor[=BOOL]` | `NOCOLOR` | `nocolor` | `false` | monochrome, as htop's `-C`, also for e-paper or LCD screens without colors; with the output in a file, the last screen written as plain text (see [Capturing the screen](#capturing-the-screen)). [`NO_COLOR`](https://no-color.org), when set and not empty, turns it on too, below the file and `NOCOLOR` |
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
@@ -78,8 +81,9 @@ Bitcoin Core utility [rpcauth.py](https://github.com/bitcoin/bitcoin/blob/master
 
 ## Electrum server
 
-The Electrum page (off by default, see [Pages](#pages)) shows the state of an
-Electrum server, such as Fulcrum, read with the Electrum protocol:
+The Electrum page and NextBlocks of the [Mempool page](mempool.md), both off by
+default (see [Pages](#pages)), read an Electrum server, such as Fulcrum, with the
+Electrum protocol:
 
 - `satop` connects to `electrumserver` over plain TCP, `50001` by default on
   Fulcrum. SSL ports (`50002`) and onion addresses are not supported.
@@ -91,7 +95,7 @@ Electrum server, such as Fulcrum, read with the Electrum protocol:
   to `rpcclienttimeout`. When the connection drops, `satop` opens it again
   at the next refresh.
 - No credentials are needed.
-- With the page off, `satop` never connects to the server.
+- With both pages off, `satop` never connects to the server.
 
 ```ini
 electrumserver = 127.0.0.1:50001
@@ -118,7 +122,13 @@ rpccookiefile = /home/bitcoin/.bitcoin/.cookie
 #rpcuser = <username>
 #rpcpassword = <password>
 
-# Electrum server of the Electrum page, plain TCP
+# Blocks and transactions the node publishes on ZMQ, for the Mempool page
+#zmqpubrawblock = tcp://127.0.0.1:28332
+#zmqpubrawtx = tcp://127.0.0.1:28333
+# Minutes its IncomingTransactions panel shows
+#incomingtxhist = 60
+
+# Electrum server of the Electrum and Mempool pages, plain TCP
 electrumserver = 127.0.0.1:50001
 
 # Control port of tor for the Tor page
@@ -156,9 +166,9 @@ password. If the file already exists, `satop` asks before overwriting it; only t
 
 ## Pages
 
-The `[pages]` section turns the pages of the menu on or off. Tor and Electrum
-are off by default: Tor needs the [control port of tor](tor.md#configuration),
-Electrum an [Electrum server](#electrum-server). The dashboard is always on. About
+The `[pages]` section turns the pages of the menu on or off. Tor, Electrum,
+Mempool and Explorer are off by default: Tor needs the [control port of tor](tor.md#configuration),
+Electrum and Mempool an [Electrum server](#electrum-server), Mempool the [ZMQ channels](#zmq-channels) of the node too. The dashboard is always on. About
 is a page apart, always shown: it is not part of `[pages]`, and an `about`
 line is ignored. Only the pages to change need a line:
 
@@ -183,9 +193,9 @@ PAGES=electrum=off,settings=off satop     # without Electrum and Settings
 
 ## Layouts
 
-The dashboard, the Tor and the Electrum page place their panels on a grid of 40 rows
+The dashboard, the Tor, the Electrum, the Mempool and the Explorer page place their panels on a grid of 40 rows
 by 40 columns, each in its own section: `[layout]` for the dashboard,
-`[layout.tor]` for the Tor page, `[layout.electrum]` for the Electrum page. A section turns the panels of its
+`[layout.tor]` for the Tor page, `[layout.electrum]` for the Electrum page, `[layout.mempool]` for the Mempool page, `[layout.explorer]` for the Explorer page. A section turns the panels of its
 page on or off and moves them. Each line is a panel, named by its title in
 lowercase without spaces, then `on` or `off`, the row and column of its top
 left cell, its height and its width, in cells. The defaults of the dashboard:
@@ -200,7 +210,7 @@ processes   = on 10 26 12 14
 temperature = on 10 16 6  10
 nodeinfo    = on 16 0  8  12
 fees        = on 16 12 8  14
-mempool     = on 24 0  11 12
+mempoolinfo = on 24 0  11 12
 sysinfo     = on 35 0  5  12
 blocks      = on 24 12 13 14
 peers       = on 22 26 15 14
@@ -229,6 +239,24 @@ peers           = on 18 16 19 24
 electrumaddress = on 37 0  3  40
 ```
 
+The defaults of the Mempool page:
+
+```ini
+[layout.mempool]
+mempool              = on 0  0  40 25
+nextblocks           = on 0  25 11 15
+incomingtransactions = on 11 25 13 15
+recenttransactions   = on 24 25 16 15
+```
+
+The defaults of the Explorer page:
+
+```ini
+[layout.explorer]
+search  = on 0  0  5  40
+results = on 5  0  35 40
+```
+
 In every section:
 
 - Only the panels to change need a line; the others keep their place, or
@@ -240,6 +268,8 @@ In every section:
   shrinks with the terminal.
 - `↑` `↓` go through the panels that are on in reading order of the grid
   (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)).
+- The panel `mempoolinfo` of the dashboard was called `mempool` up to version
+  3.1: that name in `[layout]` stops `satop` with an error that gives the new one.
 - There is no section for the other pages: `[layout.settings]`
   or any other `[layout.<name>]` stops `satop` with an error.
 
@@ -262,7 +292,7 @@ fees = on 0 16 37 24
 
 ### Rules of the sections
 
-- `[pages]`, `[layout]`, `[layout.tor]` and `[layout.electrum]` go at the end of the file,
+- `[pages]`, `[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` go at the end of the file,
   after the options:
   every key after a `[section]` line belongs to that section.
 - They are set only in the file: there is no option or environment variable
@@ -271,7 +301,7 @@ fees = on 0 16 37 24
   error that names the file, as for the options. Unknown keys before the
   sections are ignored instead: in a section, a typo would turn off or move
   something without a word.
-- The [Settings](ui.md#settings) page shows the sections in its Pages, Layout, Layout.tor and Layout.electrum panels; `--verbose` prints every page that is on and, under the name of each layout section, every panel with its line.
+- The [Settings](ui.md#settings) page shows the sections in its Pages, Layout, Layout.tor, Layout.electrum, Layout.mempool and Layout.explorer panels; `--verbose` prints every page that is on and, under the name of each layout section, every panel with its line.
 
 ## Examples
 
@@ -317,8 +347,8 @@ cat satop.txt
 # Plain text, to open in any editor
 satop -c -n 1 > satop.txt
 
-# Only the Mempool panel, filling the screen
-satop -n 1 --show mempool > mempool.txt
+# Only the MempoolInfo panel, filling the screen
+satop -n 1 --show mempoolinfo > mempool.txt
 
 # Every ten minutes from cron, drawn at 100x37
 */10 * * * * satop -c -n 1 > /tmp/satop.txt 2>&1
@@ -342,6 +372,10 @@ server=1
 The RPC port depends on the network: 8332 (mainnet), 18332 (testnet3), 48332
 (testnet4), 38332 (signet), 18443 (regtest). Pass it to `satop` with
 `--rpcport` when it is not 8332.
+
+### ZMQ channels
+
+Only the Mempool page needs them: the lines for `bitcoin.conf` are in [ZMQ channels of Bitcoin Core](mempool.md#zmq-channels-of-bitcoin-core).
 
 ### Cookie: let satop read it
 
@@ -387,7 +421,7 @@ rpcpassword = <password printed by rpcauth.py>
 be limited to them:
 
 ```ini
-rpcwhitelist=satop:getblockchaininfo,getnetworkinfo,uptime,getpeerinfo,getmempoolinfo,estimatesmartfee,getblockstats
+rpcwhitelist=satop:getblockchaininfo,getnetworkinfo,uptime,getpeerinfo,getmempoolinfo,estimatesmartfee,getblockstats,getmempoolentry
 rpcwhitelistdefault=0
 ```
 

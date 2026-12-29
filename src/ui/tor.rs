@@ -32,9 +32,7 @@ pub const TITLES: [&str; 6] = [
     streams::TITLE,
 ];
 
-/// The default place of each panel on the grid, in the order of [`TITLES`]: a narrower left column
-/// with Status, Streams and OnionServices, a wider right one with Bandwidth, Guards and Circuits.
-/// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
+// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 6] = [
     cell(status::TITLE, 0, 0, 14, 16),
     cell(bandwidth::TITLE, 0, 16, 14, 24),

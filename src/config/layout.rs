@@ -26,10 +26,20 @@ use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::PANELS;
 use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
 use crate::ui::menu::Tab;
-use crate::ui::{electrum, explorer, tor};
+use crate::ui::{electrum, explorer, mempool, tor};
 
 /// The pages whose panels are placed on the grid, each with its section.
-pub const GRID_PAGES: [Tab; 4] = [Tab::Dashboard, Tab::Tor, Tab::Electrum, Tab::Explorer];
+pub const GRID_PAGES: [Tab; 5] = [
+    Tab::Dashboard,
+    Tab::Tor,
+    Tab::Electrum,
+    Tab::Mempool,
+    Tab::Explorer,
+];
+
+/// The name the panel of the dashboard called [`MEMPOOL_INFO`] had before the Mempool page took it.
+pub const OLD_MEMPOOL: &str = "mempool";
+pub const MEMPOOL_INFO: &str = "mempoolinfo";
 
 /// The default places of the panels of `tab`, in the order of its section; none for a page not on
 /// the grid.
@@ -37,6 +47,7 @@ fn defaults(tab: Tab) -> &'static [Cell] {
     match tab {
         Tab::Dashboard => &PANELS,
         Tab::Electrum => &electrum::CELLS,
+        Tab::Mempool => &mempool::CELLS,
         Tab::Explorer => &explorer::CELLS,
         Tab::Tor => &tor::CELLS,
         Tab::Settings | Tab::About => &[],
@@ -88,6 +99,10 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// The name the panel of the dashboard called [`MEMPOOL_INFO`] had before the Mempool page took it.
+    pub const OLD_MEMPOOL: &str = "mempool";
+    pub const MEMPOOL_INFO: &str = "mempoolinfo";
+
     /// The default places of the panels of `tab`, every panel on.
     pub fn new(tab: Tab) -> Self {
         Self {
@@ -178,9 +193,14 @@ impl Layouts {
         &self.layouts[2]
     }
 
+    /// The layout of the Mempool page.
+    pub fn mempool(&self) -> &Layout {
+        &self.layouts[3]
+    }
+
     /// The layout of the Explorer page.
     pub fn explorer(&self) -> &Layout {
-        &self.layouts[3]
+        &self.layouts[4]
     }
 
     /// The layout of the Tor page.
@@ -226,6 +246,10 @@ pub fn parse(tab: Tab, entries: &[(String, String)], source: &str) -> Result<Lay
             .iter_mut()
             .find(|s| panel_name(s.cell.title) == name)
         else {
+            if tab == Tab::Dashboard && name == OLD_MEMPOOL {
+                let renamed = format!("{name} is now called {MEMPOOL_INFO}");
+                return Err(invalid(&format!("[{section}] key"), key, source, &renamed));
+            }
             let names: Vec<String> = defaults(tab).iter().map(|c| panel_name(c.title)).collect();
             return Err(invalid(
                 &format!("[{section}] key"),
@@ -389,9 +413,9 @@ mod tests {
 
     #[test]
     fn panels_not_written_give_way_to_written_ones() {
-        // A layout written before SysInfo took the bottom of Mempool.
-        let layout = parse_ok(&[("mempool", "on 28 0 12 12")]);
-        assert!(layout.is_on("Mempool") && !layout.is_on("SysInfo"));
+        // A layout written before SysInfo took the bottom of MempoolInfo.
+        let layout = parse_ok(&[("mempoolinfo", "on 28 0 12 12")]);
+        assert!(layout.is_on("MempoolInfo") && !layout.is_on("SysInfo"));
         // Cpu taller, over the default place of Network.
         let layout = parse_ok(&[("cpu", "on 0 0 14 16")]);
         assert!(layout.is_on("Cpu") && !layout.is_on("Network"));
@@ -444,7 +468,7 @@ mod tests {
         assert_eq!(
             err(&[("cpuu", "on 0 0 12 16")]),
             "invalid [layout] key 'cpuu' in f: expected one of cpu, network, ram, disks, \
-             processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, peers, \
+             processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks, peers, \
              nodeaddress"
         );
     }
@@ -461,8 +485,8 @@ mod tests {
              columns, 0 to 39"
         );
         assert_eq!(
-            err(&[("mempool", "on 28 0 14 12")]),
-            "invalid layout mempool 'on 28 0 14 12' in f: past row 41: the grid has 40 \
+            err(&[("mempoolinfo", "on 28 0 14 12")]),
+            "invalid layout mempoolinfo 'on 28 0 14 12' in f: past row 41: the grid has 40 \
              rows, 0 to 39"
         );
         // NodeAddress is on the grid as any other panel.
@@ -522,9 +546,25 @@ mod tests {
         }
         assert_eq!(layouts.dashboard().tab(), Tab::Dashboard);
         assert_eq!(layouts.electrum().tab(), Tab::Electrum);
+        assert_eq!(layouts.mempool().tab(), Tab::Mempool);
         assert_eq!(layouts.explorer().tab(), Tab::Explorer);
         assert_eq!(layouts.tor().tab(), Tab::Tor);
         assert!(layouts.of(Tab::Settings).is_none());
+    }
+
+    #[test]
+    fn the_old_name_of_mempoolinfo_gives_the_new_one() {
+        let parse = |tab| {
+            let entries = owned(&[("Mempool", "on 24 0 11 12")]);
+            parse(tab, &entries, "in f").map_err(|e| e.to_string())
+        };
+        assert_eq!(
+            parse(Tab::Dashboard).unwrap_err(),
+            "invalid [layout] key 'Mempool' in f: mempool is now called mempoolinfo"
+        );
+        // On its page the name is right.
+        assert!(parse(Tab::Mempool).is_ok());
+        assert!(PANELS.iter().any(|c| panel_name(c.title) == MEMPOOL_INFO));
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! NextBlocks panel: the blocks the mempool would fill now, as columns as tall as their size, the
-//! next one on the right, with their fee rates and the average wait for them.
+//! next one on the right, with their fee rates and the average wait for them, in the colors of the
+//! Blocks panel.
 
-use malevich::{Color, Plot};
+use malevich::Plot;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -9,24 +10,14 @@ use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::electrum::types::FeeBin;
-use crate::explorer::projected::{BLOCK_VSIZE, block_count, next_blocks, rate, wait};
+use crate::mempool::projected::{BLOCK_VSIZE, block_count, next_blocks, rate, wait};
+use crate::ui::bitcoin::blocks::{STYLE, newest_color, newest_text_color};
 use crate::ui::electrum::field;
-use crate::ui::explorer::NOTICE_COLOR;
-use crate::ui::widgets::columns::{Column, ColumnStyle, column_plot};
+use crate::ui::mempool::NOTICE_COLOR;
+use crate::ui::widgets::columns::{Column, column_plot};
 use crate::ui::{ERROR_COLOR, panel_block};
 
 pub const TITLE: &str = "NextBlocks";
-
-/// Colors of the bars and of the waits under them, a base color that the Linux console can also show
-/// as a background, and of the text inside the bars.
-pub const BAR_COLOR: Color = Color::Magenta;
-pub const TEXT_COLOR: Color = Color::White;
-
-const STYLE: ColumnStyle = ColumnStyle {
-    bar: BAR_COLOR,
-    text: TEXT_COLOR,
-    title: BAR_COLOR,
-};
 
 /// In place of the chart when no transaction waits.
 const EMPTY: &str = "empty mempool";
@@ -46,8 +37,9 @@ fn title(shown: usize, count: u64) -> String {
 }
 
 /// The chart in `size` columns and rows: the median fee rate and the range inside each bar. The
-/// places the mempool does not fill stay empty, on the left.
-fn next_blocks_plot(histogram: &[FeeBin], size: (u16, u16)) -> Plot<'static> {
+/// places the mempool does not fill stay empty, on the left. The next block has the color of the
+/// newest one in Blocks.
+fn next_blocks_plot(histogram: &[FeeBin], size: (u16, u16), linux_console: bool) -> Plot<'static> {
     let places = places(size.0);
     let blocks = next_blocks(histogram, places);
     let columns: Vec<Column> = (0..places)
@@ -60,16 +52,21 @@ fn next_blocks_plot(histogram: &[FeeBin], size: (u16, u16)) -> Plot<'static> {
                     vec![format!("{} SvB", rate(b.median)), b.range()]
                 }),
                 title: block.map_or_else(String::new, |_| wait(i)),
-                bar_color: None,
-                title_color: None,
-                text_color: None,
+                bar_color: (i == 0).then(|| newest_color(linux_console)),
+                title_color: (i == 0).then(|| newest_color(linux_console)),
+                text_color: newest_text_color(linux_console).filter(|_| i == 0),
             }
         })
         .collect();
     column_plot(&columns, BLOCK_VSIZE as f64, size, STYLE)
 }
 
-pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&ElectrumSnapshot>) {
+pub fn render(
+    frame: &mut Frame,
+    area: Rect,
+    snapshot: Option<&ElectrumSnapshot>,
+    linux_console: bool,
+) {
     let Some(snapshot) = snapshot else {
         frame.render_widget(panel_block(TITLE), area);
         return;
@@ -100,7 +97,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&ElectrumSnapshot>
     if inner.width < 2 || inner.height < 2 {
         return;
     }
-    let plot = next_blocks_plot(histogram, (inner.width, inner.height));
+    let plot = next_blocks_plot(histogram, (inner.width, inner.height), linux_console);
     frame.render_widget(plot.widget(), inner);
 }
 
@@ -112,7 +109,8 @@ mod tests {
     fn the_next_block_is_on_the_right() {
         // 2.4 blocks on three places.
         let histogram = [(12.0, 400_000), (4.4, 1_000_000), (0.0, 1_000_000)];
-        let chart = next_blocks_plot(&histogram, (38, 7)).render(&malevich::Frame::plain(38, 7));
+        let chart =
+            next_blocks_plot(&histogram, (38, 7), false).render(&malevich::Frame::plain(38, 7));
         let rows: Vec<&str> = chart.lines().collect();
         let in_order = |row: &str, words: [&str; 3]| {
             let mut rest = row;
@@ -130,9 +128,37 @@ mod tests {
 
     #[test]
     fn the_places_no_block_fills_stay_empty() {
-        let chart = next_blocks_plot(&[(2.0, 10)], (38, 7)).render(&malevich::Frame::plain(38, 7));
+        let chart =
+            next_blocks_plot(&[(2.0, 10)], (38, 7), false).render(&malevich::Frame::plain(38, 7));
         assert!(chart.contains("+10min"), "{chart}");
         assert!(!chart.contains("+20min"), "{chart}");
+    }
+
+    #[test]
+    fn the_colors_of_the_blocks_panel() {
+        use ratatui::buffer::Buffer;
+        use ratatui::style::Color;
+        use ratatui::widgets::Widget;
+
+        let histogram = [(4.0, 3_000_000)];
+        for (linux_console, next) in [(false, Color::LightBlue), (true, Color::Cyan)] {
+            let area = Rect::new(0, 0, 38, 7);
+            let mut buf = Buffer::empty(area);
+            let plot = next_blocks_plot(&histogram, (38, 7), linux_console);
+            plot.widget().render(area, &mut buf);
+            // The waits under the bars, the next block on the right.
+            let waits: Vec<Color> = (0..38)
+                .filter(|&x| buf[(x, 6)].symbol() == "+")
+                .map(|x| buf[(x, 6)].fg)
+                .collect();
+            assert_eq!(waits, [Color::Blue, Color::Blue, next]);
+            // The bars, on a row without text.
+            let bars: Vec<Color> = (0..38)
+                .filter(|&x| buf[(x, 2)].symbol() == "█")
+                .map(|x| buf[(x, 2)].fg)
+                .collect();
+            assert_eq!((bars[0], bars[bars.len() - 1]), (Color::Blue, next));
+        }
     }
 
     #[test]

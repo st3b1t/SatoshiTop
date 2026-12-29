@@ -24,10 +24,13 @@
 ## Full redraw in milliseconds, 0 for never: clears what other programs write (INTERVALREDRAW)
 #intervalredraw=60000
 
-## Blocks and transactions the node publishes on ZMQ, for the explorer page, as in bitcoin.conf
+## Blocks and transactions the node publishes on ZMQ, for the mempool page, as in bitcoin.conf
 ## unset, ports 28332 and 28333 of rpcconnect (ZMQPUBRAWBLOCK, ZMQPUBRAWTX)
 #zmqpubrawblock=tcp://127.0.0.1:28332
 #zmqpubrawtx=tcp://127.0.0.1:28333
+#
+## Minutes the IncomingTransactions panel of the mempool page shows, from 10 to 1440 (INCOMINGTXHIST)
+#incomingtxhist=60
 
 ## Control port of tor and its cookie unset, the cookie tor gives (TORCONTROL, TORCOOKIEFILE)
 #torcontrol=127.0.0.1:9051
@@ -43,13 +46,14 @@
 #tty=/dev/tty1
 
 ## Start on a page, or with a panel filling it (SHOW). Possible values: dashboard,
-## cpu, network, ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks,
-## peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, tor_onionservices,
-## tor_streams, electrum, electrum_chaintip, electrum_server, electrum_fees, electrum_peers,
-## electrum_electrumaddress, explorer, explorer_search, explorer_mempool, explorer_nextblocks,
-## explorer_incoming, explorer_transactions, settings, options, pages, layout, layout.tor,
-## layout.electrum, layout.explorer, about
-#show=mempool
+## cpu, network, ram, disks, processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks,
+## peers, nodeaddress, mempool, mempool_mempool, mempool_nextblocks, mempool_incomingtransactions,
+## mempool_recenttransactions, explorer, explorer_search, explorer_results, electrum,
+## electrum_chaintip, electrum_server, electrum_fees, electrum_peers, electrum_electrumaddress,
+## tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, tor_onionservices, tor_streams,
+## settings, options, pages, layout, layout.tor, layout.electrum, layout.mempool, layout.explorer,
+## about
+#show=mempoolinfo
 
 ## Show pages and panels in turn, for screens with no keyboard names as in show, each with its
 ## own seconds after ':', the others intervalautoplay or 10. A key stops it. Alone, the interval
@@ -67,14 +71,15 @@
 #verbose=false
 
 ## Sections: only in this file, after the options every key after [pages], [layout],
-## [layout.tor], [layout.electrum] or [layout.explorer] belongs to that section.
+## [layout.tor], [layout.electrum], [layout.mempool] or [layout.explorer] belongs to that section.
 
 ## Pages on or off dashboard and About always on, tor needs torcontrol, electrum and
-## explorer electrumserver
+## mempool electrumserver, mempool zmqpubrawtx and zmqpubrawblock too
 #[pages]
-#tor = off
-#electrum = off
+#mempool = off
 #explorer = off
+#electrum = off
+#tor = off
 #settings = on
 
 ## Dashboard panels: on|off row column height width, on a 40x40 grid, no overlaps. A panel not
@@ -88,7 +93,7 @@
 #temperature = on 10 16 6  10
 #nodeinfo    = on 16 0  8  12
 #fees        = on 16 12 8  14
-#mempool     = on 24 0  11 12
+#mempoolinfo = on 24 0  11 12
 #sysinfo     = on 35 0  5  12
 #blocks      = on 24 12 13 14
 #peers       = on 22 26 15 14
@@ -111,13 +116,17 @@
 #peers           = on 18 16 19 24
 #electrumaddress = on 37 0  3  40
 
+## Mempool page panels, as above, on its own grid
+#[layout.mempool]
+#mempool              = on 0  0  40 25
+#nextblocks           = on 0  25 11 15
+#incomingtransactions = on 11 25 13 15
+#recenttransactions   = on 24 25 16 15
+
 ## Explorer page panels, as above, on its own grid
 #[layout.explorer]
-#search       = on 0  0  5  20
-#mempool      = on 5  0  35 20
-#nextblocks   = on 0  20 11 20
-#incoming     = on 11 20 13 20
-#transactions = on 24 20 16 20
+#search  = on 0  0  5  40
+#results = on 5  0  35 40
 
 
 #
@@ -133,7 +142,7 @@
 #processes   = on  20 28 20 12      # └──────────────────┘└──────┘└──────────┘
 #nodeinfo    = off 16 0  8  12      # ┌network───────────┐┌temper┐┌processes─┐
 #fees        = off 16 12 8  14      # │                  ││      ││          │
-#mempool     = off 24 0  11 12      # │                  ││      ││          │
+#mempoolinfo = off 24 0  11 12      # │                  ││      ││          │
 #blocks      = off 24 12 13 14      # │                  ││      ││          │
 #peers       = off 22 26 15 14      # │                  ││      ││          │
 #nodeaddress = off 37 12 3  28      # └──────────────────┘└──────┘└──────────┘
@@ -143,7 +152,7 @@
 #[layout]
 #nodeinfo    = on  0  0  8  12      # ┌nodeinfo──┐┌fees──────────────────────┐
 #fees        = on  0  12 8  28      # └──────────┘└──────────────────────────┘
-#mempool     = on  8  0  28 12      # ┌mempool───┐┌blocks────────────────────┐
+#mempoolinfo = on  8  0  28 12      # ┌mempoolinf┐┌blocks────────────────────┐
 #blocks      = on  8  12 14 28      # │          ││                          │
 #peers       = on  22 12 14 28      # │          ││                          │
 #nodeaddress = on  36 0  4  40      # │          │└──────────────────────────┘
@@ -159,8 +168,8 @@
 #[layout]
 #nodeinfo    = on  0  0  8  10      # ┌nodeinfo┐┌fees──────────┐┌peers───────┐
 #fees        = on  0  10 8  16      # └────────┘└──────────────┘│            │
-#peers       = on  0  26 20 14      # ┌mempool───┐┌blocks──────┐│            │
-#mempool     = on  8  0  12 12      # │          ││            ││            │
+#peers       = on  0  26 20 14      # ┌mempoolinf┐┌blocks──────┐│            │
+#mempoolinfo = on  8  0  12 12      # │          ││            ││            │
 #blocks      = on  8  12 12 14      # └──────────┘└────────────┘└────────────┘
 #cpu         = on  20 0  10 16      # ┌cpu───────────┐┌ram───┐┌disks─────────┐
 #ram         = on  20 16 10 8       # │              ││      ││              │
@@ -173,8 +182,8 @@
 
 ## Essentials: Cpu, Mempool and Blocks, the others off.
 #[layout]
-#cpu         = on  0  0  20 20      # ┌cpu───────────────┐┌mempool───────────┐
-#mempool     = on  0  20 20 20      # │                  ││                  │
+#cpu         = on  0  0  20 20      # ┌cpu───────────────┐┌mempoolinfo───────┐
+#mempoolinfo = on  0  20 20 20      # │                  ││                  │
 #blocks      = on  20 0  20 40      # │                  ││                  │
 #network     = off 8  0  8  16      # │                  ││                  │
 #ram         = off 0  16 10 7       # │                  ││                  │

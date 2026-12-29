@@ -2,7 +2,7 @@
 
 pub mod blocks;
 pub mod fees;
-pub mod mempool;
+pub mod mempoolinfo;
 pub mod nodeaddress;
 pub mod nodeinfo;
 pub mod peers;

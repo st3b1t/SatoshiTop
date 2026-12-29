@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 use zeromq::{Socket, SocketRecv, SubSocket, ZmqError};
 
 use crate::config::Config;
-use crate::explorer::rawtx::{RawTx, Txid, block_txids, parse_tx};
+use crate::mempool::rawtx::{RawTx, Txid, block_txids, parse_tx};
 use crate::tests::feed_fake::{FakeFeed, past_rates};
 
 /// The topics of the two channels.
@@ -132,12 +132,12 @@ impl AnyFeed {
         }
     }
 
-    /// The vB per second of the last two hours, only with the simulated node: a real one does not
+    /// The vB per second of the last `minutes`, only with the simulated node: a real one does not
     /// tell its past.
-    pub fn past_rates(&self) -> Vec<f64> {
+    pub fn past_rates(&self, minutes: u64) -> Vec<f64> {
         match self {
             Self::Zmq(_) => Vec::new(),
-            Self::Fake(_) => past_rates(crate::tests::seed_from_env()),
+            Self::Fake(_) => past_rates(crate::tests::seed_from_env(), minutes),
         }
     }
 }

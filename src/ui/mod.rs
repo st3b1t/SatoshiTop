@@ -9,6 +9,7 @@ pub mod device;
 pub mod electrum;
 pub mod explorer;
 pub mod gridset;
+pub mod mempool;
 pub mod menu;
 pub mod settings;
 pub mod system;
@@ -148,7 +149,7 @@ pub fn draw(frame: &mut Frame, state: &AppState) {
 /// its layout that are on.
 pub fn panel_count(tab: Tab, layouts: &Layouts) -> usize {
     match tab {
-        Tab::Dashboard | Tab::Electrum | Tab::Explorer | Tab::Tor => {
+        Tab::Dashboard | Tab::Electrum | Tab::Mempool | Tab::Explorer | Tab::Tor => {
             layouts.of(tab).map_or(0, |l| l.on_cells().len())
         }
         Tab::Settings => settings::TITLES.len(),
@@ -169,6 +170,10 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
             .into_iter()
             .map(|(_, r)| r)
             .collect(),
+        Tab::Mempool => mempool::panel_rects(page, state.layouts.mempool())
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect(),
         Tab::Explorer => explorer::panel_rects(page, state.layouts.explorer())
             .into_iter()
             .map(|(_, r)| r)
@@ -185,7 +190,7 @@ pub fn panel_rects(tab: Tab, page: Rect, state: &AppState) -> Vec<Rect> {
 /// depend on the size; `None` for a panel that is off in the layout of its page.
 pub fn panel_index(tab: Tab, title: &str, layouts: &Layouts) -> Option<usize> {
     match tab {
-        Tab::Dashboard | Tab::Electrum | Tab::Explorer | Tab::Tor => layouts
+        Tab::Dashboard | Tab::Electrum | Tab::Mempool | Tab::Explorer | Tab::Tor => layouts
             .of(tab)?
             .on_cells()
             .iter()
@@ -248,6 +253,7 @@ fn draw_zoomed(frame: &mut Frame, page: Rect, i: usize, state: &AppState) {
         }
         Tab::Settings => settings::render_panel(frame, page, i, state),
         Tab::Electrum => electrum::render_panel(frame, page, i, state),
+        Tab::Mempool => mempool::render_panel(frame, page, i, state),
         Tab::Explorer => explorer::render_panel(frame, page, i, state),
         Tab::Tor => tor::render_panel(frame, page, i, state),
         Tab::About => {}
@@ -293,6 +299,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     match state.tab {
         Tab::Dashboard => dashboard::draw(frame, page, state),
         Tab::Electrum => electrum::render(frame, page, state),
+        Tab::Mempool => mempool::render(frame, page, state),
         Tab::Explorer => explorer::render(frame, page, state),
         Tab::Tor => tor::render(frame, page, state),
         Tab::Settings => settings::render(frame, page, state),
@@ -393,7 +400,8 @@ mod tests {
             // Empty panels before the first snapshot.
             (Tab::Electrum, "┌ChainTip─", &["Server", "Fees", "Peers"]),
             (Tab::Tor, "┌Status─", &["Bandwidth", "Circuits", "Guards"]),
-            (Tab::Explorer, "┌Search─", &["Mempool", "NextBlocks"]),
+            (Tab::Mempool, "┌Mempool─", &["NextBlocks"]),
+            (Tab::Explorer, "┌Search─", &["Results"]),
             // The About page has no title.
             (Tab::About, about_border.as_str(), &["author: st3b1t"]),
         ] {
@@ -430,7 +438,7 @@ mod tests {
         let titles = dashboard::panel_rects(page, state.layouts.dashboard());
         state.focus = Some(9);
         state.zoomed = true;
-        assert_eq!(titles[9].0, "Mempool");
+        assert_eq!(titles[9].0, "MempoolInfo");
         let mut terminal = Terminal::new(TestBackend::new(100, 37)).unwrap();
         terminal.draw(|frame| draw(frame, &state)).unwrap();
         let buffer = terminal.backend().buffer();
@@ -438,13 +446,13 @@ mod tests {
             .map(|y| (0..100).map(|x| buffer[(x, y)].symbol()).collect())
             .collect();
         let text = rows.join("\n");
-        assert!(rows[1].starts_with("┌Mempool"), "{text}");
+        assert!(rows[1].starts_with("┌MempoolInfo"), "{text}");
         assert!(
             rows[1].ends_with('┐') && rows[36].starts_with('└'),
             "{text}"
         );
         for (title, _) in &titles {
-            if *title != "Mempool" {
+            if *title != "MempoolInfo" {
                 assert!(!text.contains(title), "{title} shown:\n{text}");
             }
         }

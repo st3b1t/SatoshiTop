@@ -15,6 +15,7 @@ pub mod show;
 
 use std::fmt;
 use std::io::{BufRead, Write};
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -40,6 +41,9 @@ pub const DEFAULT_ELECTRUMSERVER: &str = "127.0.0.1:50001";
 /// Default ports of the ZMQ channels of the node, on the host of `rpcconnect`.
 pub const DEFAULT_ZMQPUBRAWBLOCK_PORT: u16 = 28332;
 pub const DEFAULT_ZMQPUBRAWTX_PORT: u16 = 28333;
+/// Minutes the IncomingTransactions panel of the Mempool page shows, and the ones it can.
+pub const DEFAULT_INCOMINGTXHIST: u64 = 60;
+pub const INCOMINGTXHIST_RANGE: RangeInclusive<u64> = 10..=1440;
 /// Default address of the control port of tor.
 pub const DEFAULT_TORCONTROL: &str = "127.0.0.1:9051";
 /// Default HTTP timeout, in milliseconds.
@@ -79,6 +83,8 @@ pub struct Config {
     /// the transactions.
     pub zmqpubrawblock: String,
     pub zmqpubrawtx: String,
+    /// Minutes the IncomingTransactions panel of the Mempool page shows, in [`INCOMINGTXHIST_RANGE`].
+    pub incomingtxhist: u64,
     /// Address of the Electrum server, `host:port`, already checked.
     pub electrumserver: String,
     /// Address of the control port of tor, `host:port`, already checked.
@@ -128,7 +134,7 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 22] = [
+pub const OPTIONS: [&str; 23] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
@@ -137,6 +143,7 @@ pub const OPTIONS: [&str; 22] = [
     "rpcpassword",
     "zmqpubrawblock",
     "zmqpubrawtx",
+    "incomingtxhist",
     "electrumserver",
     "torcontrol",
     "torcookiefile",
@@ -213,6 +220,7 @@ impl Config {
             (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
             (cli.zmqpubrawblock.is_some(), file.zmqpubrawblock.is_some()),
             (cli.zmqpubrawtx.is_some(), file.zmqpubrawtx.is_some()),
+            (cli.incomingtxhist.is_some(), file.incomingtxhist.is_some()),
             (cli.electrumserver.is_some(), file.electrumserver.is_some()),
             (cli.torcontrol.is_some(), file.torcontrol.is_some()),
             (cli.torcookiefile.is_some(), file.torcookiefile.is_some()),
@@ -257,6 +265,10 @@ impl Config {
                 .clone()
                 .or(file.zmqpubrawtx)
                 .unwrap_or_else(|| zmq(DEFAULT_ZMQPUBRAWTX_PORT)),
+            incomingtxhist: cli
+                .incomingtxhist
+                .or(file.incomingtxhist)
+                .unwrap_or(DEFAULT_INCOMINGTXHIST),
             rpcconnect,
             rpcport: cli.rpcport.or(file.rpcport).unwrap_or(DEFAULT_RPCPORT),
             rpcclienttimeout: cli
@@ -330,6 +342,7 @@ impl Config {
                 .map_or_else(unset, |_| "***".to_owned()),
             self.zmqpubrawblock.clone(),
             self.zmqpubrawtx.clone(),
+            self.incomingtxhist.to_string(),
             self.electrumserver.clone(),
             self.torcontrol.clone(),
             path(&self.torcookiefile),
@@ -414,11 +427,15 @@ impl Config {
         let source = self.sources[OPTIONS.iter().position(|&o| o == "show").unwrap_or(0)];
         let from = format!("from {}", source.name());
         if !self.pages.is_on(show.tab) {
-            let expected = format!(
+            let mut expected = format!(
                 "the {} page is off in {}",
                 show.tab.name(),
                 self.pages_origin(show.tab)
             );
+            // The name of the page was the one of a panel of the dashboard.
+            if show.to_string() == layout::OLD_MEMPOOL {
+                expected += &format!("; the panel of the dashboard is {}", layout::MEMPOOL_INFO);
+            }
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
         let layout = self.layouts.of(show.tab);
@@ -688,6 +705,23 @@ pub(crate) fn parse_timeout(value: &str, source: &str) -> Result<u64, ConfigErro
     })
 }
 
+/// Parses the minutes the IncomingTransactions panel shows (see [`INCOMINGTXHIST_RANGE`]).
+pub(crate) fn parse_incomingtxhist(value: &str, source: &str) -> Result<u64, ConfigError> {
+    value
+        .parse::<u64>()
+        .ok()
+        .filter(|n| INCOMINGTXHIST_RANGE.contains(n))
+        .ok_or_else(|| {
+            let (min, max) = INCOMINGTXHIST_RANGE.into_inner();
+            invalid(
+                "incomingtxhist",
+                value,
+                source,
+                &format!("expected minutes, from {min} to {max}"),
+            )
+        })
+}
+
 /// Parses the interval between two full redraws, in milliseconds (0 for never).
 pub(crate) fn parse_redraw(value: &str, source: &str) -> Result<u64, ConfigError> {
     value.parse::<u64>().map_err(|_| {
@@ -774,6 +808,7 @@ mod tests {
         assert_eq!(config.rpcconnect, "127.0.0.1");
         assert_eq!(config.rpcport, 8332);
         assert_eq!(config.rpcclienttimeout, 5000);
+        assert_eq!(config.incomingtxhist, 60);
         assert_eq!(config.intervalsys, 3000);
         assert_eq!(config.intervalrpc, 5000);
         assert_eq!(config.intervalredraw, 60000);
@@ -791,6 +826,25 @@ mod tests {
         assert!(!config.hideshortcuts);
         assert!(!config.nocolor);
         assert!(!config.verbose);
+    }
+
+    #[test]
+    fn the_minutes_of_the_incoming_panel() {
+        let file = file::parse("incomingtxhist = 120\n", Path::new("f")).unwrap();
+        let merged = |cli: &Cli| Config::merge(cli, Some(&file), home());
+        assert_eq!(merged(&Cli::default()).incomingtxhist, 120);
+        let cli = Cli {
+            incomingtxhist: Some(30),
+            ..Cli::default()
+        };
+        assert_eq!(merged(&cli).incomingtxhist, 30);
+        for good in ["10", "1440"] {
+            assert!(parse_incomingtxhist(good, "f").is_ok(), "{good}");
+        }
+        for bad in ["", "9", "1441", "-60", "1h"] {
+            let error = parse_incomingtxhist(bad, "f").unwrap_err().to_string();
+            assert!(error.contains("from 10 to 1440"), "{error}");
+        }
     }
 
     #[test]
@@ -1026,13 +1080,13 @@ mod tests {
         );
         // The environment, then the command line, win over the file.
         let env = Cli {
-            show: show("mempool"),
+            show: show("mempoolinfo"),
             from_env: vec!["show"],
             ..Cli::default()
         };
         assert_eq!(
             shown(&env, Some(&file)),
-            (show("mempool"), Some(Source::Environment))
+            (show("mempoolinfo"), Some(Source::Environment))
         );
         let given = Cli {
             show: show("about"),
@@ -1079,7 +1133,13 @@ mod tests {
                 )
             );
         }
-        for name in ["cpu", "dashboard", "about"] {
+        // The name a panel of the dashboard had: the error gives the new one.
+        assert_eq!(
+            check("mempool", false).unwrap_err().to_string(),
+            "invalid show 'mempool' from command line: the mempool page is off in [pages]; the \
+             panel of the dashboard is mempoolinfo"
+        );
+        for name in ["cpu", "mempoolinfo", "dashboard", "about"] {
             assert!(check(name, false).is_ok(), "{name}");
         }
         assert!(defaults().check_show().is_ok());
@@ -1131,7 +1191,7 @@ mod tests {
         assert_eq!(tracks(interval.clone(), ""), named(&[("dashboard", 7)]));
         assert_eq!(
             tracks(interval, "[pages]\nelectrum = on\ntor = on\n"),
-            named(&[("dashboard", 7), ("tor", 7), ("electrum", 7)])
+            named(&[("dashboard", 7), ("electrum", 7), ("tor", 7)])
         );
         // The list alone: 10 seconds, or its own; a page or a panel that is off is left out.
         let list = Cli {
@@ -1146,13 +1206,17 @@ mod tests {
         let config = Config::merge(
             &Cli::default(),
             Some(
-                &file::parse("autoplay = Mempool:5\nintervalautoplay=2\n", Path::new("f")).unwrap(),
+                &file::parse(
+                    "autoplay = MempoolInfo:5\nintervalautoplay=2\n",
+                    Path::new("f"),
+                )
+                .unwrap(),
             ),
             home(),
         );
         assert_eq!(
             config.autoplay_tracks(),
-            [(show::parse("mempool").unwrap(), secs(5))]
+            [(show::parse("mempoolinfo").unwrap(), secs(5))]
         );
         let setting = config
             .settings()
@@ -1160,9 +1224,13 @@ mod tests {
             .find(|s| s.option == "autoplay");
         assert_eq!(
             setting.map(|s| (s.value, s.source)),
-            Some(("mempool:5".to_owned(), Source::File))
+            Some(("mempoolinfo:5".to_owned(), Source::File))
         );
-        assert!(config.verbose_json().contains(r#""autoplay": "mempool:5""#));
+        assert!(
+            config
+                .verbose_json()
+                .contains(r#""autoplay": "mempoolinfo:5""#)
+        );
         assert!(file::parse("autoplay = mempool:0\n", Path::new("f")).is_err());
         assert!(file::parse("intervalautoplay = -1\n", Path::new("f")).is_err());
     }
@@ -1180,7 +1248,7 @@ mod tests {
         };
         // Only the pages written change: Electrum stays on as in the file.
         let config = merged("tor=on", false);
-        assert_eq!(config.pages.names(), "dashboard tor electrum settings");
+        assert_eq!(config.pages.names(), "dashboard electrum tor settings");
         assert_eq!(config.pages_source(), Source::CommandLine);
         let config = merged("electrum=off, Settings=no", true);
         assert_eq!(config.pages.names(), "dashboard");

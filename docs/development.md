@@ -29,7 +29,7 @@ The screen is drawn by two libraries with separate jobs.
 
 | library | repository | used for |
 |---|---|---|
-| ratatui | [ratatui/ratatui](https://github.com/ratatui/ratatui) | the terminal, the layout of menu, pages and panels, borders, tables, text and our own widgets (`lcd.rs`, `qr.rs` in `src/ui/widgets/`) |
+| ratatui | [ratatui/ratatui](https://github.com/ratatui/ratatui) | the terminal, the layout of menu, pages and panels, borders, tables, text and our own widgets (`lcd.rs`, `qr.rs`, `treemap.rs` in `src/ui/widgets/`) |
 | malevich | [shergin/malevich](https://github.com/shergin/malevich) | the charts inside the panels: lines, bars, sparklines, and our column chart with text of Fees and Blocks (`columns.rs` in `src/ui/widgets/`) |
 
 How they differ:
@@ -64,10 +64,11 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 | `src/app.rs` | `AppState`, the refresh cadences and the event loop (one tokio `select!` on keys, timers and RPC results) |
 | `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, `--show` (`show.rs`), bash completion (`completion.rs`) |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
-| `src/bitcoin/` | `RpcBackend` trait and HTTP client, RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
+| `src/bitcoin/` | `RpcBackend` trait and HTTP client, `TxFeed` trait and ZMQ client (`zmq.rs`), RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
 | `src/tor/` | the same for the Tor page: `TorBackend` trait and TCP client of the control protocol (cookie authentication), `TorSnapshot` and `TorFetcher`, the parsing of the replies, `TorHistory` for the bandwidth |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`, one file per panel), `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/mempool/` | the pure logic of the Mempool page: the next blocks the mempool would fill (`projected.rs`), from the fee histogram of the `ElectrumSnapshot`; the transactions that arrive (`txs.rs`), read by `rawtx.rs`, and the task that gathers them with their fees (`feed.rs`) |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`) or page (`mempool/`), one file per panel, `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`, `treemap.rs`), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM`/`FAKETOR` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -136,7 +137,7 @@ Environment variables replace the real data sources with simulated data:
 
 | variable | effect |
 |---|---|
-| `FAKERPC=1` | simulates the Bitcoin node's RPC responses |
+| `FAKERPC=1` | simulates the Bitcoin node's RPC responses and its ZMQ channels |
 | `FAKEELECTRUM=1` | simulates the Electrum server of the Electrum page |
 | `FAKETOR=1` | simulates the control port of tor for the Tor page |
 | `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
@@ -154,20 +155,22 @@ FAKESYS=1 FAKERPC=1 FAKESEED=42 cargo run              # same data at every run
 ```
 
 `cargo dev`, an alias defined in `.cargo/config.toml`, is the same as
-`FAKESYS=1 FAKERPC=1 FAKEELECTRUM=1 FAKETOR=1 TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
-everything simulated, faster refresh, and the final configuration printed on
+`FAKESYS=1 FAKERPC=1 FAKEELECTRUM=1 FAKETOR=1 PAGES=mempool=on,explorer=on TERM=linux cargo run -- --verbose=true --intervalsys=500 --intervalrpc=1000`:
+everything simulated, the Mempool and Explorer pages on, faster refresh, and the final configuration printed on
 stderr before the dashboard starts. `TERM=linux` draws the dashboard as on the
 Linux text console of a node, with only the glyphs its font has; to see the
 full glyphs of your terminal, run the same command without it.
 
 The fake node starts at height 978655, mines new blocks and is syncing; its
-peers, mempool and first blocks come from the fixtures. The fake system has 4
-cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
-versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that
-follows the fake node, each new block 1.5 seconds later; its features, fee
-histogram and peers come from the fixtures. The fake tor bootstraps in 18
-seconds, then builds circuits and moves traffic; it has six entry guards,
-three onion services and the streams of a Bitcoin and a Lightning node.
+peers, mempool and first blocks come from the fixtures. It loads its mempool
+for the first 5 seconds, then the Mempool page starts with a thousand
+transactions. The fake system has 4 cores, 16 GiB of memory,
+`eth0`, three disks, seventeen processes and the versions of a Debian 12
+machine. The fake Electrum server is a Fulcrum that follows the fake node,
+each new block 1.5 seconds later; its features, fee histogram and peers come
+from the fixtures. The fake tor bootstraps in 18 seconds, then builds circuits
+and moves traffic; it has six entry guards, three onion services and the
+streams of a Bitcoin and a Lightning node.
 
 ### Unit tests
 
@@ -199,7 +202,7 @@ so `satop` starts again at every save, in an xterm drawn like a console of
 ```sh
 scripts/terminal.sh                       # Lat15-Fixed16, Debian's default
 FONT=Lat15-Terminus16 scripts/terminal.sh # another font of /usr/share/consolefonts
-scripts/terminal.sh --show mempool        # the options of satop, after those of cargo dev
+scripts/terminal.sh --show mempoolinfo    # the options of satop, after those of cargo dev
 PAGES=tor=off scripts/terminal.sh         # the pages as in --pages
 scripts/terminal.sh --dev-colors          # the colors table, as the console draws it
 ```
@@ -245,19 +248,23 @@ empty (`-- SvB`) on regtest until enough blocks with transactions are mined.
 ### A remote Bitcoin full node through an SSH tunnel
 
 For development only: to run `satop` from your working copy against a node on
-another machine, without exposing its RPC port on the network.
+another machine, without exposing its RPC, ZMQ and Electrum ports on the
+network.
 `scripts/satop-tunnel-rpc.sh` asks for the node's host name, SSH user and SSH
-port, then opens a background tunnel from `127.0.0.1:8332` to port 8332 on the
+port, then opens a background tunnel from the ports 8332 (RPC), 28332 (ZMQ
+`rawblock`), 28333 (ZMQ `rawtx`) and 50001 (Electrum server) of `127.0.0.1` to the same ones on the
 node, the same as:
 
 ```sh
-ssh -fN -l <user> -p 22 -L 127.0.0.1:8332:localhost:8332 <host>
+ssh -fN -l <user> -p 22 -L 127.0.0.1:8332:localhost:8332 \
+  -L 127.0.0.1:28332:localhost:28332 -L 127.0.0.1:28333:localhost:28333 \
+  -L 127.0.0.1:50001:localhost:50001 <host>
 ```
 
 Then run `cargo run -- --rpcuser=<username> --rpcpassword=<password>`.
 
-- Port 8332 on your machine must be free; for testnet, signet or regtest
-  change the second port of `-L` (18332, 38332, 18443).
+- The four ports on your machine must be free; for testnet, signet or regtest
+  change the second port of the first `-L` (18332, 38332, 18443).
 - The cookie file is on the node: use `rpcuser`/`rpcpassword`, or copy the
   cookie and pass it with `--rpccookiefile`.
 - The system panels show your machine, not the node.

@@ -51,7 +51,7 @@ The numbers in each panel are its place in `[layout]`: row, column, height and w
 
 `↑` and `↓` go through the panels of the current page in reading order, top
 to bottom and then left to right, and round from one end to the other; on the
-dashboard, the Electrum and the Tor page, by the row and column of each panel in
+dashboard, the Tor, Electrum, Mempool and Explorer pages, by the row and column of each panel in
 its layout section, skipping the panels that are off. The
 highlighted panel has its border and title in bold white. With no panel
 highlighted, the first `↓` picks the first panel and the first `↑` the last.
@@ -71,7 +71,7 @@ after `Enter`; `Esc` then goes back to the whole page. With the name of a page,
 it starts on that page whole, with no panel highlighted.
 
 ```sh
-satop --show mempool               # the dashboard, Mempool filling it
+satop --show mempoolinfo           # the dashboard, MempoolInfo filling it
 SHOW=blocks satop                  # with the environment variable: Blocks filling the dashboard
 satop --show settings              # the Settings page, whole
 ```
@@ -85,20 +85,23 @@ show=fees                          # the dashboard, Fees filling it
 
 A page is named as in `[pages]` (see [Pages](config.md#pages)). A panel is
 named by its title in lowercase without spaces; on the Electrum page, after
-`electrum_`, on the Tor page after `tor_`. The name of a panel gives its page:
+`electrum_`, on the Tor page after `tor_`, on the Mempool page after `mempool_`, on the Explorer page after `explorer_`. The name of a panel gives its page:
 
 | page | panels |
 |---|---|
-| `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempool`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
-| `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams` |
+| `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempoolinfo`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
+| `mempool` | `mempool_mempool`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions` |
+| `explorer` | `explorer_search`, `explorer_results` |
 | `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
-| `settings` | `options`, `pages`, `layout`, `layout.tor`, `layout.electrum` |
+| `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams` |
+| `settings` | `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `layout.mempool`, `layout.explorer` |
 | `about` | — |
 
 Names are not case sensitive. Any other value stops `satop`
 with an error that lists the valid ones (see [Options](config.md#options)).
 So does a page that is off, a panel of a page that is off, or a panel that is
-off in the layout section of its page.
+off in the layout section of its page. `mempool` is the page: up to version 3.1
+it was the panel of the dashboard, now `mempoolinfo`.
 
 ## Autoplay
 
@@ -110,8 +113,8 @@ to show them: a page whole, a panel filling its page. After the last one it
 starts again from the first.
 
 ```sh
-satop --autoplay dashboard,mempool,electrum           # 10 seconds each
-satop --autoplay dashboard:30,mempool,fees --intervalautoplay 5
+satop --autoplay dashboard,mempoolinfo,electrum           # 10 seconds each
+satop --autoplay dashboard:30,mempoolinfo,fees --intervalautoplay 5
 satop --intervalautoplay 20                           # the pages that are on, 20 seconds each
 ```
 
@@ -135,29 +138,39 @@ when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Opt
 | tab | page |
 |---|---|
 | `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
-| Tor | the state of the tor daemon: off by default (see [Tor page](tor.md)) |
+| Mempool | the transactions that wait, as they arrive, and the next blocks they would fill: off by default (see [Mempool page](mempool.md)) |
+| Explorer | the search in the chain: off by default (see [Explorer](#explorer)) |
 | Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
+| Tor | the state of the tor daemon: off by default (see [Tor page](tor.md)) |
 | Settings | every option with its value and source, and the configuration file in use |
 | About | version and commit, author, project link, and the Lightning (Bolt12) donation offer |
 
 Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` turns them on or off (see [Pages](config.md#pages)).
-The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.tor]` and `[layout.electrum]` those of the Tor and Electrum pages (see [Layouts](config.md#layouts)).
+The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` those of the Tor, Electrum, Mempool and Explorer pages (see [Layouts](config.md#layouts)).
 
 On narrow terminals the dashboard tab shows only the version, and the key
 shortcuts are left out. Below 40x13 characters `satop` shows only
 `Terminal too small` with the current and the minimum size.
 
-### Tor
+### Mempool
 
-Monitoring of the tor daemon through its control port: off by default (see [Tor page](tor.md))
+The transactions waiting in the mempool, as they reach the node: off by default (see [Mempool page](mempool.md))
+
+### Explorer
+
+Off by default. Its panels, Search and Results, are still empty.
 
 ### Electrum
 
 Monitoring of an Electrum Server: off by default (see [Electrum page](electrum.md)))
 
+### Tor
+
+Monitoring of the tor daemon through its control port: off by default (see [Tor page](tor.md))
+
 ### Settings
 
-Five panels. At the top left, Options: each option, its value in effect and
+Seven panels. At the top left, Options: each option, its value in effect and
 where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 `command line`. The password is shown as `***`, an unset value as `-`. The
 first row, `conf`, is the configuration file, `(not found)` when it does not
@@ -168,7 +181,7 @@ At its right, Pages: the `[pages]` section as it is in effect, every page
 room for it, Pages goes below Options.
 
 Below them, side by side and half of the width each, Layout and
-Layout.tor, with Layout.electrum under Layout.tor: the `[layout]`, `[layout.tor]` and `[layout.electrum]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
+Layout.tor, with Layout.mempool under Layout, Layout.electrum and Layout.explorer under Layout.tor: the `[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
 
 The titles of Pages and of the layouts say whether the values come from
 the file or are the default, each for its own section, such as
@@ -266,9 +279,9 @@ The connected peers, outbound first, then inbound, then the other kinds, most
 recently active first: type, user agent and address. The title counts them,
 inbound and outbound.
 
-### mempool
+### mempoolinfo
 
-![Mempool](images/mempool.png)
+![MempoolInfo](images/mempool.png)
 
 Transactions waiting, those not broadcast yet, the minimum fee rate and the
 total fees, and the average fee rate; then the memory in use as a purple bar,

@@ -1,4 +1,4 @@
-//! Incoming panel: the vB per second that entered the mempool in the last two hours, as a line, and
+//! IncomingTransactions panel: the vB per second that entered the mempool in the last minutes, as a line, and
 //! the rate the blocks can clear as a level line: above it the mempool grows, below it empties.
 
 use malevich::{Color, Line, LineStyle, Plot};
@@ -9,11 +9,11 @@ use ratatui::widgets::Widget;
 
 use super::notice;
 use crate::app::AppState;
-use crate::explorer::incoming::{HISTORY_LEN, Incoming, SAMPLE_TIME};
+use crate::mempool::incoming_tx::Incoming;
 use crate::ui::colors::chart_color;
 use crate::ui::{Palette, Swatch, panel_block};
 
-pub const TITLE: &str = "Incoming";
+pub const TITLE: &str = "IncomingTransactions";
 
 /// What the blocks can clear, in vB per second: 1 MvB every ten minutes.
 pub const CLEARED_RATE: f64 = 1667.0;
@@ -46,7 +46,7 @@ pub const PALETTE: Palette = &[
     ("cleared", Swatch::Chart(CLEARED_COLOR)),
 ];
 
-/// `Incoming (1240 vB/s)`; just `Incoming` while there is nothing to measure.
+/// `IncomingTransactions (1240 vB/s)`; just `IncomingTransactions` while there is nothing to measure.
 fn title(rate: Option<f64>) -> String {
     match rate {
         Some(rate) => format!("{TITLE} ({rate:.0} vB/s)"),
@@ -63,18 +63,45 @@ fn rate_color(rate: f64, linux_console: bool) -> Color {
 }
 
 /// The chart: the level line, and over it the rates in the first of [`RATE_COLORS`]. The x axis, in
-/// minutes, is pinned to the two hours, so it does not rescale while the history fills up.
-fn incoming_plot(incoming: &Incoming) -> Plot<'static> {
-    let minutes = SAMPLE_TIME.as_secs_f64() / 60.0;
-    let start = -((HISTORY_LEN - 1) as f64) * minutes;
+/// minutes, is pinned to all those kept, so it does not rescale while the history fills up. `area` is
+/// where it will be drawn.
+fn incoming_plot(incoming: &Incoming, area: Rect) -> Plot<'static> {
+    let shift = corners_shift(&shifted_plot(incoming, 0.0), area);
+    shifted_plot(incoming, shift)
+}
+
+/// How far to the right of its place malevich 1.25 draws a [`LineStyle::Corners`] line, in the units
+/// of the x axis: it counts the columns on the left of the y axis twice.
+fn corners_shift(plot: &Plot<'static>, area: Rect) -> f64 {
+    let mapping = plot.mapping(&malevich::Frame::plain(
+        area.width.into(),
+        area.height.into(),
+    ));
+    let at = |x: u16| (0..area.height).find_map(|y| mapping.data_at(x.into(), y.into()));
+    let Some(first) = (0..area.width).find(|&x| at(x).is_some()) else {
+        return 0.0;
+    };
+    match (at(first), at(first + 1)) {
+        (Some((a, _)), Some((b, _))) => (b - a) * f64::from(first),
+        _ => 0.0,
+    }
+}
+
+/// The chart with its lines moved left by `shift` minutes, under the same axes.
+fn shifted_plot(incoming: &Incoming, shift: f64) -> Plot<'static> {
+    let start = -(incoming.minutes() as f64);
     let rates: Vec<f64> = incoming.history().collect();
     let top = rates.iter().copied().fold(MIN_TOP, f64::max);
     let x: Vec<f64> = (0..rates.len())
-        .map(|i| (i as f64 - (rates.len() - 1) as f64) * minutes)
+        .map(|i| i as f64 - (rates.len() - 1) as f64 - shift)
         .collect();
     let line = |x, y, color| Line::xy(x, y).style(LineStyle::Corners).color(color);
     Plot::new()
-        .layer(line(vec![start, 0.0], vec![CLEARED_RATE; 2], CLEARED_COLOR))
+        .layer(line(
+            vec![start - shift, -shift],
+            vec![CLEARED_RATE; 2],
+            CLEARED_COLOR,
+        ))
         .layer(line(x, rates, RATE_COLORS[0]))
         .x_domain(start, 0.0)
         .y_domain(0.0, top)
@@ -114,7 +141,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     if inner.width < 2 || inner.height < 2 {
         return;
     }
-    let plot = incoming_plot(incoming);
+    let plot = incoming_plot(incoming, inner);
     let buf = frame.buffer_mut();
     draw(&plot, inner, buf, state.linux_console, state.nocolor);
 }
@@ -122,12 +149,15 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mempool::incoming_tx::samples;
+
+    const MINUTES: u64 = 120;
 
     /// The chart of `history`, 48x10 as at 100x37.
     fn chart(history: Vec<f64>, nocolor: bool) -> Buffer {
         let area = Rect::new(0, 0, 48, 10);
         let mut buf = Buffer::empty(area);
-        let plot = incoming_plot(&Incoming::with_history(history));
+        let plot = incoming_plot(&Incoming::new(MINUTES, history), area);
         draw(&plot, area, &mut buf, false, nocolor);
         buf
     }
@@ -140,8 +170,8 @@ mod tests {
 
     #[test]
     fn the_rate_in_the_title() {
-        assert_eq!(title(Some(1239.6)), "Incoming (1240 vB/s)");
-        assert_eq!(title(None), "Incoming");
+        assert_eq!(title(Some(1239.6)), "IncomingTransactions (1240 vB/s)");
+        assert_eq!(title(None), "IncomingTransactions");
     }
 
     #[test]
@@ -157,11 +187,40 @@ mod tests {
         let empty = chart(Vec::new(), false);
         assert!(count(&empty, CLEARED_COLOR) > 35);
         assert_eq!(count(&empty, RATE_COLORS[0]), 0);
-        let low = chart(vec![500.0; HISTORY_LEN], false);
+        let low = chart(vec![500.0; samples(MINUTES)], false);
         assert!(count(&low, CLEARED_COLOR) > 35);
         assert!(count(&low, RATE_COLORS[0]) > 35);
-        let plain = chart(vec![500.0; HISTORY_LEN], true);
+        let plain = chart(vec![500.0; samples(MINUTES)], true);
         assert!(plain.content.iter().any(|c| c.symbol() == CLEARED_GLYPH));
+    }
+
+    /// The columns of `buf` with a cell in `color`.
+    fn columns(buf: &Buffer, color: Color) -> Vec<u16> {
+        let color = chart_color(color);
+        let filled = |x: &u16| (0..buf.area.height).any(|y| buf[(*x, y)].fg == color);
+        (0..buf.area.width).filter(filled).collect()
+    }
+
+    #[test]
+    fn the_lines_reach_both_ends_of_the_axis() {
+        let full = chart(vec![500.0; samples(MINUTES)], false);
+        // The six columns of the y axis, then the line up to the right border.
+        let all: Vec<u16> = (6..48).collect();
+        assert_eq!(columns(&full, RATE_COLORS[0]), all);
+        assert_eq!(columns(&full, CLEARED_COLOR), all);
+        // The latest minutes are at the right border from the start.
+        let short = columns(&chart(vec![500.0; 13], false), RATE_COLORS[0]);
+        assert_eq!(short, [44, 45, 46, 47]);
+    }
+
+    /// When this fails malevich draws the lines in their place: `corners_shift` is to be removed.
+    #[test]
+    fn malevich_still_shifts_the_corners() {
+        let area = Rect::new(0, 0, 48, 10);
+        let mut buf = Buffer::empty(area);
+        let incoming = Incoming::new(MINUTES, vec![500.0; samples(MINUTES)]);
+        draw(&shifted_plot(&incoming, 0.0), area, &mut buf, false, false);
+        assert_eq!(columns(&buf, RATE_COLORS[0]).first(), Some(&12));
     }
 
     #[test]
@@ -183,7 +242,7 @@ mod tests {
 
     #[test]
     fn a_missing_sample_is_a_gap() {
-        let mut history = vec![500.0; HISTORY_LEN];
+        let mut history = vec![500.0; samples(MINUTES)];
         let full = count(&chart(history.clone(), false), RATE_COLORS[0]);
         history[40..70].fill(f64::NAN);
         let gap = count(&chart(history, false), RATE_COLORS[0]);

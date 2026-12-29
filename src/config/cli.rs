@@ -10,11 +10,11 @@ use std::path::PathBuf;
 use clap::parser::ValueSource;
 use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueHint};
 
-use super::OPTIONS;
 use super::autoplay::Tracks;
 use super::completion::{AutoplayValues, BoolValues, PagesValues, ShowValues};
 use super::pages::Changes;
 use super::show::Show;
+use super::{INCOMINGTXHIST_RANGE, OPTIONS};
 
 /// First lines of `--help` and the whole output of `--version`.
 pub const HEADER: &str = concat!(
@@ -77,15 +77,19 @@ pub struct Cli {
     )]
     pub rpcpassword: Option<String>,
 
-    /// Listen to the blocks the node publishes on ZMQ at <tcp://host:port>, for the explorer page
+    /// Listen to the blocks the node publishes on ZMQ at <tcp://host:port>, for the mempool page
     /// (default: tcp://<rpcconnect>:28332)
     #[arg(long, env = "ZMQPUBRAWBLOCK", value_name = "ADDRESS", value_hint = ValueHint::Other, value_parser = parse_zmq_arg)]
     pub zmqpubrawblock: Option<String>,
 
-    /// Listen to the transactions the node publishes on ZMQ at <tcp://host:port>, for the explorer
+    /// Listen to the transactions the node publishes on ZMQ at <tcp://host:port>, for the mempool
     /// page (default: tcp://<rpcconnect>:28333)
     #[arg(long, env = "ZMQPUBRAWTX", value_name = "ADDRESS", value_hint = ValueHint::Other, value_parser = parse_zmq_arg)]
     pub zmqpubrawtx: Option<String>,
+
+    /// Minutes the IncomingTransactions panel of the mempool page shows, from 10 to 1440 (default: 60)
+    #[arg(long, env = "INCOMINGTXHIST", value_name = "MINUTES", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u64).range(INCOMINGTXHIST_RANGE))]
+    pub incomingtxhist: Option<u64>,
 
     /// Connect to the Electrum server at <host:port>, plain TCP (default: 127.0.0.1:50001)
     #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_hint = ValueHint::Other, value_parser = parse_server_arg)]
@@ -142,7 +146,7 @@ pub struct Cli {
     #[arg(long, env = "PAGES", value_name = "LIST", value_parser = PagesValues, hide_possible_values = true)]
     pub pages: Option<Changes>,
 
-    /// Start with PANEL filling its page, or on a whole page: dashboard, tor, electrum, explorer, settings, about
+    /// Start with PANEL filling its page, or on a whole page: dashboard, mempool, explorer, electrum, tor, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
@@ -438,6 +442,11 @@ mod tests {
         assert_eq!(cli.intervalautoplay, Some(5));
         assert!(parse(&["--autoplay", "mempool:0"]).is_err());
         assert!(parse(&["--intervalautoplay", "-1"]).is_err());
+        assert_eq!(
+            parse(&["--incomingtxhist=120"]).unwrap().incomingtxhist,
+            Some(120)
+        );
+        assert!(parse(&["--incomingtxhist=5"]).is_err());
     }
 
     #[test]
@@ -529,6 +538,7 @@ mod tests {
             "--rpcport",
             "--zmqpubrawblock <ADDRESS>",
             "--zmqpubrawtx <ADDRESS>",
+            "--incomingtxhist <MINUTES>",
             "--electrumserver",
             "--torcontrol <HOST:PORT>",
             "--torcookiefile <FILE>",
@@ -559,6 +569,7 @@ mod tests {
             "RPCUSER",
             "RPCPASSWORD",
             "RPCPORT",
+            "INCOMINGTXHIST",
             "ELECTRUMSERVER",
             "TORCONTROL",
             "TORCOOKIEFILE",

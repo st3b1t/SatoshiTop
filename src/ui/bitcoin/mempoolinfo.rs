@@ -1,4 +1,4 @@
-//! Mempool panel: the details, a blank line, then a usage bar and its axis.
+//! MempoolInfo panel: the details, a blank line, then a usage bar and its axis.
 
 use malevich::{Align, Bars, Color, Plot, Text};
 use ratatui::Frame;
@@ -7,11 +7,11 @@ use ratatui::style::{Color as TextColor, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use crate::bitcoin::mempool::{axis, is_loading, lines, memory, usage_percent};
+use crate::bitcoin::mempoolinfo::{axis, is_loading, lines, memory, usage_percent};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
-pub const TITLE: &str = "Mempool";
+pub const TITLE: &str = "MempoolInfo";
 
 /// Purples of the bar, lighter as the mempool fills: dark purple below 50%, purple from 50%, lilac
 /// from 80% (256-color palette).
@@ -135,7 +135,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
             return;
         }
     };
-    let block = panel_block(format!("{TITLE} ({})", memory(mempool)));
+    let block = panel_block(format!("{TITLE}({})", memory(mempool)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.height == 0 || inner.width == 0 {

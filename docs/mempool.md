@@ -1,0 +1,143 @@
+# Mempool
+
+The Mempool page shows the transactions waiting to be confirmed as they reach the node: each one with its size and its fee rate, how fast they come in, and the next blocks they would fill.
+
+It takes the transactions and the blocks from the ZMQ channels of Bitcoin
+Core, the fee rates from its RPC, and the next blocks from an Electrum server.
+
+Its panels are reached with the keys of every page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)),
+and `--show` starts on one of them (see [Starting on a panel](ui.md#starting-on-a-panel)).
+
+## Requirements
+
+Each panel has its own source; the others work without it:
+
+| source | needed by |
+|---|---|
+| [ZMQ channels of Bitcoin Core](#zmq-channels-of-bitcoin-core) | Mempool, IncomingTransactions, RecentTransactions |
+| [RPC of Bitcoin Core](#rpc-of-bitcoin-core) | the fee rates of the transactions, and their colors |
+| [Electrum server](#electrum-server) | NextBlocks |
+
+### ZMQ channels of Bitcoin Core
+
+The node publishes its new transactions and blocks only with both these
+lines in its `bitcoin.conf`; restart it after adding them:
+
+```ini
+zmqpubrawblock=tcp://127.0.0.1:28332
+zmqpubrawtx=tcp://127.0.0.1:28333
+```
+
+LND uses the same two lines, so a node with LND, as in the guides of MiniBolt
+and RaspiBolt, often has them already: `satop` can share them. The channels
+`hashblock` and `hashtx`, which MiniBolt sets for Fulcrum, are others and are
+not enough. To check what the node publishes:
+
+```sh
+bitcoin-cli getzmqnotifications
+```
+
+The answer must have `pubrawblock` and `pubrawtx`, with their addresses.
+
+For a node on another machine, publish on an address `satop` can reach:
+
+```ini
+zmqpubrawblock=tcp://0.0.0.0:28332
+zmqpubrawtx=tcp://0.0.0.0:28333
+```
+
+The channels have no password: open the ports in the firewall only to your
+network.
+
+### RPC of Bitcoin Core
+
+The channels do not give the fee of a transaction: `satop` asks it with
+`getmempoolentry`, using the credentials of the dashboard (see [Authentication](config.md#authentication)).
+A user limited with `rpcwhitelist` needs that method too (see [Read-only access](config.md#read-only-access)).
+Without it the transactions show all the same, in gray and with `—` as fee.
+
+### Electrum server
+
+NextBlocks reads the fee rates of the whole mempool from an Electrum server:
+it has no part in the ZMQ channels, and the other panels do not need it. The
+server must speak version 1.6 of the protocol, as Fulcrum does, on a plain TCP
+port, in `fulcrum.conf`:
+
+```ini
+tcp = 127.0.0.1:50001
+```
+
+For a server on another machine, `tcp = 0.0.0.0:50001`. Electrs, which speaks
+version 1.4, does not work (see [Electrum server](config.md#electrum-server)).
+
+## Configuration
+
+The page is off by default. Turn it on in `[pages]` of `~/.satoprc`, after
+the options:
+
+```ini
+[pages]
+mempool = on
+```
+
+For one run, `--pages mempool=on` turns it on too (see [Pages](config.md#pages)).
+
+With nothing else set, `satop` listens to the ports 28332 (`rawblock`) and
+28333 (`rawtx`) of `rpcconnect`, and asks the Electrum server at
+`127.0.0.1:50001`. For other addresses, and for the time IncomingTransactions
+shows, in `~/.satoprc`, before the sections:
+
+```ini
+zmqpubrawblock = tcp://192.168.1.10:28332
+zmqpubrawtx = tcp://192.168.1.10:28333
+electrumserver = 192.168.1.10:50001
+incomingtxhist = 120
+```
+
+The same values can be given on the command line or in the environment (see [Options](config.md#options)).
+
+To start on the Mempool page, with the page on in `[pages]`:
+
+```sh
+satop --show mempool
+```
+
+With the page off this is an error, and `satop` never connects to the ZMQ
+channels. The panel of the dashboard with the memory in use is another one,
+`mempoolinfo`.
+
+## Panels
+
+Four panels. All but NextBlocks start empty with `satop`: the node publishes
+only what is new, not the transactions it already has. Until something comes,
+they show the addresses `satop` listens to and the lines `bitcoin.conf` needs;
+while the node loads its mempool after a start, `loading mempool`. The places
+below are the defaults: the `[layout.mempool]` section turns the panels on or off and moves them (see [Layouts](config.md#layouts)).
+
+- **Mempool**, on the left: the transactions that came and are not confirmed
+  yet, each a square as large as its size, with the border in the color of
+  its fee rate, gray until it is known. In the larger ones, the fee rate and
+  under it the size in vB (`35k`); the small ones are gathered by fee rate in
+  the `■`. The whole panel is worth a block of 1 MvB, or more when they do not
+  fit. A new block takes away its transactions. The title counts them and
+  gives their size; the last row is the legend of the colors, in sat/vB.
+  Without colors each fee rate has its own glyph.
+- **NextBlocks**, top right: the blocks the whole mempool of the Electrum
+  server would fill now, the next one on the right, in the colors of Blocks.
+  Inside each, its median fee rate, then the lowest and the highest; under it
+  the average wait, such as `+10min`. A rate below 1 sat/vB is shown as `<1`.
+  The title gives how many are shown out of all, such as `(3 of 45)`: a wider
+  panel shows more, up to 6. When the server cannot be reached, its error in
+  red.
+- **IncomingTransactions**, below it: the vB per second that entered the
+  mempool in the last hour, or in the minutes of `incomingtxhist`: one point a
+  minute, each the average of 150 seconds, growing from the right; in the
+  title, the rate now. The level line is at 1667 vB/s, what the blocks can
+  clear (1 MvB every 10 minutes): above it the mempool grows, and the line
+  turns from green to yellow, orange and red. While the node loads its
+  mempool the line already drawn stays, with a gap.
+- **RecentTransactions**, bottom right: the last ones, the newest first: txid,
+  sum of the outputs (`Amount(BTC)`), virtual size in vB (`VSize`) and fee
+  rate in sat/vB (`Fee(SvB)`, `—` until it is known). Each row has the color
+  of its fee rate in Mempool. The title gives how many come each second, over
+  the last 30. On a narrow panel VSize is left out first, then Amount.

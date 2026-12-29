@@ -16,8 +16,7 @@ use crate::ui::{bitcoin, system};
 pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 12;
 
-/// Every panel at its default place, in drawing order. `cell(title, row, column, height, width)`,
-/// in cells of the 40x40 grid.
+// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const PANELS: [Cell; 13] = [
     cell(system::cpu::TITLE, 0, 0, 8, 16),
     cell(system::network::TITLE, 8, 0, 8, 16),
@@ -27,7 +26,7 @@ pub const PANELS: [Cell; 13] = [
     cell(system::temperature::TITLE, 10, 16, 6, 10),
     cell(bitcoin::nodeinfo::TITLE, 16, 0, 8, 12),
     cell(bitcoin::fees::TITLE, 16, 12, 8, 14),
-    cell(bitcoin::mempool::TITLE, 24, 0, 11, 12),
+    cell(bitcoin::mempoolinfo::TITLE, 24, 0, 11, 12),
     cell(system::sysinfo::TITLE, 35, 0, 5, 12),
     cell(bitcoin::blocks::TITLE, 24, 12, 13, 14),
     cell(bitcoin::peers::TITLE, 22, 26, 15, 14),
@@ -65,8 +64,8 @@ pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) 
             bitcoin::nodeaddress::render(frame, rect, state.node.as_ref())
         }
         bitcoin::fees::TITLE => bitcoin::fees::render(frame, rect, state.node.as_ref()),
-        bitcoin::mempool::TITLE => {
-            bitcoin::mempool::render(frame, rect, state.node.as_ref(), state.linux_console)
+        bitcoin::mempoolinfo::TITLE => {
+            bitcoin::mempoolinfo::render(frame, rect, state.node.as_ref(), state.linux_console)
         }
         bitcoin::blocks::TITLE => bitcoin::blocks::render(
             frame,
@@ -114,7 +113,7 @@ mod tests {
                 ("Temperature", r(40, 9, 25, 5)),
                 ("NodeInfo", r(0, 14, 30, 7)),
                 ("Fees", r(30, 14, 35, 7)),
-                ("Mempool", r(0, 21, 30, 10)),
+                ("MempoolInfo", r(0, 21, 30, 10)),
                 ("SysInfo", r(0, 31, 30, 5)),
                 ("Blocks", r(30, 21, 35, 12)),
                 ("Peers", r(65, 19, 35, 14)),
@@ -142,7 +141,7 @@ mod tests {
                 "NodeInfo",
                 "Fees",
                 "Peers",
-                "Mempool",
+                "MempoolInfo",
                 "Blocks",
                 "SysInfo",
                 "NodeAddress",
@@ -164,7 +163,7 @@ mod tests {
                 ("Temperature", r(32, 6, 20, 3)),
                 ("NodeInfo", r(0, 9, 24, 5)),
                 ("Fees", r(24, 9, 28, 5)),
-                ("Mempool", r(0, 14, 24, 7)),
+                ("MempoolInfo", r(0, 14, 24, 7)),
                 ("SysInfo", r(0, 21, 24, 3)),
                 ("Blocks", r(24, 14, 28, 8)),
                 ("Peers", r(52, 13, 28, 9)),
@@ -187,7 +186,7 @@ mod tests {
                 ("Temperature", r(16, 3, 10, 3)),
                 ("NodeInfo", r(0, 6, 12, 3)),
                 ("Fees", r(12, 6, 14, 3)),
-                ("Mempool", r(0, 9, 12, 4)),
+                ("MempoolInfo", r(0, 9, 12, 4)),
                 ("SysInfo", r(0, 13, 12, 2)),
                 ("Blocks", r(12, 9, 14, 4)),
                 ("Peers", r(26, 8, 14, 5)),
@@ -263,7 +262,7 @@ mod tests {
         let layouts = [
             layout(&[("cpu", "on 0 0 8 23"), ("ram", "off 0 16 10 7")]),
             layout(&[
-                ("mempool", "off 24 0 11 12"),
+                ("mempoolinfo", "off 24 0 11 12"),
                 ("nodeaddress", "on 36 0 4 40"),
             ]),
             layout(&[
@@ -351,7 +350,7 @@ mod tests {
             "Fees (Estimate Priority)",
             "Medium",
             "SvB",
-            "Mempool (295.7MB/300.0MB)",
+            "MempoolInfo(295.7MB/300.0MB)",
             "Unconfirmed: 70853 TXs",
             "Unbroadcast: 0 TXs",
             "Avg: 10 SvB",

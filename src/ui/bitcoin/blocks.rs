@@ -52,7 +52,7 @@ pub const NEWEST_CONSOLE_COLOR: Color = Color::Cyan;
 /// The text inside the newest bar on the Linux console: the blue of the other bars.
 pub const NEWEST_CONSOLE_TEXT_COLOR: Color = Color::Blue;
 
-fn newest_color(linux_console: bool) -> Color {
+pub fn newest_color(linux_console: bool) -> Color {
     if linux_console {
         NEWEST_CONSOLE_COLOR
     } else {
@@ -61,7 +61,7 @@ fn newest_color(linux_console: bool) -> Color {
 }
 
 /// Color of the text inside the newest bar, if not the one of the others.
-fn newest_text_color(linux_console: bool) -> Option<Color> {
+pub fn newest_text_color(linux_console: bool) -> Option<Color> {
     linux_console.then_some(NEWEST_CONSOLE_TEXT_COLOR)
 }
 
@@ -88,7 +88,7 @@ fn txs_unit(columns: &[BlockColumn], bar: u16) -> bool {
 
 /// Colors: blue bars, white text, blue heights. The heights sit under the bars, so they stay
 /// readable.
-const STYLE: ColumnStyle = ColumnStyle {
+pub const STYLE: ColumnStyle = ColumnStyle {
     bar: BAR_COLOR,
     text: TEXT_COLOR,
     title: BAR_COLOR,

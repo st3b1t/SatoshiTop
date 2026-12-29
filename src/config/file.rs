@@ -14,8 +14,8 @@ use ini::{Ini, ParseOption};
 
 use super::{
     ConfigError, Layout, Pages, Show, Track, invalid, layout, pages, parse_autoplay,
-    parse_autoplay_interval, parse_bool, parse_interval, parse_iterations, parse_port,
-    parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol, parse_zmq,
+    parse_autoplay_interval, parse_bool, parse_incomingtxhist, parse_interval, parse_iterations,
+    parse_port, parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol, parse_zmq,
 };
 
 /// Values read from the configuration file. Every field is optional: missing keys fall back to
@@ -30,6 +30,7 @@ pub struct FileValues {
     pub rpcpassword: Option<String>,
     pub zmqpubrawblock: Option<String>,
     pub zmqpubrawtx: Option<String>,
+    pub incomingtxhist: Option<u64>,
     pub electrumserver: Option<String>,
     pub torcontrol: Option<String>,
     pub torcookiefile: Option<PathBuf>,
@@ -103,6 +104,9 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         rpcpassword: get("rpcpassword"),
         zmqpubrawblock: zmq("zmqpubrawblock")?,
         zmqpubrawtx: zmq("zmqpubrawtx")?,
+        incomingtxhist: get("incomingtxhist")
+            .map(|v| parse_incomingtxhist(&v, &source()))
+            .transpose()?,
         electrumserver: get("electrumserver")
             .map(|v| parse_server(&v, &source()))
             .transpose()?,
@@ -330,7 +334,7 @@ mod tests {
         assert_eq!(values.tty, Some(PathBuf::from("/dev/tty1")));
         assert_eq!(
             values.show.map(|s| s.to_string()).as_deref(),
-            Some("mempool")
+            Some("mempoolinfo")
         );
         assert_eq!(values.pages, Some(Pages::default()));
         assert_eq!(values.layouts, Layouts::default().all());
@@ -402,7 +406,8 @@ mod tests {
                 err,
                 format!(
                     "invalid section '[{section}]' in /home/u/.satoprc: expected one of \
-                     [layout], [layout.tor], [layout.electrum], [layout.explorer]"
+                     [layout], [layout.tor], [layout.electrum], \
+                     [layout.mempool], [layout.explorer]"
                 )
             );
         }
@@ -475,12 +480,13 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
-             ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
-             peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, \
-             tor_onionservices, tor_streams, electrum, electrum_chaintip, electrum_server, electrum_fees, \
-             electrum_peers, electrum_electrumaddress, explorer, explorer_search, \
-             explorer_mempool, explorer_nextblocks, explorer_incoming, explorer_transactions, settings, options, \
-             pages, layout, layout.tor, layout.electrum, layout.explorer, about"
+             ram, disks, processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks, \
+             peers, nodeaddress, mempool, mempool_mempool, mempool_nextblocks, \
+             mempool_incomingtransactions, mempool_recenttransactions, explorer, \
+             explorer_search, explorer_results, electrum, electrum_chaintip, electrum_server, \
+             electrum_fees, electrum_peers, electrum_electrumaddress, tor, tor_status, \
+             tor_bandwidth, tor_circuits, tor_guards, tor_onionservices, tor_streams, settings, options, \
+             pages, layout, layout.tor, layout.electrum, layout.mempool, layout.explorer, about"
         );
     }
 

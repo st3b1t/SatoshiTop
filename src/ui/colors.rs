@@ -16,7 +16,7 @@ use crossterm::terminal::{Clear, ClearType};
 use ratatui::backend::IntoCrossterm;
 use ratatui::style::Color as TextColor;
 
-use crate::ui::bitcoin::{blocks, fees, mempool, nodeaddress, nodeinfo, peers};
+use crate::ui::bitcoin::{blocks, fees, mempoolinfo, nodeaddress, nodeinfo, peers};
 use crate::ui::system::{cpu, disks, network, processes, ram, sysinfo, temperature};
 use crate::ui::{self, Palette, Swatch, about, settings};
 
@@ -57,15 +57,15 @@ pub const PALETTES: [(&str, Palette); 23] = [
     (temperature::TITLE, temperature::PALETTE),
     (nodeinfo::TITLE, nodeinfo::PALETTE),
     (fees::TITLE, fees::PALETTE),
-    (mempool::TITLE, mempool::PALETTE),
+    (mempoolinfo::TITLE, mempoolinfo::PALETTE),
     (sysinfo::TITLE, sysinfo::PALETTE),
     (blocks::TITLE, blocks::PALETTE),
     (peers::TITLE, peers::PALETTE),
     (nodeaddress::TITLE, nodeaddress::PALETTE),
     ("Electrum", ui::electrum::PALETTE),
-    ("Explorer", ui::explorer::PALETTE),
-    ("Mempool txs", ui::explorer::mempool::PALETTE),
-    ("Incoming", ui::explorer::incoming::PALETTE),
+    ("MempoolPage", ui::mempool::PALETTE),
+    ("Mempool txs", ui::mempool::txs::PALETTE),
+    ("Incoming", ui::mempool::incoming_tx::PALETTE),
     ("Tor", ui::tor::PALETTE),
     ("Circuits", ui::tor::circuits::PALETTE),
     ("Streams", ui::tor::streams::PALETTE),

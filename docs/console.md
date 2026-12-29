@@ -28,7 +28,7 @@ satop --tty /dev/tty1
   The keys are listed in [Keys](ui.md#keys).
 - The device can also be set with `TTY` or with `tty` in `~/.satoprc` (see [Options](config.md#options)).
 - With no keyboard, `--autoplay` shows the pages and panels in turn (see [Autoplay](ui.md#autoplay)):
-  `satop --tty /dev/tty1 --hideshortcuts --autoplay dashboard:30,mempool,blocks,peers`.
+  `satop --tty /dev/tty1 --hideshortcuts --autoplay dashboard:30,mempoolinfo,blocks,peers`.
 
 A plain redirection, `satop </dev/tty1 >/dev/tty1`, is not the same: it lays
 the dashboard out for the size of the SSH session, and the screen is garbled.
@@ -177,7 +177,7 @@ sudo stty size </dev/tty8     # prints: rows columns
 | about 100x37 | the size the layout is designed for (a 12-inch display): every panel complete |
 | larger | every panel, with more room |
 
-On a small screen, the arrows and `Enter` make one panel fill the page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)), and `--show` starts with it, such as `satop --tty /dev/tty1 --show mempool` (see [Starting on a panel](ui.md#starting-on-a-panel)).
+On a small screen, the arrows and `Enter` make one panel fill the page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)), and `--show` starts with it, such as `satop --tty /dev/tty1 --show mempoolinfo` (see [Starting on a panel](ui.md#starting-on-a-panel)).
 
 ### Getting more rows and columns
 

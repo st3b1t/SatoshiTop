@@ -18,6 +18,8 @@ low-resolution, low-refresh displays.
   kernel, last apt upgrade, Tor, SSH, glibc and OpenSSL versions
 - **Bitcoin Core:** node status, sync progress, uptime, user agent, fee
   estimates, mempool usage, last blocks, connected peers, node address
+- **Mempool:** an optional page with the transactions as they reach the node, how fast
+  they come in and the next blocks they would fill (see [Mempool](docs/mempool.md))
 - **Electrum Server:** an optional page for a server such as Fulcrum: chain tip,
   ping, fees, mempool, peers and address (see [Electrum](docs/electrum.md))
 - **Tor Network:** an optional page for the tor daemon, read from its control port: version,
@@ -30,7 +32,7 @@ low-resolution, low-refresh displays.
 - Linux and Raspberry Pi, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
 - Optional an Electrum server, that supports version 1.6 of the Electrum Protocol
-- Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user running the binary (see [Tor Control Port Configuration](docs/config.md#tor-control-port-configuration))
+- Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user running the binary (see [Tor](docs/tor.md#configuration))
 - A terminal of at least 40x13 characters. The layout is designed for a 12-inch
   display with a 100x37 terminal; it adapts reasonably well to other sizes
 
@@ -92,10 +94,10 @@ See [Showing satop on the machine's console](docs/console.md) for permissions, s
 To start with a single panel filling its page, such as the mempool on a small display, give its name:
 
 ```sh
-satop --show mempool
+satop --show mempoolinfo
 ```
 
-The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel). On a screen with no keyboard, `satop --autoplay dashboard,mempool,blocks` shows them in turn (see [Autoplay](docs/ui.md#autoplay)).
+The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel). On a screen with no keyboard, `satop --autoplay dashboard,mempoolinfo,blocks` shows them in turn (see [Autoplay](docs/ui.md#autoplay)).
 
 To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or, with `-c`, writes it to a file as plain text:
 

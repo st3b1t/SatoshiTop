@@ -9,9 +9,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::app::AppState;
-use crate::explorer::mempool::{Band, Mempool, Waiting};
-use crate::explorer::projected::BLOCK_VSIZE;
-use crate::ui::explorer::{notice, transactions};
+use crate::mempool::projected::BLOCK_VSIZE;
+use crate::mempool::txs::{Band, Mempool, Waiting};
+use crate::ui::mempool::{notice, recent_tx};
 use crate::ui::widgets::treemap::{Group, Item, Treemap};
 use crate::ui::{Palette, Swatch, panel_block};
 use crate::util::human::human_short;
@@ -54,7 +54,13 @@ fn title(mempool: &Mempool) -> String {
     format!("{TITLE} ({} tx, {size:.1} MvB)", mempool.len())
 }
 
-/// The bands and their colors, or their glyphs without colors: `█<0.5  █0.5+  █1+  █3+  █10+`.
+/// Color of a fee rate in sat/vB: the one of its band in the legend.
+pub fn rate_color(rate: Option<f64>) -> Color {
+    BAND_COLORS[Band::of(rate) as usize]
+}
+
+/// The bands and their colors, or their glyphs without colors:
+/// `█<0.5  █0.5+  █1+  █3+  █10+  SvB`.
 fn legend(nocolor: bool) -> Line<'static> {
     let mut spans = Vec::new();
     for band in Band::ALL.into_iter().filter(|&b| b != Band::Unknown) {
@@ -63,6 +69,7 @@ fn legend(nocolor: bool) -> Line<'static> {
         spans.push(Span::styled(glyph, Style::default().fg(BAND_COLORS[i])));
         spans.push(Span::raw(format!("{}  ", band.label())));
     }
+    spans.push(Span::raw("SvB"));
     Line::from(spans)
 }
 
@@ -73,7 +80,7 @@ fn item(waiting: &Waiting) -> Item {
         group: Band::of(waiting.rate) as usize,
         lines: waiting
             .rate
-            .map(transactions::rate)
+            .map(recent_tx::rate)
             .into_iter()
             .chain([human_short(waiting.tx.vsize)])
             .collect(),
@@ -115,17 +122,17 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::rawtx::{RawTx, Txid};
+    use crate::mempool::rawtx::{RawTx, Txid};
 
     #[test]
     fn the_legend_in_colors_and_without() {
         assert_eq!(
-            legend(false).to_string().trim_end(),
-            "█<0.5  █0.5+  █1+  █3+  █10+"
+            legend(false).to_string(),
+            "█<0.5  █0.5+  █1+  █3+  █10+  SvB"
         );
         assert_eq!(
-            legend(true).to_string().trim_end(),
-            "-<0.5  +0.5+  ░1+  ▒3+  █10+"
+            legend(true).to_string(),
+            "-<0.5  +0.5+  ░1+  ▒3+  █10+  SvB"
         );
     }
 

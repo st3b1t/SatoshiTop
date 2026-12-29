@@ -26,8 +26,14 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Pages](ui.md#pages): dashboard, Settings, About
 - [Keys](ui.md#keys)
 - [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)
-- [Starting on a panel](ui.md#starting-on-a-panel): `satop --show mempool`
+- [Starting on a panel](ui.md#starting-on-a-panel): `satop --show mempoolinfo`
 - [Panels](ui.md#panels): a picture of each panel and what it shows
+
+## [Mempool](mempool.md)
+
+- [Requirements](mempool.md#requirements): the ZMQ channels and the RPC of the node, the Electrum server
+- [Configuration](mempool.md#configuration): turning the page on, the addresses
+- [Panels](mempool.md#panels): what each panel of the Mempool page shows
 
 ## [Electrum](electrum.md)
 

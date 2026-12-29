@@ -7,8 +7,8 @@
 //! settings = on
 //! ```
 //!
-//! Each key turns one page on or off; pages not written keep their default. Tor, Electrum
-//! and Explorer are off by default, since they need a server. The dashboard is always on. `--pages` (`PAGES`)
+//! Each key turns one page on or off; pages not written keep their default. Tor, Electrum,
+//! Mempool and Explorer are off by default, since they need a server. The dashboard is always on. `--pages` (`PAGES`)
 //! changes them again, with the same keys and values separated by commas ([`parse_list`]).
 //! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is ignored.
 
@@ -174,7 +174,7 @@ mod tests {
     fn the_pages_that_need_a_server_are_off_by_default() {
         let pages = Pages::default();
         assert_eq!(pages.tabs(), [Tab::Dashboard, Tab::Settings, Tab::About]);
-        for tab in [Tab::Tor, Tab::Electrum, Tab::Explorer] {
+        for tab in [Tab::Tor, Tab::Electrum, Tab::Mempool, Tab::Explorer] {
             assert!(!pages.is_on(tab), "{tab:?}");
         }
         assert_eq!(parse_ok(&[]), pages);
@@ -200,8 +200,8 @@ mod tests {
             |entries: &[(&str, &str)]| parse(&owned(entries), "in f").unwrap_err().to_string();
         assert_eq!(
             err(&[("tors", "on")]),
-            "invalid [pages] key 'tors' in f: expected one of dashboard, tor, electrum, \
-             explorer, settings"
+            "invalid [pages] key 'tors' in f: expected one of dashboard, mempool, explorer, \
+             electrum, tor, settings"
         );
         assert_eq!(
             err(&[("tor", "maybe")]),
@@ -237,7 +237,7 @@ mod tests {
         );
         assert_eq!(
             parse_list("tors=on").unwrap_err(),
-            "expected one of dashboard, tor, electrum, explorer, settings"
+            "expected one of dashboard, mempool, explorer, electrum, tor, settings"
         );
         assert_eq!(
             parse_list("tor=maybe").unwrap_err(),

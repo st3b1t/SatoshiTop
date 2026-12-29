@@ -1,8 +1,8 @@
 //! The Settings page: at the top left the Options panel, every option with the configuration file
 //! first, the value in effect and where it comes from; at its right the Pages panel, the `[pages]`
 //! section of the file as it is in effect; below them the Layout panel, the `[layout]` section, and
-//! under it the Layout.explorer panel, at their right the Layout.tor and Layout.electrum panels, the
-//! sections of the same names. Read-only for now.
+//! under it the Layout.mempool panel, at their right the Layout.tor, Layout.electrum and
+//! Layout.explorer panels, the sections of the same names. Read-only for now.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -25,22 +25,25 @@ pub const PAGES_TITLE: &str = "Pages";
 pub const LAYOUT_TITLE: &str = "Layout";
 /// Title of the panel with the layout of the Electrum page, before its source.
 pub const ELECTRUM_LAYOUT_TITLE: &str = "Layout.electrum";
+/// Title of the panel with the layout of the Mempool page, before its source.
+pub const MEMPOOL_LAYOUT_TITLE: &str = "Layout.mempool";
 /// Title of the panel with the layout of the Explorer page, before its source.
 pub const EXPLORER_LAYOUT_TITLE: &str = "Layout.explorer";
 /// Title of the panel with the layout of the Tor page, before its source.
 pub const TOR_LAYOUT_TITLE: &str = "Layout.tor";
 
 /// The titles of the panels of the page, in the order of the arrows.
-pub const TITLES: [&str; 6] = [
+pub const TITLES: [&str; 7] = [
     OPTIONS_TITLE,
     PAGES_TITLE,
     LAYOUT_TITLE,
     TOR_LAYOUT_TITLE,
     ELECTRUM_LAYOUT_TITLE,
+    MEMPOOL_LAYOUT_TITLE,
     EXPLORER_LAYOUT_TITLE,
 ];
 
-/// Rows Layout leaves to Layout.explorer under it when they do not both fit: its title and header.
+/// Rows a layout leaves to each one under it when they do not all fit: its title and header.
 const LAST_MIN_ROWS: u16 = 3;
 
 /// Color of the option, page and panel names.
@@ -192,11 +195,12 @@ fn layout_sheet(base: &str, layout: &Layout, source: Source) -> Sheet {
 }
 
 /// The panels of the page, in the order of [`TITLES`].
-fn sheets(state: &AppState) -> [Sheet; 6] {
+fn sheets(state: &AppState) -> [Sheet; 7] {
     let [
         dashboard_source,
         tor_source,
         electrum_source,
+        mempool_source,
         explorer_source,
     ] = state.layout_sources;
     [
@@ -227,6 +231,11 @@ fn sheets(state: &AppState) -> [Sheet; 6] {
             electrum_source,
         ),
         layout_sheet(
+            MEMPOOL_LAYOUT_TITLE,
+            state.layouts.mempool(),
+            mempool_source,
+        ),
+        layout_sheet(
             EXPLORER_LAYOUT_TITLE,
             state.layouts.explorer(),
             explorer_source,
@@ -234,13 +243,32 @@ fn sheets(state: &AppState) -> [Sheet; 6] {
     ]
 }
 
+/// The places in `column` of tables of `rows` rows, one below the other: each whole if there is
+/// room, but it leaves up to [`LAST_MIN_ROWS`] to each one below.
+fn stacked<const N: usize>(column: Rect, rows: [u16; N]) -> [Rect; N] {
+    let mut y = column.y;
+    std::array::from_fn(|i| {
+        let below: u16 = rows[i + 1..].iter().map(|&r| r.min(LAST_MIN_ROWS)).sum();
+        let height = rows[i].min((column.bottom() - y).saturating_sub(below));
+        let rect = Rect {
+            y,
+            height,
+            ..column
+        };
+        y = rect.bottom();
+        rect
+    })
+}
+
 /// The places of the panels in `area`, in the order of [`TITLES`]: Options at the top left, as large
-/// as its table, and Pages at its right; below them Layout above Layout.explorer on the left half of the
-/// width, and on the right half Layout.tor above Layout.electrum, each as tall as its table. When Pages is not
+/// as its table, and Pages at its right; below them Layout above Layout.mempool on the left half of the
+/// width, and on the right half Layout.tor, Layout.electrum and Layout.explorer, each as tall as its
+/// table. When Pages is not
 /// whole at the right of Options, it goes below Options, and the layouts below Pages. Each is cut
 /// to `area`, empty when there is no room left.
-pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 6] {
-    let [options, pages, layout, tor, electrum, explorer] = sheets(state).map(|s| s.size());
+pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 7] {
+    let [options, pages, layout, tor, electrum, mempool, explorer] =
+        sheets(state).map(|s| s.size());
     let options = Rect::new(
         area.x,
         area.y,
@@ -261,28 +289,11 @@ pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 6] {
     let y = options.bottom().max(pages.bottom());
     let height = area.bottom() - y;
     let half = area.width / 2;
-    // The upper one of each column leaves some rows to the one below.
-    let left = |below: u16| height.saturating_sub(LAST_MIN_ROWS.min(below));
-    let layout = Rect::new(area.x, y, half, layout.1.min(left(explorer.1)));
-    let explorer = Rect::new(
-        area.x,
-        layout.bottom(),
-        half,
-        explorer.1.min(area.bottom() - layout.bottom()),
-    );
-    let tor = Rect::new(
-        area.x + half,
-        y,
-        area.width - half,
-        tor.1.min(left(electrum.1)),
-    );
-    let electrum = Rect::new(
-        tor.x,
-        tor.bottom(),
-        tor.width,
-        electrum.1.min(area.bottom() - tor.bottom()),
-    );
-    [options, pages, layout, tor, electrum, explorer]
+    let left = Rect::new(area.x, y, half, height);
+    let right = Rect::new(area.x + half, y, area.width - half, height);
+    let [layout, mempool] = stacked(left, [layout.1, mempool.1]);
+    let [tor, electrum, explorer] = stacked(right, [tor.1, electrum.1, explorer.1]);
+    [options, pages, layout, tor, electrum, mempool, explorer]
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
@@ -328,7 +339,7 @@ mod tests {
             .draw(|frame| render(frame, frame.area(), state))
             .unwrap();
         let buffer = terminal.backend().buffer();
-        (0..30)
+        (0..36)
             .map(|y| {
                 (0..100)
                     .map(|x| buffer[(x, y)].symbol())
@@ -366,6 +377,7 @@ mod tests {
                 row("rpcpassword", "-", "default"),
                 row("zmqpubrawblock", "tcp://10.0.0.5:28332", "default"),
                 row("zmqpubrawtx", "tcp://10.0.0.5:28333", "default"),
+                row("incomingtxhist", "60", "default"),
                 row("electrumserver", "127.0.0.1:50001", "default"),
                 row("torcontrol", "127.0.0.1:9051", "default"),
                 row("torcookiefile", "-", "default"),
@@ -447,21 +459,22 @@ mod tests {
         );
         assert!(lines[9].starts_with("│zmqpubrawblock "), "{text}");
         assert!(lines[10].starts_with("│zmqpubrawtx "), "{text}");
-        assert!(lines[11].starts_with("│electrumserver "), "{text}");
-        assert!(lines[12].starts_with("│torcontrol "), "{text}");
-        assert!(lines[13].starts_with("│torcookiefile "), "{text}");
-        assert!(lines[16].starts_with("│intervalredraw "), "{text}");
-        assert!(lines[17].starts_with("│intervalautoplay "), "{text}");
-        assert!(lines[18].starts_with("│maxiterations "), "{text}");
-        assert!(lines[21].starts_with("│autoplay "), "{text}");
-        assert!(lines[22].starts_with("│hideshortcuts "), "{text}");
-        assert!(lines[23].starts_with("│nocolor "), "{text}");
-        assert!(lines[24].starts_with("│verbose "), "{text}");
-        assert!(lines[25].starts_with('└'), "{text}");
+        assert!(lines[11].starts_with("│incomingtxhist "), "{text}");
+        assert!(lines[12].starts_with("│electrumserver "), "{text}");
+        assert!(lines[13].starts_with("│torcontrol "), "{text}");
+        assert!(lines[14].starts_with("│torcookiefile "), "{text}");
+        assert!(lines[17].starts_with("│intervalredraw "), "{text}");
+        assert!(lines[18].starts_with("│intervalautoplay "), "{text}");
+        assert!(lines[19].starts_with("│maxiterations "), "{text}");
+        assert!(lines[22].starts_with("│autoplay "), "{text}");
+        assert!(lines[23].starts_with("│hideshortcuts "), "{text}");
+        assert!(lines[24].starts_with("│nocolor "), "{text}");
+        assert!(lines[25].starts_with("│verbose "), "{text}");
+        assert!(lines[26].starts_with('└'), "{text}");
         // Pages at its right, the layouts below them.
         assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        assert!(lines[26].starts_with("┌Layout (default)"), "{text}");
-        assert!(lines[26].contains("┐┌Layout.tor (default)"), "{text}");
+        assert!(lines[27].starts_with("┌Layout (default)"), "{text}");
+        assert!(lines[27].contains("┐┌Layout.tor (default)"), "{text}");
     }
 
     /// The longest address of a node, by IPv4, and the longest source.
@@ -491,9 +504,10 @@ mod tests {
             pages_rows(&state.pages),
             [
                 ["dashboard", "on"],
-                ["tor", "on"],
-                ["electrum", "on"],
+                ["mempool", "off"],
                 ["explorer", "off"],
+                ["electrum", "on"],
+                ["tor", "on"],
                 ["settings", "on"]
             ]
         );
@@ -508,9 +522,10 @@ mod tests {
             pages,
             [
                 ["dashboard", "on"],
-                ["tor", "on"],
-                ["electrum", "off"],
+                ["mempool", "off"],
                 ["explorer", "off"],
+                ["electrum", "off"],
+                ["tor", "on"],
                 ["settings", "on"],
             ]
             .map(|r| r.map(str::to_owned))
@@ -536,7 +551,11 @@ mod tests {
         assert_eq!(electrum[4][0], "electrumaddress");
         // Each title with the source of its own section.
         assert_eq!(title(PAGES_TITLE, state.pages_source), "Pages (file)");
-        let [dashboard, tor, electrum, explorer] = state.layout_sources;
+        let [dashboard, tor, electrum, mempool, explorer] = state.layout_sources;
+        assert_eq!(
+            title(MEMPOOL_LAYOUT_TITLE, mempool),
+            "Layout.mempool (default)"
+        );
         assert_eq!(title(LAYOUT_TITLE, dashboard), "Layout (file)");
         assert_eq!(
             title(ELECTRUM_LAYOUT_TITLE, electrum),
@@ -556,20 +575,21 @@ mod tests {
     fn pages_at_the_right_of_the_options_and_the_layouts_below() {
         let state = state(Some("[layout]\nram = off 0 16 10 7\n"));
         let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout, tor, electrum, explorer] = panel_rects(area, &state);
+        let [options, pages, layout, tor, electrum, mempool, explorer] = panel_rects(area, &state);
         assert_eq!((options.x, options.y), (0, 1));
         assert_eq!((pages.x, pages.y), (options.right(), 1));
-        // Half of the width each, side by side below Options; Layout.electrum below Layout.tor.
-        // Layout.explorer below Layout. At 100x37 the last rows of all of them are cut: Enter
-        // shows them whole.
-        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 7));
-        assert_eq!(explorer, Rect::new(0, layout.bottom(), 50, 3));
-        assert_eq!(tor, Rect::new(50, options.bottom(), 50, 7));
+        // Half of the width each, side by side below Options: Layout.mempool below Layout,
+        // Layout.electrum and Layout.explorer below Layout.tor. At 100x37 the last rows of them
+        // are cut: Enter shows them whole.
+        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 6));
+        assert_eq!(mempool, Rect::new(0, layout.bottom(), 50, 3));
+        assert_eq!(tor, Rect::new(50, options.bottom(), 50, 3));
         assert_eq!(electrum, Rect::new(50, tor.bottom(), 50, 3));
-        // Borders, header and the rows: 5 pages, whole.
-        assert_eq!(pages.height, 8);
-        assert!(layout.bottom() <= area.bottom() && electrum.bottom() == area.bottom());
-        let rects = [options, pages, layout, tor, electrum, explorer];
+        assert_eq!(explorer, Rect::new(50, electrum.bottom(), 50, 3));
+        // Borders, header and the rows: 6 pages, whole.
+        assert_eq!(pages.height, 9);
+        assert!(layout.bottom() <= area.bottom() && explorer.bottom() == area.bottom());
+        let rects = [options, pages, layout, tor, electrum, mempool, explorer];
         for (i, a) in rects.iter().enumerate() {
             for b in &rects[i + 1..] {
                 assert!(!a.intersects(*b), "{a:?} {b:?}");
@@ -588,7 +608,7 @@ mod tests {
             text.contains("│Panel        Active  Row  Col  Height  Width"),
             "{text}"
         );
-        assert!(text.contains("│bandwidth      on      0    16"), "{text}");
+        assert!(text.contains("│network      on      8    0 "), "{text}");
         // Small: what does not fit is cut, never past the area.
         for (w, h) in [(40, 12), (80, 23), (10, 3), (0, 0)] {
             let area = Rect::new(0, 0, w, h);
@@ -604,12 +624,13 @@ mod tests {
         let conf = "/home/u/a/long/path/to/the/configuration/of/satop.ini";
         let state = AppState::new(&Config::merge(&Cli::default(), None, conf.into()));
         let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout, tor, electrum, explorer] = panel_rects(area, &state);
+        let [options, pages, layout, tor, electrum, mempool, explorer] = panel_rects(area, &state);
         assert!(area.right() - options.right() < pages.width, "{options:?}");
-        assert_eq!((pages.x, pages.y, pages.height), (0, options.bottom(), 8));
+        assert_eq!((pages.x, pages.y, pages.height), (0, options.bottom(), 9));
         // The layouts below Pages, cut at the bottom of the page.
         assert_eq!((layout.y, tor.y), (pages.bottom(), pages.bottom()));
-        assert_eq!(explorer.y, layout.bottom());
+        assert_eq!(mempool.y, layout.bottom());
+        assert_eq!(mempool.bottom(), area.bottom());
         assert_eq!(explorer.bottom(), area.bottom());
         assert!(!pages.intersects(layout) && !layout.intersects(tor));
         assert!(!electrum.intersects(tor) && electrum.bottom() <= area.bottom());

@@ -20,7 +20,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
-use crate::bitcoin::mempool::is_loading;
+use crate::bitcoin::mempoolinfo::is_loading;
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::bitcoin::zmq::AnyFeed;
@@ -30,9 +30,9 @@ use crate::config::{Config, Setting, Show, Source};
 use crate::electrum::client::AnyConnector;
 use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
-use crate::explorer::feed;
-use crate::explorer::incoming::Incoming;
-use crate::explorer::mempool::{FeedEvent, Mempool};
+use crate::mempool::feed;
+use crate::mempool::incoming_tx::Incoming;
+use crate::mempool::txs::{FeedEvent, Mempool};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::tor::bandwidth::TorHistory;
@@ -88,7 +88,7 @@ pub struct AppState {
     pub electrum: Option<ElectrumSnapshot>,
     /// `electrumserver`, shown in the connection error.
     pub electrum_address: String,
-    /// The transactions the node published and not confirmed yet; empty while the Explorer page is
+    /// The transactions the node published and not confirmed yet; empty while the Mempool page is
     /// off.
     pub mempool: Mempool,
     /// `zmqpubrawblock` and `zmqpubrawtx`, shown until the node publishes something.
@@ -742,7 +742,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // The Electrum server, only with a page that shows its data on: otherwise nobody would see it,
     // and a missing server would be tried at every tick.
     let mut electrum_timer = timer(cadence.rpc);
-    let electrum_on = [Tab::Electrum, Tab::Explorer]
+    let electrum_on = [Tab::Electrum, Tab::Mempool]
         .iter()
         .any(|&tab| config.pages.is_on(tab));
     let (electrum_requests, mut electrum_events) = if electrum_on {
@@ -764,9 +764,12 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     let mut last_tor = Instant::now();
     // What the node publishes, only with the page that shows it on.
     let start = Instant::now();
-    let (feed_loading, mut feed_events) = if config.pages.is_on(Tab::Explorer) {
+    let (feed_loading, mut feed_events) = if config.pages.is_on(Tab::Mempool) {
         let feed = AnyFeed::from_env(config);
-        state.mempool.incoming = Incoming::with_history(feed.past_rates());
+        state.mempool.incoming = {
+            let minutes = config.incomingtxhist;
+            Incoming::new(minutes, feed.past_rates(minutes))
+        };
         let (loading, events) = spawn_feed(config, feed);
         (Some(loading), Some(events))
     } else {
@@ -1070,7 +1073,7 @@ mod tests {
 
     #[test]
     fn the_autoplay_goes_round_its_tracks() {
-        let mut state = autoplay_state(Some("dashboard,mempool:20,electrum_server"), None);
+        let mut state = autoplay_state(Some("dashboard,mempoolinfo:20,electrum_server"), None);
         let screen = |s: &AppState| (s.tab, s.focus, s.zoomed, s.track);
         // It starts on the first track, for the default time.
         assert_eq!(screen(&state), (Tab::Dashboard, None, false, Some(0)));
@@ -1137,8 +1140,10 @@ mod tests {
         assert_eq!(start("dashboard"), (Tab::Dashboard, None, false));
         // Server is the third panel of the Electrum page in reading order, after ChainTip and Fees.
         assert_eq!(start("electrum_server"), (Tab::Electrum, Some(2), true));
-        // Mempool is the tenth panel of the dashboard in reading order.
-        assert_eq!(start("mempool"), (Tab::Dashboard, Some(9), true));
+        // MempoolInfo is the tenth panel of the dashboard in reading order.
+        assert_eq!(start("mempoolinfo"), (Tab::Dashboard, Some(9), true));
+        // The name of the page, not of a panel of the dashboard.
+        assert_eq!(start("mempool"), (Tab::Mempool, None, false));
         let state = AppState::for_tests();
         assert_eq!(
             (state.tab, state.focus, state.zoomed),

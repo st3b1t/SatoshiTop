@@ -8,8 +8,8 @@ use tokio::time::Instant;
 use super::Rng;
 use super::rpc_fake::BLOCK_INTERVAL;
 use crate::bitcoin::zmq::{Published, TxFeed};
-use crate::explorer::incoming::HISTORY_LEN;
-use crate::explorer::rawtx::{RawTx, Txid};
+use crate::mempool::incoming_tx::samples;
+use crate::mempool::rawtx::{RawTx, Txid};
 
 /// Longest wait between two transactions, in milliseconds.
 const TX_WAIT_MS: u64 = 500;
@@ -79,14 +79,14 @@ impl FakeFeed {
     }
 }
 
-/// Two hours of vB per second, as if `satop` had been listening: waves around what the blocks can
+/// The last `minutes` of vB per second, as if `satop` had been listening: waves around what the blocks can
 /// clear, with a peak.
-pub fn past_rates(seed: u64) -> Vec<f64> {
+pub fn past_rates(seed: u64, minutes: u64) -> Vec<f64> {
     let mut rng = Rng::new(seed);
-    (0..HISTORY_LEN)
+    (0..samples(minutes))
         .map(|i| {
             let t = i as f64;
-            let peak = 1900.0 * (-((t - 45.0) / 6.0).powi(2)).exp();
+            let peak = 1900.0 * (-((t - minutes as f64 * 0.4) / 6.0).powi(2)).exp();
             let noise = 240.0 * (rng.next_f64() - 0.5);
             1500.0 + 350.0 * (t / 13.0).sin() + 150.0 * (t / 5.0).cos() + peak + noise
         })

@@ -205,7 +205,10 @@ mod tests {
     fn show_values_parse_like_show() {
         let cmd = Cli::command();
         let parse = |value: &str| ShowValues.parse_ref(&cmd, None, OsStr::new(value));
-        assert_eq!(parse("Mempool").unwrap(), show::parse("mempool").unwrap());
+        assert_eq!(
+            parse("MempoolInfo").unwrap(),
+            show::parse("mempoolinfo").unwrap()
+        );
         let err = parse("server").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(

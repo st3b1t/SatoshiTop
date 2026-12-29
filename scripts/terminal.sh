@@ -12,7 +12,7 @@
 #   scripts/terminal.sh                         # every page, all simulated
 #   scripts/terminal.sh --show tor              # starting on the Tor page
 #   PAGES=electrum=off scripts/terminal.sh      # without the Electrum page
-#   scripts/terminal.sh --show mempool          # one panel filling the dashboard
+#   scripts/terminal.sh --show mempoolinfo      # one panel filling the dashboard
 #   scripts/terminal.sh --dev-colors            # the colors table, as the console draws it
 #   FAKESEED=42 scripts/terminal.sh             # the same fake data at every start
 #   FAKESYS=0 FAKERPC=0 scripts/terminal.sh --rpcport=18443 --rpccookiefile="$HOME/.bitcoin/regtest/.cookie"
@@ -41,7 +41,7 @@ xset q | grep -q "$cache" || xset +fp "$cache"
 xset fp rehash
 
 # Every page on, unless PAGES says otherwise; --pages overrides it.
-export PAGES="${PAGES:-tor=on,electrum=on,settings=on}"
+export PAGES="${PAGES:-tor=on,electrum=on,mempool=on,explorer=on,settings=on}"
 
 # The command cargo-watch runs: `dev` and the arguments, each quoted for the
 # shell cargo-watch splits it with.

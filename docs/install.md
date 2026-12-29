@@ -107,7 +107,7 @@ same as `cargo build --release --locked --target x86_64-unknown-linux-musl`.
 `satop --completion` prints the bash completion script, so that Tab completes:
 
 - the options: `satop --hide` and Tab gives `--hideshortcuts`;
-- the values of `--show`: `satop --show me` and Tab gives `mempool`;
+- the values of `--show`: `satop --show no` and Tab gives `node`, then `nodeinfo` and `nodeaddress`;
 - file paths after `--conf`, `--rpccookiefile`, `--confgen`, `--tty` and `--dev-colors`.
 
 After the other options Tab offers nothing, as their values are numbers, names or addresses.

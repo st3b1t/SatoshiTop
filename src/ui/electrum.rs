@@ -33,9 +33,7 @@ pub const TITLES: [&str; 5] = [
     address::TITLE,
 ];
 
-/// The default place of each panel on the grid, in the order of [`TITLES`]: a narrower left column
-/// and a wider right one, each split in two, above a row as wide as the page. `cell(title, row,
-/// column, height, width)`, in cells of the 40x40 grid.
+// `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 5] = [
     cell(chaintip::TITLE, 0, 0, 8, 16),
     cell(server::TITLE, 8, 0, 29, 16),

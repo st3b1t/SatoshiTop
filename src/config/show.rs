@@ -1,10 +1,12 @@
 //! The page `satop` starts on, whole or with one of its panels filling it: `--show PAGE` or `--show
 //! PANEL`.
 //!
-//! A page is named as in `[pages]` (`dashboard`, `electrum`, `explorer`, `tor`, `settings`, `about`). A panel is
+//! A page is named as in `[pages]` (`dashboard`, `electrum`, `mempool`, `explorer`, `tor`,
+//! `settings`, `about`). A panel is
 //! named by its title in lowercase without spaces, after the prefix of its page: none on the
-//! dashboard and on Settings (`mempool`, `options`), `electrum_` on the Electrum page
-//! (`electrum_server`), `explorer_` on the Explorer page (`explorer_nextblocks`),
+//! dashboard and on Settings (`mempoolinfo`, `options`), `electrum_` on the Electrum page
+//! (`electrum_server`), `mempool_` on the Mempool page (`mempool_nextblocks`), `explorer_` on
+//! the Explorer page (`explorer_search`),
 //! `tor_` on the Tor page (`tor_guards`).
 //! Each name is unique, and gives its page too.
 
@@ -13,7 +15,7 @@ use std::fmt;
 use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
-use crate::ui::{dashboard, electrum, explorer, settings, tor};
+use crate::ui::{dashboard, electrum, explorer, mempool, settings, tor};
 
 /// A page to start on, whole or with one of its panels filling it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +30,7 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
         Tab::Settings => settings::TITLES.to_vec(),
         Tab::Electrum => electrum::TITLES.to_vec(),
+        Tab::Mempool => mempool::TITLES.to_vec(),
         Tab::Explorer => explorer::TITLES.to_vec(),
         Tab::Tor => tor::TITLES.to_vec(),
         Tab::About => Vec::new(),
@@ -38,6 +41,7 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
 fn prefix(tab: Tab) -> &'static str {
     match tab {
         Tab::Electrum => "electrum_",
+        Tab::Mempool => "mempool_",
         Tab::Explorer => "explorer_",
         Tab::Tor => "tor_",
         Tab::Dashboard | Tab::Settings | Tab::About => "",
@@ -51,7 +55,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell completion; a test keeps them
 /// equal to the names of [`all`].
-pub const NAMES: [&str; 41] = [
+pub const NAMES: [&str; 44] = [
     "dashboard",
     "cpu",
     "network",
@@ -61,11 +65,25 @@ pub const NAMES: [&str; 41] = [
     "temperature",
     "nodeinfo",
     "fees",
-    "mempool",
+    "mempoolinfo",
     "sysinfo",
     "blocks",
     "peers",
     "nodeaddress",
+    "mempool",
+    "mempool_mempool",
+    "mempool_nextblocks",
+    "mempool_incomingtransactions",
+    "mempool_recenttransactions",
+    "explorer",
+    "explorer_search",
+    "explorer_results",
+    "electrum",
+    "electrum_chaintip",
+    "electrum_server",
+    "electrum_fees",
+    "electrum_peers",
+    "electrum_electrumaddress",
     "tor",
     "tor_status",
     "tor_bandwidth",
@@ -73,24 +91,13 @@ pub const NAMES: [&str; 41] = [
     "tor_guards",
     "tor_onionservices",
     "tor_streams",
-    "electrum",
-    "electrum_chaintip",
-    "electrum_server",
-    "electrum_fees",
-    "electrum_peers",
-    "electrum_electrumaddress",
-    "explorer",
-    "explorer_search",
-    "explorer_mempool",
-    "explorer_nextblocks",
-    "explorer_incoming",
-    "explorer_transactions",
     "settings",
     "options",
     "pages",
     "layout",
     "layout.tor",
     "layout.electrum",
+    "layout.mempool",
     "layout.explorer",
     "about",
 ];
@@ -151,14 +158,14 @@ mod tests {
                 panel: Some(panel),
             })
         };
-        assert_eq!(parse("mempool"), show(Tab::Dashboard, "Mempool"));
+        assert_eq!(parse("mempoolinfo"), show(Tab::Dashboard, "MempoolInfo"));
         assert_eq!(parse(" NodeInfo "), show(Tab::Dashboard, "NodeInfo"));
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
         assert_eq!(parse("Electrum_Server"), show(Tab::Electrum, "Server"));
         assert_eq!(parse("electrum_chaintip"), show(Tab::Electrum, "ChainTip"));
         assert_eq!(
-            parse("explorer_nextblocks"),
-            show(Tab::Explorer, "NextBlocks")
+            parse("mempool_nextblocks"),
+            show(Tab::Mempool, "NextBlocks")
         );
         assert_eq!(parse("TOR_Guards"), show(Tab::Tor, "Guards"));
         assert_eq!(parse("tor_onionservices"), show(Tab::Tor, "OnionServices"));
@@ -170,6 +177,7 @@ mod tests {
             ("dashboard", Tab::Dashboard),
             ("Electrum", Tab::Electrum),
             ("tor", Tab::Tor),
+            ("mempool", Tab::Mempool),
             ("Explorer", Tab::Explorer),
             ("settings", Tab::Settings),
             ("about", Tab::About),
@@ -182,6 +190,8 @@ mod tests {
     fn written_back_as_given() {
         for value in [
             "mempool",
+            "mempoolinfo",
+            "mempool_mempool",
             "nodeaddress",
             "options",
             "electrum_fees",
@@ -205,7 +215,7 @@ mod tests {
                 && err.contains("tor, tor_status, tor_bandwidth, ")
                 && err.ends_with(
                     "settings, options, pages, layout, layout.tor, layout.electrum, \
-                     layout.explorer, about"
+                     layout.mempool, layout.explorer, about"
                 ),
             "{err}"
         );
