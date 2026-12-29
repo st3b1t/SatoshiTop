@@ -104,6 +104,8 @@ pub struct Mempool {
     arrivals: VecDeque<(Duration, Txid)>,
     /// How much arrives, over the last minutes.
     pub incoming: Incoming,
+    /// Transactions known before `satop` started, until [`Mempool::restore`] puts them in.
+    pub past: Vec<Waiting>,
     /// When the first transaction arrived, since the start or the last [`Mempool::clear`].
     first: Option<Duration>,
     /// The time of the last [`Mempool::advance`].
@@ -139,6 +141,7 @@ impl Mempool {
                         self.remove(txid);
                     }
                     left.extend(&txids);
+                    self.past.retain(|waiting| !left.contains(&waiting.tx.txid));
                     self.confirmed.push_back((now, txids.into_iter().collect()));
                 }
             }
@@ -181,8 +184,17 @@ impl Mempool {
             now: self.now,
             heard: self.heard,
             incoming,
+            past: std::mem::take(&mut self.past),
             ..Self::default()
         };
+    }
+
+    /// Puts the `past` ones in, once the node has loaded its mempool: they are not arrivals.
+    pub fn restore(&mut self) {
+        for waiting in std::mem::take(&mut self.past) {
+            self.heard = true;
+            self.insert(waiting);
+        }
     }
 
     fn push(&mut self, tx: RawTx) {
@@ -195,10 +207,14 @@ impl Mempool {
         self.first.get_or_insert(self.now);
         self.arrivals.push_back((self.now, tx.txid));
         self.incoming.push(&tx);
-        self.places.insert(tx.txid, self.count);
-        self.txs.insert(self.count, Waiting { tx, rate: None });
+        self.insert(Waiting { tx, rate: None });
+    }
+
+    fn insert(&mut self, waiting: Waiting) {
+        self.places.insert(waiting.tx.txid, self.count);
+        self.txs.insert(self.count, waiting);
         self.count += 1;
-        self.vsize += tx.vsize;
+        self.vsize += waiting.tx.vsize;
         if self.txs.len() > MAX_TXS
             && let Some((_, oldest)) = self.txs.pop_first()
         {
@@ -311,6 +327,31 @@ mod tests {
         assert_eq!(ids(&mempool), [txid(2)]);
         mempool.apply(vec![tx(1, 10)], secs(60));
         assert_eq!(ids(&mempool), [txid(1), txid(2)]);
+    }
+
+    #[test]
+    fn the_past_ones_are_not_arrivals() {
+        let past = |n| Waiting {
+            tx: RawTx {
+                txid: txid(n),
+                vsize: 100,
+                value: 1000,
+            },
+            rate: Some(2.0),
+        };
+        let mut mempool = Mempool {
+            past: vec![past(1), past(2)],
+            ..Mempool::default()
+        };
+        // They wait for the node to load its mempool, but for those a block takes meanwhile.
+        mempool.clear();
+        mempool.apply(vec![FeedEvent::Block(vec![txid(1)])], Duration::ZERO);
+        assert!(mempool.txs.is_empty());
+        mempool.restore();
+        assert_eq!(mempool.txs.values().collect::<Vec<_>>(), [&past(2)]);
+        assert_eq!(mempool.vsize, 100);
+        assert!(mempool.arrivals.is_empty());
+        assert_eq!(mempool.incoming.rate(), None);
     }
 
     #[test]

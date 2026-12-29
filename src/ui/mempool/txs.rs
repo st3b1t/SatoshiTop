@@ -60,7 +60,7 @@ pub fn rate_color(rate: Option<f64>) -> Color {
 }
 
 /// The bands and their colors, or their glyphs without colors:
-/// `█<0.5  █0.5+  █1+  █3+  █10+  SvB`.
+/// `█<0.5  █0.5+  █1+  █3+  █10+  sat/vB`.
 fn legend(nocolor: bool) -> Line<'static> {
     let mut spans = Vec::new();
     for band in Band::ALL.into_iter().filter(|&b| b != Band::Unknown) {
@@ -69,7 +69,7 @@ fn legend(nocolor: bool) -> Line<'static> {
         spans.push(Span::styled(glyph, Style::default().fg(BAND_COLORS[i])));
         spans.push(Span::raw(format!("{}  ", band.label())));
     }
-    spans.push(Span::raw("SvB"));
+    spans.push(Span::raw("sat/vB"));
     Line::from(spans)
 }
 
@@ -128,11 +128,11 @@ mod tests {
     fn the_legend_in_colors_and_without() {
         assert_eq!(
             legend(false).to_string(),
-            "█<0.5  █0.5+  █1+  █3+  █10+  SvB"
+            "█<0.5  █0.5+  █1+  █3+  █10+  sat/vB"
         );
         assert_eq!(
             legend(true).to_string(),
-            "-<0.5  +0.5+  ░1+  ▒3+  █10+  SvB"
+            "-<0.5  +0.5+  ░1+  ▒3+  █10+  sat/vB"
         );
     }
 

@@ -12,6 +12,7 @@ use zeromq::{Socket, SocketRecv, SubSocket, ZmqError};
 
 use crate::config::Config;
 use crate::mempool::rawtx::{RawTx, Txid, block_txids, parse_tx};
+use crate::mempool::txs::Waiting;
 use crate::tests::feed_fake::{FakeFeed, past_rates};
 
 /// The topics of the two channels.
@@ -138,6 +139,14 @@ impl AnyFeed {
         match self {
             Self::Zmq(_) => Vec::new(),
             Self::Fake(_) => past_rates(crate::tests::seed_from_env(), minutes),
+        }
+    }
+
+    /// The transactions already in the mempool, as [`AnyFeed::past_rates`] only simulated.
+    pub fn past_txs(&mut self) -> Vec<Waiting> {
+        match self {
+            Self::Zmq(_) => Vec::new(),
+            Self::Fake(feed) => feed.past_txs(),
         }
     }
 }

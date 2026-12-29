@@ -66,39 +66,46 @@ fn rate_color(rate: f64, linux_console: bool) -> Color {
 /// minutes, is pinned to all those kept, so it does not rescale while the history fills up. `area` is
 /// where it will be drawn.
 fn incoming_plot(incoming: &Incoming, area: Rect) -> Plot<'static> {
-    let shift = corners_shift(&shifted_plot(incoming, 0.0), area);
-    shifted_plot(incoming, shift)
+    let (shift, column) = corners_shift(&shifted_plot(incoming, 0.0, 0.0), area);
+    shifted_plot(incoming, shift, column)
 }
 
 /// How far to the right of its place malevich 1.25 draws a [`LineStyle::Corners`] line, in the units
-/// of the x axis: it counts the columns on the left of the y axis twice.
-fn corners_shift(plot: &Plot<'static>, area: Rect) -> f64 {
+/// of the x axis: it counts the columns on the left of the y axis twice. With it, how much a column
+/// is.
+fn corners_shift(plot: &Plot<'static>, area: Rect) -> (f64, f64) {
     let mapping = plot.mapping(&malevich::Frame::plain(
         area.width.into(),
         area.height.into(),
     ));
     let at = |x: u16| (0..area.height).find_map(|y| mapping.data_at(x.into(), y.into()));
     let Some(first) = (0..area.width).find(|&x| at(x).is_some()) else {
-        return 0.0;
+        return (0.0, 0.0);
     };
     match (at(first), at(first + 1)) {
-        (Some((a, _)), Some((b, _))) => (b - a) * f64::from(first),
-        _ => 0.0,
+        (Some((a, _)), Some((b, _))) => ((b - a) * f64::from(first), b - a),
+        _ => (0.0, 0.0),
     }
 }
 
-/// The chart with its lines moved left by `shift` minutes, under the same axes.
-fn shifted_plot(incoming: &Incoming, shift: f64) -> Plot<'static> {
+/// The chart with its lines moved left by `shift` minutes, under the same axes. They go on for
+/// `column` minutes past the right border, which cuts them: ending on it, the last column would be
+/// lost in the rounding.
+fn shifted_plot(incoming: &Incoming, shift: f64, column: f64) -> Plot<'static> {
     let start = -(incoming.minutes() as f64);
-    let rates: Vec<f64> = incoming.history().collect();
+    let mut rates: Vec<f64> = incoming.history().collect();
     let top = rates.iter().copied().fold(MIN_TOP, f64::max);
-    let x: Vec<f64> = (0..rates.len())
+    let mut x: Vec<f64> = (0..rates.len())
         .map(|i| i as f64 - (rates.len() - 1) as f64 - shift)
         .collect();
+    if let Some(&last) = rates.last() {
+        rates.push(last);
+        x.push(column - shift);
+    }
     let line = |x, y, color| Line::xy(x, y).style(LineStyle::Corners).color(color);
     Plot::new()
         .layer(line(
-            vec![start - shift, -shift],
+            vec![start - shift, column - shift],
             vec![CLEARED_RATE; 2],
             CLEARED_COLOR,
         ))
@@ -210,7 +217,9 @@ mod tests {
         assert_eq!(columns(&full, CLEARED_COLOR), all);
         // The latest minutes are at the right border from the start.
         let short = columns(&chart(vec![500.0; 13], false), RATE_COLORS[0]);
-        assert_eq!(short, [44, 45, 46, 47]);
+        assert_eq!(short, [43, 44, 45, 46, 47]);
+        let first = columns(&chart(vec![500.0], false), RATE_COLORS[0]);
+        assert_eq!(first, [47]);
     }
 
     /// When this fails malevich draws the lines in their place: `corners_shift` is to be removed.
@@ -219,7 +228,13 @@ mod tests {
         let area = Rect::new(0, 0, 48, 10);
         let mut buf = Buffer::empty(area);
         let incoming = Incoming::new(MINUTES, vec![500.0; samples(MINUTES)]);
-        draw(&shifted_plot(&incoming, 0.0), area, &mut buf, false, false);
+        draw(
+            &shifted_plot(&incoming, 0.0, 0.0),
+            area,
+            &mut buf,
+            false,
+            false,
+        );
         assert_eq!(columns(&buf, RATE_COLORS[0]).first(), Some(&12));
     }
 

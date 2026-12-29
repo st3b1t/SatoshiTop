@@ -6,17 +6,20 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::Rng;
-use super::rpc_fake::BLOCK_INTERVAL;
+use super::rpc_fake::{BLOCK_INTERVAL, fee_rate};
 use crate::bitcoin::zmq::{Published, TxFeed};
 use crate::mempool::incoming_tx::samples;
 use crate::mempool::rawtx::{RawTx, Txid};
+use crate::mempool::txs::Waiting;
 
 /// Longest wait between two transactions, in milliseconds.
-const TX_WAIT_MS: u64 = 500;
+const TX_WAIT_MS: u64 = 250;
+/// Transactions in the mempool from the start.
+const PAST_TXS: usize = 1000;
 /// Chance of a waiting transaction to be in the next block.
 const CONFIRM_CHANCE: f64 = 0.03;
-/// The virtual sizes in vB, each with how many in a hundred have it: about what the blocks of the
-/// network can clear, on average.
+/// The virtual sizes in vB, each with how many in a hundred have it. With [`TX_WAIT_MS`] they are
+/// more than the blocks of the network can clear, so the page fills up soon.
 const VSIZES: [(u64, u64); 7] = [
     (48, 141),
     (20, 222),
@@ -43,6 +46,17 @@ impl FakeFeed {
             next_tx: now,
             next_block: now + BLOCK_INTERVAL,
         }
+    }
+
+    /// The transactions already in the mempool, with their fee rates: the blocks will take them too.
+    pub fn past_txs(&mut self) -> Vec<Waiting> {
+        (0..PAST_TXS)
+            .map(|_| {
+                let tx = self.tx();
+                let rate = Some(fee_rate(&tx.txid));
+                Waiting { tx, rate }
+            })
+            .collect()
     }
 
     fn tx(&mut self) -> RawTx {
@@ -79,16 +93,16 @@ impl FakeFeed {
     }
 }
 
-/// The last `minutes` of vB per second, as if `satop` had been listening: waves around what the blocks can
-/// clear, with a peak.
+/// The last `minutes` of vB per second, as if `satop` had been listening: waves around
+/// the rate of the simulated transactions, with a fall below what the blocks can clear.
 pub fn past_rates(seed: u64, minutes: u64) -> Vec<f64> {
     let mut rng = Rng::new(seed);
     (0..samples(minutes))
         .map(|i| {
             let t = i as f64;
-            let peak = 1900.0 * (-((t - minutes as f64 * 0.4) / 6.0).powi(2)).exp();
+            let fall = 3700.0 * (-((t - minutes as f64 * 0.4) / 6.0).powi(2)).exp();
             let noise = 240.0 * (rng.next_f64() - 0.5);
-            1500.0 + 350.0 * (t / 13.0).sin() + 150.0 * (t / 5.0).cos() + peak + noise
+            4800.0 + 350.0 * (t / 13.0).sin() + 150.0 * (t / 5.0).cos() - fall + noise
         })
         .collect()
 }

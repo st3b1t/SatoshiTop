@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 
 use super::Rng;
 use crate::bitcoin::rpc::{RpcBackend, RpcError};
+use crate::mempool::rawtx::Txid;
+use crate::mempool::types::MempoolEntry;
 
 const BLOCKCHAININFO: &str = include_str!("fixtures/getblockchaininfo.json");
 const NETWORKINFO: &str = include_str!("fixtures/getnetworkinfo.json");
@@ -239,6 +241,13 @@ impl RpcBackend for FakeRpc {
     async fn call(&self, method: &str, params: Vec<Value>) -> Result<Value, RpcError> {
         self.answer(method, &params)
     }
+}
+
+/// The fee rate `getmempoolentry` gives for `txid`, in sat/vB.
+pub fn fee_rate(txid: &Txid) -> f64 {
+    let entry = mempool_entry(&[json!(txid.to_string())]);
+    let entry: MempoolEntry = serde_json::from_value(entry).expect("the simulated entry is valid");
+    entry.rate()
 }
 
 /// `getmempoolentry` of any transaction: its fee depends only on its id, most often below 1 sat/vB.

@@ -231,6 +231,8 @@ impl AppState {
         self.node = Some(snapshot);
         if self.mempool_loading() {
             self.mempool.clear();
+        } else {
+            self.mempool.restore();
         }
         started
     }
@@ -765,7 +767,8 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     // What the node publishes, only with the page that shows it on.
     let start = Instant::now();
     let (feed_loading, mut feed_events) = if config.pages.is_on(Tab::Mempool) {
-        let feed = AnyFeed::from_env(config);
+        let mut feed = AnyFeed::from_env(config);
+        state.mempool.past = feed.past_txs();
         state.mempool.incoming = {
             let minutes = config.incomingtxhist;
             Incoming::new(minutes, feed.past_rates(minutes))
