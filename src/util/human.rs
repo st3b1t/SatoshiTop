@@ -31,6 +31,21 @@ pub fn human_count(value: f64) -> String {
     format!("{value:.2}{}", PREFIXES[i])
 }
 
+/// Formats a number in four characters at most, with decimal prefixes and a decimal only below 10:
+/// `850`, `1.2k`, `35k`, `1.1M`.
+pub fn human_short(value: u64) -> String {
+    const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
+    let mut scaled = value as f64;
+    let mut i = 0;
+    // What would round to 1000 takes the next prefix.
+    while scaled >= 999.5 && i < PREFIXES.len() - 1 {
+        scaled /= 1000.0;
+        i += 1;
+    }
+    let decimals = usize::from(i > 0 && scaled < 9.95);
+    format!("{scaled:.decimals$}{}", PREFIXES[i])
+}
+
 /// Formats a byte count with decimal prefixes (powers of 1000): `1.5KB`, `123.5MB`.
 pub fn human_bytes(bytes: f64) -> String {
     format_bytes(bytes, false)
@@ -166,6 +181,23 @@ pub fn virtual_bytes(btc_per_kvb: f64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_numbers() {
+        for (value, text) in [
+            (0, "0"),
+            (999, "999"),
+            (1000, "1.0k"),
+            (9949, "9.9k"),
+            (9950, "10k"),
+            (35_400, "35k"),
+            (999_499, "999k"),
+            (999_500, "1.0M"),
+            (1_120_000, "1.1M"),
+        ] {
+            assert_eq!(human_short(value), text);
+        }
+    }
 
     #[test]
     fn human_subver_strips_slashes() {

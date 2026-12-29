@@ -330,8 +330,16 @@ mod tests {
     #[tokio::test]
     async fn bitcoin_text_panels_show_the_snapshot() {
         let mut state = AppState::for_tests();
-        state.node = Some(fake_snapshot().await);
+        let mut node = fake_snapshot().await;
+        // The simulated node starts by loading its mempool: no fees until then.
+        state.node = Some(node.clone());
+        let loading = render(160, 48, &state);
+        assert!(loading.contains("Loading from disk..."), "{loading}");
+        assert!(!loading.contains("Avg:"), "{loading}");
+        node.mempool.as_mut().unwrap().loaded = Some(true);
+        state.node = Some(node);
         let screen = render(160, 48, &state);
+        assert!(!screen.contains("Loading from disk..."), "{screen}");
         for text in [
             "Status: Syncing 7%",
             "UserAgent: Satoshi:22.0.0",

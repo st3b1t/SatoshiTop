@@ -24,6 +24,11 @@
 ## Full redraw in milliseconds, 0 for never: clears what other programs write (INTERVALREDRAW)
 #intervalredraw=60000
 
+## Blocks and transactions the node publishes on ZMQ, for the explorer page, as in bitcoin.conf
+## unset, ports 28332 and 28333 of rpcconnect (ZMQPUBRAWBLOCK, ZMQPUBRAWTX)
+#zmqpubrawblock=tcp://127.0.0.1:28332
+#zmqpubrawtx=tcp://127.0.0.1:28333
+
 ## Control port of tor and its cookie unset, the cookie tor gives (TORCONTROL, TORCOOKIEFILE)
 #torcontrol=127.0.0.1:9051
 #torcookiefile=/run/tor/control.authcookie
@@ -41,7 +46,9 @@
 ## cpu, network, ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks,
 ## peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, tor_onionservices,
 ## tor_streams, electrum, electrum_chaintip, electrum_server, electrum_fees, electrum_peers,
-## electrum_electrumaddress, settings, options, pages, layout, layout.tor, layout.electrum, about
+## electrum_electrumaddress, explorer, explorer_search, explorer_mempool, explorer_nextblocks,
+## explorer_incoming, explorer_transactions, settings, options, pages, layout, layout.tor,
+## layout.electrum, layout.explorer, about
 #show=mempool
 
 ## Show pages and panels in turn, for screens with no keyboard names as in show, each with its
@@ -60,12 +67,14 @@
 #verbose=false
 
 ## Sections: only in this file, after the options every key after [pages], [layout],
-## [layout.tor] or [layout.electrum] belongs to that section.
+## [layout.tor], [layout.electrum] or [layout.explorer] belongs to that section.
 
-## Pages on or off dashboard and About always on, tor needs torcontrol, electrum electrumserver
+## Pages on or off dashboard and About always on, tor needs torcontrol, electrum and
+## explorer electrumserver
 #[pages]
 #tor = off
 #electrum = off
+#explorer = off
 #settings = on
 
 ## Dashboard panels: on|off row column height width, on a 40x40 grid, no overlaps. A panel not
@@ -101,6 +110,14 @@
 #fees            = on 0  16 18 24
 #peers           = on 18 16 19 24
 #electrumaddress = on 37 0  3  40
+
+## Explorer page panels, as above, on its own grid
+#[layout.explorer]
+#search       = on 0  0  5  20
+#mempool      = on 5  0  35 20
+#nextblocks   = on 0  20 11 20
+#incoming     = on 11 20 13 20
+#transactions = on 24 20 16 20
 
 
 #

@@ -19,6 +19,7 @@ pub enum Tab {
     #[default]
     Dashboard,
     Electrum,
+    Explorer,
     Tor,
     Settings,
     About,
@@ -26,10 +27,11 @@ pub enum Tab {
 
 impl Tab {
     /// Every tab, in menu order. A new page is a new entry here.
-    pub const ALL: [Tab; 5] = [
+    pub const ALL: [Tab; 6] = [
         Tab::Dashboard,
         Tab::Tor,
         Tab::Electrum,
+        Tab::Explorer,
         Tab::Settings,
         Tab::About,
     ];
@@ -45,8 +47,8 @@ impl Tab {
         Tab::ALL.into_iter().filter(|t| !Tab::FIXED.contains(t))
     }
 
-    /// Pages off unless turned on in `[pages]`: Electrum needs a server.
-    pub const OFF_BY_DEFAULT: [Tab; 2] = [Tab::Tor, Tab::Electrum];
+    /// Pages off unless turned on in `[pages]`: they need a server beside the node.
+    pub const OFF_BY_DEFAULT: [Tab; 3] = [Tab::Tor, Tab::Electrum, Tab::Explorer];
 
     /// The name of the page in `[pages]`: its label in lowercase, and `dashboard` for the
     /// dashboard.
@@ -54,6 +56,7 @@ impl Tab {
         match self {
             Tab::Dashboard => "dashboard",
             Tab::Electrum => "electrum",
+            Tab::Explorer => "explorer",
             Tab::Tor => "tor",
             Tab::Settings => "settings",
             Tab::About => "about",
@@ -64,6 +67,7 @@ impl Tab {
         match self {
             Tab::Dashboard => concat!("SatoshiTop v", env!("CARGO_PKG_VERSION")),
             Tab::Electrum => "Electrum",
+            Tab::Explorer => "Explorer",
             Tab::Tor => "Tor",
             Tab::Settings => "Settings",
             Tab::About => "About",
@@ -184,7 +188,10 @@ mod tests {
     #[test]
     fn tabs_are_in_menu_order() {
         let labels: Vec<&str> = Tab::ALL.iter().map(|t| t.label()).collect();
-        assert_eq!(labels[1..], ["Tor", "Electrum", "Settings", "About"]);
+        assert_eq!(
+            labels[1..],
+            ["Tor", "Electrum", "Explorer", "Settings", "About"]
+        );
         assert!(labels[0].starts_with("SatoshiTop v3."), "{}", labels[0]);
         assert_eq!(Tab::default(), Tab::Dashboard);
     }
@@ -194,7 +201,8 @@ mod tests {
         let all = &Tab::ALL;
         assert_eq!(Tab::Dashboard.next(all), Tab::Tor);
         assert_eq!(Tab::Tor.next(all), Tab::Electrum);
-        assert_eq!(Tab::Electrum.next(all), Tab::Settings);
+        assert_eq!(Tab::Electrum.next(all), Tab::Explorer);
+        assert_eq!(Tab::Explorer.next(all), Tab::Settings);
         assert_eq!(Tab::Settings.next(all), Tab::About);
         assert_eq!(Tab::About.next(all), Tab::Dashboard);
         assert_eq!(Tab::Dashboard.prev(all), Tab::About);
@@ -289,7 +297,7 @@ mod tests {
         assert_eq!(autoplay_mark(Some(1), 5), "▶ 2/5");
         assert_eq!(autoplay_mark(None, 3), "▶ -/3");
         let mark = Some("▶ 2/5");
-        let line = text(&draw_autoplay(110, Tab::Dashboard, &Tab::ALL, true, mark));
+        let line = text(&draw_autoplay(120, Tab::Dashboard, &Tab::ALL, true, mark));
         assert!(line.contains("  About  ▶ 2/5 "), "{line}");
         assert!(line.trim_end().ends_with(SHORTCUTS), "{line}");
         // Without the shortcuts, hidden or with no room for them.
@@ -326,9 +334,9 @@ mod tests {
 
     #[test]
     fn only_the_selected_tab_is_highlighted() {
-        let buffer = draw(100, Tab::About);
+        let buffer = draw(110, Tab::About);
         let line = text(&buffer);
-        let reversed: String = (0..100)
+        let reversed: String = (0..110)
             .filter(|&x| buffer[(x, 0)].modifier.contains(Modifier::REVERSED))
             .map(|x| buffer[(x, 0)].symbol())
             .collect();
@@ -346,7 +354,7 @@ mod tests {
 
     #[test]
     fn the_shortcuts_give_way_on_narrow_screens() {
-        let line = text(&draw(60, Tab::Dashboard));
+        let line = text(&draw(70, Tab::Dashboard));
         assert!(
             line.contains("SatoshiTop v") && line.contains("About"),
             "{line}"

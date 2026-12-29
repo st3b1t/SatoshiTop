@@ -31,6 +31,8 @@ const BLOCK_JITTER: u64 = 240;
 
 /// Real time between two states of the simulated mempool.
 const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
+/// Time the simulated node takes to load the mempool it saved on disk.
+const MEMPOOL_LOAD_TIME: Duration = Duration::from_secs(5);
 /// Range of the simulated mempool, as a multiple of the fixture: from 30% of the fixture to the
 /// fixture, whose memory is about 98% of the limit.
 const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
@@ -115,9 +117,11 @@ impl FakeRpc {
     }
 
     /// `getmempoolinfo`: the fixture for the first [`MEMPOOL_INTERVAL`], then a new state at every
-    /// interval, the same for the same interval.
+    /// interval, the same for the same interval. It is loading for the first
+    /// [`MEMPOOL_LOAD_TIME`].
     fn mempoolinfo(&self) -> Value {
         let mut info = fixture(MEMPOOLINFO);
+        info["loaded"] = json!(self.clock.elapsed() >= MEMPOOL_LOAD_TIME);
         let state = self.clock.elapsed().as_millis() / MEMPOOL_INTERVAL.as_millis();
         if state == 0 {
             return info;
@@ -174,6 +178,7 @@ impl FakeRpc {
                     message: "Target block height after current tip".into(),
                 })
             }
+            "getmempoolentry" => Ok(mempool_entry(params)),
             _ => Err(RpcError::Rpc {
                 code: -32601,
                 message: "Method not found".into(),
@@ -234,6 +239,23 @@ impl RpcBackend for FakeRpc {
     async fn call(&self, method: &str, params: Vec<Value>) -> Result<Value, RpcError> {
         self.answer(method, &params)
     }
+}
+
+/// `getmempoolentry` of any transaction: its fee depends only on its id, most often below 1 sat/vB.
+fn mempool_entry(params: &[Value]) -> Value {
+    let txid = params.first().and_then(Value::as_str).unwrap_or_default();
+    let seed = txid
+        .get(..16)
+        .and_then(|id| u64::from_str_radix(id, 16).ok());
+    let mut rng = Rng::new(seed.unwrap_or(0));
+    // From 0.1 to 40 sat/vB, half of them below 0.5.
+    let rate = 0.1 * 400f64.powf(rng.next_f64().powf(1.9));
+    let vsize = 1000;
+    json!({
+        "vsize": vsize,
+        "weight": 4 * vsize,
+        "fees": { "base": (rate * f64::from(vsize)).round() / 1e8 },
+    })
 }
 
 /// `getblockstats` for `height`: from the fixtures up to [`START_TIP`], then a copy of one of them
@@ -314,5 +336,16 @@ mod tests {
             counts.insert(peers.len());
         }
         assert!(counts.contains(&16) && counts.contains(&32), "{counts:?}");
+    }
+
+    #[test]
+    fn the_mempool_loads_at_the_start() {
+        let loaded = |elapsed| {
+            let rpc = FakeRpc::frozen(1, elapsed);
+            rpc.answer("getmempoolinfo", &[]).unwrap()["loaded"].clone()
+        };
+        assert_eq!(loaded(Duration::ZERO), json!(false));
+        assert_eq!(loaded(MEMPOOL_LOAD_TIME), json!(true));
+        assert_eq!(loaded(MEMPOOL_INTERVAL * 2), json!(true));
     }
 }

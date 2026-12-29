@@ -73,6 +73,7 @@ mod tests {
 
     fn mempool(minfee: f64) -> MempoolInfo {
         MempoolInfo {
+            loaded: None,
             size: 1,
             bytes: 1,
             usage: 1,

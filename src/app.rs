@@ -5,7 +5,8 @@
 //! sampled directly in the loop (sysinfo is synchronous and fast); node snapshots come from a
 //! separate task, so a slow node never blocks keys or redraws. The Electrum server has a task of
 //! its own, which keeps the connection and forwards the new chain tips it announces; so has tor,
-//! whose task keeps the connection to its control port.
+//! whose task keeps the connection to its control port, and what the node publishes on ZMQ, whose
+//! task gathers it in batches.
 
 use std::io::{self, IsTerminal, Write};
 use std::time::{Duration, Instant};
@@ -15,18 +16,23 @@ use futures::StreamExt;
 use ratatui::Terminal;
 use ratatui::backend::{Backend, ClearType};
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
 use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
+use crate::bitcoin::mempool::is_loading;
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
+use crate::bitcoin::zmq::AnyFeed;
 use crate::config::layout::{GRID_PAGES, Layouts};
 use crate::config::pages::Pages;
 use crate::config::{Config, Setting, Show, Source};
 use crate::electrum::client::AnyConnector;
 use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
+use crate::explorer::feed;
+use crate::explorer::incoming::Incoming;
+use crate::explorer::mempool::{FeedEvent, Mempool};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
 use crate::tor::bandwidth::TorHistory;
@@ -82,6 +88,11 @@ pub struct AppState {
     pub electrum: Option<ElectrumSnapshot>,
     /// `electrumserver`, shown in the connection error.
     pub electrum_address: String,
+    /// The transactions the node published and not confirmed yet; empty while the Explorer page is
+    /// off.
+    pub mempool: Mempool,
+    /// `zmqpubrawblock` and `zmqpubrawtx`, shown until the node publishes something.
+    pub zmq_addresses: [String; 2],
     /// Latest snapshot of tor; `None` until the first one arrives, and while the Tor page is off.
     pub tor: Option<TorSnapshot>,
     /// `torcontrol`, shown in the Status panel.
@@ -131,6 +142,8 @@ impl AppState {
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             electrum: None,
             electrum_address: config.electrumserver.clone(),
+            mempool: Mempool::default(),
+            zmq_addresses: [config.zmqpubrawblock.clone(), config.zmqpubrawtx.clone()],
             tor: None,
             tor_address: config.torcontrol.clone(),
             tor_history: TorHistory::new(),
@@ -200,7 +213,8 @@ impl AppState {
     }
 
     /// Keeps `snapshot` as the latest, and starts the slide of the Blocks panel if it brings one
-    /// more block than the previous one: whether a slide started.
+    /// more block than the previous one: whether a slide started. While the node loads its mempool,
+    /// the transactions it published are forgotten.
     pub fn set_node(&mut self, snapshot: NodeSnapshot) -> bool {
         let blocks = |node: Option<&NodeSnapshot>| {
             node.and_then(|n| n.blocks.as_deref().ok())
@@ -215,7 +229,16 @@ impl AppState {
             self.block_slide = slide;
         }
         self.node = Some(snapshot);
+        if self.mempool_loading() {
+            self.mempool.clear();
+        }
         started
+    }
+
+    /// Whether the node is loading the mempool it saved, by its latest snapshot.
+    pub fn mempool_loading(&self) -> bool {
+        let mempool = self.node.as_ref().and_then(|n| n.mempool.as_ref().ok());
+        mempool.is_some_and(is_loading)
     }
 
     /// Keeps `snapshot` as the latest of the Electrum server.
@@ -664,6 +687,21 @@ fn spawn_tor(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<TorSnapshot>)
     (request_tx, snapshot_rx)
 }
 
+/// Starts the task that listens to what the node publishes on ZMQ and asks the fees of the
+/// transactions. Returns the channel that tells it whether the node is loading its mempool, and the
+/// one of the events, in batches.
+fn spawn_feed(
+    config: &Config,
+    feed: AnyFeed,
+) -> (watch::Sender<bool>, mpsc::Receiver<Vec<FeedEvent>>) {
+    // Without a backend the fees stay unknown: the panels of the dashboard show the error.
+    let rpc = AnyRpc::from_env(config).ok();
+    let (loading_tx, loading_rx) = watch::channel(false);
+    let (event_tx, event_rx) = mpsc::channel(4);
+    tokio::spawn(feed::run(feed, rpc, loading_rx, event_tx));
+    (loading_tx, event_rx)
+}
+
 /// Runs the dashboard on `terminal` until a quit key, a signal or the last of `--maxiterations`.
 /// `linux_console` replaces the glyphs the Linux console lacks; `keys` reads the keyboard.
 async fn event_loop<B: Backend<Error = io::Error>>(
@@ -701,10 +739,13 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     };
     // A tick does not start while the previous snapshot is still on its way.
     let mut rpc_in_flight = false;
-    // The Electrum server, only with its page on: otherwise nobody would see it, and a missing
-    // server would be tried at every tick.
+    // The Electrum server, only with a page that shows its data on: otherwise nobody would see it,
+    // and a missing server would be tried at every tick.
     let mut electrum_timer = timer(cadence.rpc);
-    let (electrum_requests, mut electrum_events) = if config.pages.is_on(Tab::Electrum) {
+    let electrum_on = [Tab::Electrum, Tab::Explorer]
+        .iter()
+        .any(|&tab| config.pages.is_on(tab));
+    let (electrum_requests, mut electrum_events) = if electrum_on {
         let (requests, events) = spawn_electrum(config);
         (Some(requests), Some(events))
     } else {
@@ -721,6 +762,16 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     };
     let mut tor_in_flight = false;
     let mut last_tor = Instant::now();
+    // What the node publishes, only with the page that shows it on.
+    let start = Instant::now();
+    let (feed_loading, mut feed_events) = if config.pages.is_on(Tab::Explorer) {
+        let feed = AnyFeed::from_env(config);
+        state.mempool.incoming = Incoming::with_history(feed.past_rates());
+        let (loading, events) = spawn_feed(config, feed);
+        (Some(loading), Some(events))
+    } else {
+        (None, None)
+    };
     let mut last_net = Instant::now();
     // Frames of the Blocks slide, only while one is running.
     let mut frames = timer(FRAME_TIME);
@@ -825,6 +876,12 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                 }
                 tor_in_flight = false;
             }
+            events = async { feed_events.as_mut()?.recv().await }, if feed_events.is_some() => {
+                match events {
+                    Some(events) => state.mempool.apply(events, start.elapsed()),
+                    None => feed_events = None,
+                }
+            }
             event = async { electrum_events.as_mut()?.recv().await }, if electrum_events.is_some() => {
                 match event {
                     Some(ElectrumEvent::Snapshot(snapshot)) => {
@@ -844,6 +901,11 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                         if state.set_node(snapshot) {
                             slide_start = Instant::now();
                             frames.reset();
+                        }
+                        // With no transactions coming, their rate still goes down.
+                        state.mempool.advance(start.elapsed());
+                        if let Some(loading) = &feed_loading {
+                            loading.send_replace(state.mempool_loading());
                         }
                         last = iterations.node();
                     }

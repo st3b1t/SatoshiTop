@@ -77,6 +77,16 @@ pub struct Cli {
     )]
     pub rpcpassword: Option<String>,
 
+    /// Listen to the blocks the node publishes on ZMQ at <tcp://host:port>, for the explorer page
+    /// (default: tcp://<rpcconnect>:28332)
+    #[arg(long, env = "ZMQPUBRAWBLOCK", value_name = "ADDRESS", value_hint = ValueHint::Other, value_parser = parse_zmq_arg)]
+    pub zmqpubrawblock: Option<String>,
+
+    /// Listen to the transactions the node publishes on ZMQ at <tcp://host:port>, for the explorer
+    /// page (default: tcp://<rpcconnect>:28333)
+    #[arg(long, env = "ZMQPUBRAWTX", value_name = "ADDRESS", value_hint = ValueHint::Other, value_parser = parse_zmq_arg)]
+    pub zmqpubrawtx: Option<String>,
+
     /// Connect to the Electrum server at <host:port>, plain TCP (default: 127.0.0.1:50001)
     #[arg(long, env = "ELECTRUMSERVER", value_name = "HOST:PORT", value_hint = ValueHint::Other, value_parser = parse_server_arg)]
     pub electrumserver: Option<String>,
@@ -132,7 +142,7 @@ pub struct Cli {
     #[arg(long, env = "PAGES", value_name = "LIST", value_parser = PagesValues, hide_possible_values = true)]
     pub pages: Option<Changes>,
 
-    /// Start with PANEL filling its page, or on a whole page: dashboard, tor, electrum, settings, about
+    /// Start with PANEL filling its page, or on a whole page: dashboard, tor, electrum, explorer, settings, about
     #[arg(long, env = "SHOW", value_name = "PANEL", value_parser = ShowValues)]
     pub show: Option<Show>,
 
@@ -220,6 +230,11 @@ pub struct Cli {
 fn parse_server_arg(value: &str) -> Result<String, String> {
     super::parse_server(value, "")
         .map_err(|_| "expected host:port, such as 127.0.0.1:50001".to_owned())
+}
+
+/// Checks `--zmqpubrawblock` and `--zmqpubrawtx` as the file does, with clap's error.
+fn parse_zmq_arg(value: &str) -> Result<String, String> {
+    super::parse_zmq("", value, "").map_err(|_| super::ZMQ_EXPECTED.to_owned())
 }
 
 /// Checks `--torcontrol` as the file does, with clap's error.
@@ -483,6 +498,7 @@ mod tests {
         assert!(parse(&["-n", "x"]).is_err());
         assert!(parse(&["--electrumserver", "127.0.0.1"]).is_err());
         assert!(parse(&["--torcontrol", "9051"]).is_err());
+        assert!(parse(&["--zmqpubrawtx", "127.0.0.1:28333"]).is_err());
     }
 
     #[test]
@@ -511,6 +527,8 @@ mod tests {
             "--rpcuser",
             "--rpcpassword",
             "--rpcport",
+            "--zmqpubrawblock <ADDRESS>",
+            "--zmqpubrawtx <ADDRESS>",
             "--electrumserver",
             "--torcontrol <HOST:PORT>",
             "--torcookiefile <FILE>",

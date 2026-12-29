@@ -29,8 +29,10 @@ rust-ini = "0.21.3"
 rustix = { version = "1.1", features = ["termios"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 sysinfo = "0.33"
 tokio = { version = "1", features = ["rt", "macros", "time", "sync", "signal", "net", "io-util"] }
+zeromq = { version = "0.6", default-features = false, features = ["tokio-runtime", "tcp-transport"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util"] }

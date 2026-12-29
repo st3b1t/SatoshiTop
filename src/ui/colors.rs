@@ -47,7 +47,7 @@ const MAX_GAP: usize = 2;
 
 /// Every palette, in the order of the list: the colors shared by the panels, the panels as in the
 /// default grid, then the pages.
-pub const PALETTES: [(&str, Palette); 20] = [
+pub const PALETTES: [(&str, Palette); 23] = [
     ("Panels", ui::PALETTE),
     (cpu::TITLE, cpu::PALETTE),
     (network::TITLE, network::PALETTE),
@@ -63,6 +63,9 @@ pub const PALETTES: [(&str, Palette); 20] = [
     (peers::TITLE, peers::PALETTE),
     (nodeaddress::TITLE, nodeaddress::PALETTE),
     ("Electrum", ui::electrum::PALETTE),
+    ("Explorer", ui::explorer::PALETTE),
+    ("Mempool txs", ui::explorer::mempool::PALETTE),
+    ("Incoming", ui::explorer::incoming::PALETTE),
     ("Tor", ui::tor::PALETTE),
     ("Circuits", ui::tor::circuits::PALETTE),
     ("Streams", ui::tor::streams::PALETTE),
@@ -428,10 +431,9 @@ mod tests {
         let all =
             |cols: u16, rows: u16| Layout::new(cols, rows, satop_lines(usize::from(cols)).len());
         let full = all(100, 37);
-        assert!(
-            full.show_256 && full.show_compare && full.gap >= 1,
-            "{full:?}"
-        );
+        assert!(full.show_256 && full.show_compare, "{full:?}");
+        // Two more rows leave room for the blank ones between the sections.
+        assert!(all(100, 39).gap >= 1);
         assert_eq!(full.satop_shown, satop_lines(100).len(), "{full:?}");
         let medium = all(80, 24);
         assert!(!medium.show_compare, "{medium:?}");

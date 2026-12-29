@@ -37,6 +37,9 @@ pub const DEFAULT_RPCCONNECT: &str = "127.0.0.1";
 pub const DEFAULT_RPCPORT: u16 = 8332;
 /// Default address of the Electrum server: its plain TCP port.
 pub const DEFAULT_ELECTRUMSERVER: &str = "127.0.0.1:50001";
+/// Default ports of the ZMQ channels of the node, on the host of `rpcconnect`.
+pub const DEFAULT_ZMQPUBRAWBLOCK_PORT: u16 = 28332;
+pub const DEFAULT_ZMQPUBRAWTX_PORT: u16 = 28333;
 /// Default address of the control port of tor.
 pub const DEFAULT_TORCONTROL: &str = "127.0.0.1:9051";
 /// Default HTTP timeout, in milliseconds.
@@ -45,6 +48,8 @@ pub const DEFAULT_RPCCLIENTTIMEOUT: u64 = 5000;
 pub const DEFAULT_INTERVALSYS: u64 = 3000;
 /// Default refresh interval of the Bitcoin panels, in milliseconds.
 pub const DEFAULT_INTERVALRPC: u64 = 5000;
+/// What the address of a ZMQ channel starts with.
+pub const ZMQ_SCHEME: &str = "tcp://";
 /// Default interval between two full redraws of the screen, in milliseconds.
 pub const DEFAULT_INTERVALREDRAW: u64 = 60000;
 
@@ -70,6 +75,10 @@ pub struct Config {
     pub rpcuser: Option<String>,
     #[serde(serialize_with = "mask_secret")]
     pub rpcpassword: Option<String>,
+    /// Addresses of the ZMQ channels of the node, `tcp://host:port`, already checked: the blocks and
+    /// the transactions.
+    pub zmqpubrawblock: String,
+    pub zmqpubrawtx: String,
     /// Address of the Electrum server, `host:port`, already checked.
     pub electrumserver: String,
     /// Address of the control port of tor, `host:port`, already checked.
@@ -119,13 +128,15 @@ pub struct Config {
 }
 
 /// The options, in the order of `--verbose` and of the configuration file.
-pub const OPTIONS: [&str; 20] = [
+pub const OPTIONS: [&str; 22] = [
     "rpcconnect",
     "rpcport",
     "rpcclienttimeout",
     "rpccookiefile",
     "rpcuser",
     "rpcpassword",
+    "zmqpubrawblock",
+    "zmqpubrawtx",
     "electrumserver",
     "torcontrol",
     "torcookiefile",
@@ -200,6 +211,8 @@ impl Config {
             (cli.rpccookiefile.is_some(), file.rpccookiefile.is_some()),
             (cli.rpcuser.is_some(), file.rpcuser.is_some()),
             (cli.rpcpassword.is_some(), file.rpcpassword.is_some()),
+            (cli.zmqpubrawblock.is_some(), file.zmqpubrawblock.is_some()),
+            (cli.zmqpubrawtx.is_some(), file.zmqpubrawtx.is_some()),
             (cli.electrumserver.is_some(), file.electrumserver.is_some()),
             (cli.torcontrol.is_some(), file.torcontrol.is_some()),
             (cli.torcookiefile.is_some(), file.torcookiefile.is_some()),
@@ -225,14 +238,26 @@ impl Config {
         if no_color && let Some(i) = OPTIONS.iter().position(|&o| o == "nocolor") {
             sources[i] = Source::Environment;
         }
+        let rpcconnect = cli
+            .rpcconnect
+            .clone()
+            .or(file.rpcconnect)
+            .unwrap_or_else(|| DEFAULT_RPCCONNECT.to_owned());
+        let zmq = |port: u16| format!("{ZMQ_SCHEME}{rpcconnect}:{port}");
         Self {
             conf,
             file: loaded,
-            rpcconnect: cli
-                .rpcconnect
+            zmqpubrawblock: cli
+                .zmqpubrawblock
                 .clone()
-                .or(file.rpcconnect)
-                .unwrap_or_else(|| DEFAULT_RPCCONNECT.to_owned()),
+                .or(file.zmqpubrawblock)
+                .unwrap_or_else(|| zmq(DEFAULT_ZMQPUBRAWBLOCK_PORT)),
+            zmqpubrawtx: cli
+                .zmqpubrawtx
+                .clone()
+                .or(file.zmqpubrawtx)
+                .unwrap_or_else(|| zmq(DEFAULT_ZMQPUBRAWTX_PORT)),
+            rpcconnect,
             rpcport: cli.rpcport.or(file.rpcport).unwrap_or(DEFAULT_RPCPORT),
             rpcclienttimeout: cli
                 .rpcclienttimeout
@@ -303,6 +328,8 @@ impl Config {
             self.rpcpassword
                 .as_ref()
                 .map_or_else(unset, |_| "***".to_owned()),
+            self.zmqpubrawblock.clone(),
+            self.zmqpubrawtx.clone(),
             self.electrumserver.clone(),
             self.torcontrol.clone(),
             path(&self.torcookiefile),
@@ -603,6 +630,19 @@ pub fn parse_torcontrol(value: &str, source: &str) -> Result<String, ConfigError
     parse_address("torcontrol", value, source, DEFAULT_TORCONTROL)
 }
 
+/// Parses the address of the ZMQ channel of option `key`: `tcp://` and an address as in
+/// [`parse_address`], as in `bitcoin.conf`.
+pub fn parse_zmq(key: &str, value: &str, source: &str) -> Result<String, ConfigError> {
+    value
+        .strip_prefix(ZMQ_SCHEME)
+        .filter(|address| parse_address(key, address, source, "").is_ok())
+        .map(|_| value.to_owned())
+        .ok_or_else(|| invalid(key, value, source, ZMQ_EXPECTED))
+}
+
+/// What the address of a ZMQ channel must be, for the errors.
+pub const ZMQ_EXPECTED: &str = "expected tcp://host:port, such as tcp://127.0.0.1:28332";
+
 /// Parses the address of option `key`: `host:port`, with an IPv6 address between brackets
 /// (`[::1]:50001`) and a port from 1 to 65535; the error shows `example`.
 fn parse_address(
@@ -805,6 +845,62 @@ mod tests {
             .unwrap();
         assert_eq!(setting.value, "[::1]:60001");
         assert_eq!(setting.source, Source::CommandLine);
+    }
+
+    #[test]
+    fn the_zmq_channels_follow_rpcconnect_unless_set() {
+        let zmq = |c: &Config| (c.zmqpubrawblock.clone(), c.zmqpubrawtx.clone());
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(
+            zmq(&defaults()),
+            pair("tcp://127.0.0.1:28332", "tcp://127.0.0.1:28333")
+        );
+        let text = "rpcconnect = 10.0.0.2\nzmqpubrawtx = tcp://10.0.0.3:1234\n";
+        let file = file::parse(text, Path::new("f")).unwrap();
+        let config = Config::merge(&Cli::default(), Some(&file), home());
+        assert_eq!(
+            zmq(&config),
+            pair("tcp://10.0.0.2:28332", "tcp://10.0.0.3:1234")
+        );
+        // The command line over the file; each with its own source.
+        let cli = Cli {
+            zmqpubrawtx: Some("tcp://[::1]:9".into()),
+            ..Cli::default()
+        };
+        let config = Config::merge(&cli, Some(&file), home());
+        assert_eq!(zmq(&config), pair("tcp://10.0.0.2:28332", "tcp://[::1]:9"));
+        let source = |option: &str| {
+            let mut settings = config.settings().into_iter();
+            settings.find(|s| s.option == option).unwrap().source
+        };
+        assert_eq!(source("zmqpubrawblock"), Source::Default);
+        assert_eq!(source("zmqpubrawtx"), Source::CommandLine);
+    }
+
+    #[test]
+    fn a_zmq_channel_must_be_a_tcp_address() {
+        for good in [
+            "tcp://127.0.0.1:28332",
+            "tcp://node.local:1",
+            "tcp://[::1]:2",
+        ] {
+            assert_eq!(parse_zmq("zmqpubrawtx", good, "x"), Ok(good.to_owned()));
+        }
+        for bad in [
+            "",
+            "127.0.0.1:28332",
+            "tcp://",
+            "tcp://host",
+            "ipc:///tmp/x",
+        ] {
+            assert!(parse_zmq("zmqpubrawtx", bad, "x").is_err(), "{bad:?}");
+        }
+        let err = file::parse("zmqpubrawblock = nope\n", Path::new("f")).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid zmqpubrawblock 'nope' in f: expected tcp://host:port, such as \
+             tcp://127.0.0.1:28332"
+        );
     }
 
     #[test]

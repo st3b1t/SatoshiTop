@@ -1,10 +1,11 @@
 //! The page `satop` starts on, whole or with one of its panels filling it: `--show PAGE` or `--show
 //! PANEL`.
 //!
-//! A page is named as in `[pages]` (`dashboard`, `electrum`, `tor`, `settings`, `about`). A panel is
+//! A page is named as in `[pages]` (`dashboard`, `electrum`, `explorer`, `tor`, `settings`, `about`). A panel is
 //! named by its title in lowercase without spaces, after the prefix of its page: none on the
 //! dashboard and on Settings (`mempool`, `options`), `electrum_` on the Electrum page
-//! (`electrum_server`), `tor_` on the Tor page (`tor_guards`).
+//! (`electrum_server`), `explorer_` on the Explorer page (`explorer_nextblocks`),
+//! `tor_` on the Tor page (`tor_guards`).
 //! Each name is unique, and gives its page too.
 
 use std::fmt;
@@ -12,7 +13,7 @@ use std::fmt;
 use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
-use crate::ui::{dashboard, electrum, settings, tor};
+use crate::ui::{dashboard, electrum, explorer, settings, tor};
 
 /// A page to start on, whole or with one of its panels filling it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,7 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
         Tab::Dashboard => dashboard::PANELS.iter().map(|c| c.title).collect(),
         Tab::Settings => settings::TITLES.to_vec(),
         Tab::Electrum => electrum::TITLES.to_vec(),
+        Tab::Explorer => explorer::TITLES.to_vec(),
         Tab::Tor => tor::TITLES.to_vec(),
         Tab::About => Vec::new(),
     }
@@ -36,6 +38,7 @@ pub fn panel_titles(tab: Tab) -> Vec<&'static str> {
 fn prefix(tab: Tab) -> &'static str {
     match tab {
         Tab::Electrum => "electrum_",
+        Tab::Explorer => "explorer_",
         Tab::Tor => "tor_",
         Tab::Dashboard | Tab::Settings | Tab::About => "",
     }
@@ -48,7 +51,7 @@ pub fn panel_name(title: &str) -> String {
 
 /// The names `--show` accepts, in the order of [`all`], for the shell completion; a test keeps them
 /// equal to the names of [`all`].
-pub const NAMES: [&str; 34] = [
+pub const NAMES: [&str; 41] = [
     "dashboard",
     "cpu",
     "network",
@@ -76,12 +79,19 @@ pub const NAMES: [&str; 34] = [
     "electrum_fees",
     "electrum_peers",
     "electrum_electrumaddress",
+    "explorer",
+    "explorer_search",
+    "explorer_mempool",
+    "explorer_nextblocks",
+    "explorer_incoming",
+    "explorer_transactions",
     "settings",
     "options",
     "pages",
     "layout",
     "layout.tor",
     "layout.electrum",
+    "layout.explorer",
     "about",
 ];
 
@@ -146,6 +156,10 @@ mod tests {
         assert_eq!(parse("options"), show(Tab::Settings, "Options"));
         assert_eq!(parse("Electrum_Server"), show(Tab::Electrum, "Server"));
         assert_eq!(parse("electrum_chaintip"), show(Tab::Electrum, "ChainTip"));
+        assert_eq!(
+            parse("explorer_nextblocks"),
+            show(Tab::Explorer, "NextBlocks")
+        );
         assert_eq!(parse("TOR_Guards"), show(Tab::Tor, "Guards"));
         assert_eq!(parse("tor_onionservices"), show(Tab::Tor, "OnionServices"));
     }
@@ -156,6 +170,7 @@ mod tests {
             ("dashboard", Tab::Dashboard),
             ("Electrum", Tab::Electrum),
             ("tor", Tab::Tor),
+            ("Explorer", Tab::Explorer),
             ("settings", Tab::Settings),
             ("about", Tab::About),
         ] {
@@ -189,7 +204,8 @@ mod tests {
             err.contains("electrum, electrum_chaintip, electrum_server, ")
                 && err.contains("tor, tor_status, tor_bandwidth, ")
                 && err.ends_with(
-                    "settings, options, pages, layout, layout.tor, layout.electrum, about"
+                    "settings, options, pages, layout, layout.tor, layout.electrum, \
+                     layout.explorer, about"
                 ),
             "{err}"
         );

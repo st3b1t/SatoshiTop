@@ -73,16 +73,27 @@ pub fn average_fee(mempool: &MempoolInfo) -> Option<i64> {
     (mempool.bytes > 0).then(|| (total * 1e8 / mempool.bytes as f64).floor() as i64)
 }
 
+/// Whether the node is still loading the mempool it saved on disk, as after a restart: until then
+/// the fees are those of a part of it. Older nodes do not say, and count as loaded.
+pub fn is_loading(mempool: &MempoolInfo) -> bool {
+    mempool.loaded == Some(false)
+}
+
 /// Text lines above the bar, each made of parts written one after the other, separated by `, `; the
 /// usage percent is inside the bar. In order, so that the last ones go first on a short panel:
 /// - `Unconfirmed: 70853 TXs`;
 /// - `Unbroadcast: 0 TXs`, when the node gives it;
 /// - `Min: 7 SvB, Tot: 8.0 BTC`, the total when the node gives it;
 /// - `Avg: 10 SvB`, when there is a total and a mempool.
+///
+/// The last two only once the mempool is loaded (see [`is_loading`]).
 pub fn lines(mempool: &MempoolInfo) -> Vec<Vec<Part>> {
     let mut lines = vec![vec![("Unconfirmed:", format!("{} TXs", mempool.size))]];
     if let Some(count) = mempool.unbroadcastcount {
         lines.push(vec![("Unbroadcast:", format!("{count} TXs"))]);
+    }
+    if is_loading(mempool) {
+        return lines;
     }
     let mut fees = vec![(
         "Min:",
@@ -114,6 +125,7 @@ mod tests {
     /// The fake node's mempool.
     fn fake() -> MempoolInfo {
         MempoolInfo {
+            loaded: Some(true),
             size: 70_853,
             bytes: 78_808_980,
             usage: 295_667_408,
@@ -152,6 +164,20 @@ mod tests {
         };
         let text: Vec<String> = lines(&older).iter().map(|l| line_text(l)).collect();
         assert_eq!(text, ["Unconfirmed: 70853 TXs", "Min: 7 SvB"]);
+    }
+
+    #[test]
+    fn no_fees_while_loading() {
+        let with = |loaded| MempoolInfo { loaded, ..fake() };
+        assert!(is_loading(&with(Some(false))));
+        assert!(!is_loading(&with(Some(true))));
+        assert!(!is_loading(&with(None)));
+        let text: Vec<String> = lines(&with(Some(false)))
+            .iter()
+            .map(|l| line_text(l))
+            .collect();
+        assert_eq!(text, ["Unconfirmed: 70853 TXs", "Unbroadcast: 0 TXs"]);
+        assert_eq!(lines(&with(None)), lines(&with(Some(true))));
     }
 
     #[test]

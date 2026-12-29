@@ -7,7 +7,7 @@ use ratatui::style::{Color as TextColor, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use crate::bitcoin::mempool::{axis, lines, memory, usage_percent};
+use crate::bitcoin::mempool::{axis, is_loading, lines, memory, usage_percent};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
@@ -82,8 +82,14 @@ pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
 ];
 
-/// The lines above the bar: cyan label, then the value.
+/// In place of the fees, in red, while the node loads the mempool it saved on disk.
+pub const LOADING: &str = "Loading from disk...";
+
+/// The lines above the bar: cyan label, then the value; [`LOADING`] last while the node loads its
+/// mempool.
 fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'static>> {
+    let loading =
+        is_loading(mempool).then(|| Line::styled(LOADING, Style::default().fg(ERROR_COLOR)));
     lines(mempool)
         .into_iter()
         .map(|parts| {
@@ -97,6 +103,7 @@ fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'stati
             }
             Line::from(spans)
         })
+        .chain(loading)
         .collect()
 }
 
@@ -160,6 +167,7 @@ mod tests {
     #[test]
     fn labels_are_cyan_and_values_plain() {
         let mempool = crate::bitcoin::types::MempoolInfo {
+            loaded: None,
             size: 70_853,
             bytes: 1,
             usage: 1,
@@ -192,6 +200,15 @@ mod tests {
                 (" 8.0 BTC", None),
             ]
         );
+        // While the node loads its mempool, a red message in place of the fees.
+        let loading = styled_lines(&crate::bitcoin::types::MempoolInfo {
+            loaded: Some(false),
+            ..mempool
+        });
+        assert_eq!(loading.len(), 2);
+        assert_eq!(loading[0].to_string(), "Unconfirmed: 70853 TXs");
+        assert_eq!(loading[1].to_string(), LOADING);
+        assert_eq!(loading[1].style.fg, Some(ERROR_COLOR));
     }
 
     #[test]

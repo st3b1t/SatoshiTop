@@ -9,3 +9,4 @@ pub mod peers;
 pub mod rpc;
 pub mod snapshot;
 pub mod types;
+pub mod zmq;

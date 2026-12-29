@@ -26,10 +26,10 @@ use super::{ConfigError, invalid, parse_bool};
 use crate::ui::dashboard::PANELS;
 use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
 use crate::ui::menu::Tab;
-use crate::ui::{electrum, tor};
+use crate::ui::{electrum, explorer, tor};
 
 /// The pages whose panels are placed on the grid, each with its section.
-pub const GRID_PAGES: [Tab; 3] = [Tab::Dashboard, Tab::Tor, Tab::Electrum];
+pub const GRID_PAGES: [Tab; 4] = [Tab::Dashboard, Tab::Tor, Tab::Electrum, Tab::Explorer];
 
 /// The default places of the panels of `tab`, in the order of its section; none for a page not on
 /// the grid.
@@ -37,6 +37,7 @@ fn defaults(tab: Tab) -> &'static [Cell] {
     match tab {
         Tab::Dashboard => &PANELS,
         Tab::Electrum => &electrum::CELLS,
+        Tab::Explorer => &explorer::CELLS,
         Tab::Tor => &tor::CELLS,
         Tab::Settings | Tab::About => &[],
     }
@@ -175,6 +176,11 @@ impl Layouts {
     /// The layout of the Electrum page.
     pub fn electrum(&self) -> &Layout {
         &self.layouts[2]
+    }
+
+    /// The layout of the Explorer page.
+    pub fn explorer(&self) -> &Layout {
+        &self.layouts[3]
     }
 
     /// The layout of the Tor page.
@@ -516,6 +522,7 @@ mod tests {
         }
         assert_eq!(layouts.dashboard().tab(), Tab::Dashboard);
         assert_eq!(layouts.electrum().tab(), Tab::Electrum);
+        assert_eq!(layouts.explorer().tab(), Tab::Explorer);
         assert_eq!(layouts.tor().tab(), Tab::Tor);
         assert!(layouts.of(Tab::Settings).is_none());
     }

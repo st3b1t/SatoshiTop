@@ -15,7 +15,7 @@ use ini::{Ini, ParseOption};
 use super::{
     ConfigError, Layout, Pages, Show, Track, invalid, layout, pages, parse_autoplay,
     parse_autoplay_interval, parse_bool, parse_interval, parse_iterations, parse_port,
-    parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol,
+    parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol, parse_zmq,
 };
 
 /// Values read from the configuration file. Every field is optional: missing keys fall back to
@@ -28,6 +28,8 @@ pub struct FileValues {
     pub rpccookiefile: Option<PathBuf>,
     pub rpcuser: Option<String>,
     pub rpcpassword: Option<String>,
+    pub zmqpubrawblock: Option<String>,
+    pub zmqpubrawtx: Option<String>,
     pub electrumserver: Option<String>,
     pub torcontrol: Option<String>,
     pub torcookiefile: Option<PathBuf>,
@@ -77,6 +79,7 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
     // A repeated key keeps its last value.
     let get = |key: &str| section.get_all(key).next_back().map(clean_value);
     let source = || format!("in {}", path.display());
+    let zmq = |key: &str| get(key).map(|v| parse_zmq(key, &v, &source())).transpose();
     // The entries of a section, in the order of the file.
     let entries = |name: &str| {
         ini.section(Some(name)).map(|section| {
@@ -98,6 +101,8 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         rpccookiefile: get("rpccookiefile").map(PathBuf::from),
         rpcuser: get("rpcuser"),
         rpcpassword: get("rpcpassword"),
+        zmqpubrawblock: zmq("zmqpubrawblock")?,
+        zmqpubrawtx: zmq("zmqpubrawtx")?,
         electrumserver: get("electrumserver")
             .map(|v| parse_server(&v, &source()))
             .transpose()?,
@@ -294,6 +299,11 @@ mod tests {
         );
         assert_eq!(values.rpcuser.as_deref(), Some("<username>"));
         assert_eq!(values.rpcpassword.as_deref(), Some("<password>"));
+        assert_eq!(
+            values.zmqpubrawblock.as_deref(),
+            Some("tcp://127.0.0.1:28332")
+        );
+        assert_eq!(values.zmqpubrawtx.as_deref(), Some("tcp://127.0.0.1:28333"));
         assert_eq!(values.torcontrol.as_deref(), Some("127.0.0.1:9051"));
         assert_eq!(
             values.torcookiefile,
@@ -392,7 +402,7 @@ mod tests {
                 err,
                 format!(
                     "invalid section '[{section}]' in /home/u/.satoprc: expected one of \
-                     [layout], [layout.tor], [layout.electrum]"
+                     [layout], [layout.tor], [layout.electrum], [layout.explorer]"
                 )
             );
         }
@@ -468,8 +478,9 @@ mod tests {
              ram, disks, processes, temperature, nodeinfo, fees, mempool, sysinfo, blocks, \
              peers, nodeaddress, tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, \
              tor_onionservices, tor_streams, electrum, electrum_chaintip, electrum_server, electrum_fees, \
-             electrum_peers, electrum_electrumaddress, settings, options, \
-             pages, layout, layout.tor, layout.electrum, about"
+             electrum_peers, electrum_electrumaddress, explorer, explorer_search, \
+             explorer_mempool, explorer_nextblocks, explorer_incoming, explorer_transactions, settings, options, \
+             pages, layout, layout.tor, layout.electrum, layout.explorer, about"
         );
     }
 

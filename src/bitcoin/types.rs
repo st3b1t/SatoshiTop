@@ -73,6 +73,10 @@ pub struct PeerInfo {
 /// `getmempoolinfo`. Amounts are in BTC, fee rates in BTC/kvB.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct MempoolInfo {
+    /// False while the node is still loading the mempool it saved on disk. Added in Bitcoin Core
+    /// 0.19.
+    #[serde(default)]
+    pub loaded: Option<bool>,
     pub size: u64,
     pub bytes: u64,
     /// Memory used by the mempool, the measure `maxmempool` limits.
@@ -141,6 +145,15 @@ mod tests {
             serde_json::from_str(r#"{"size":1,"bytes":2,"maxmempool":3,"usage":4}"#).unwrap();
         assert_eq!(info.usage, 4);
         assert_eq!(info.total_fee, None);
+        assert_eq!(info.loaded, None);
         assert_eq!(info.mempoolminfee, 0.0);
+    }
+
+    #[test]
+    fn mempool_info_while_loading() {
+        let info: MempoolInfo =
+            serde_json::from_str(r#"{"loaded":false,"size":1,"bytes":2,"maxmempool":3,"usage":4}"#)
+                .unwrap();
+        assert_eq!(info.loaded, Some(false));
     }
 }
