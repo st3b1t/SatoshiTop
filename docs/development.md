@@ -284,7 +284,7 @@ cargo-release stops when the working tree has uncommitted changes, and does
 not run clippy, the tests or rustfmt: commit your work first, then run them.
 
 ```sh
-cargo clippy --all-targets -- -D warnings && cargo test && cargo fmt --check
+cargo +1.88 clippy --locked --all-targets -- -D warnings && cargo test && cargo fmt --check
 cargo +1.88 build --locked
 ```
 

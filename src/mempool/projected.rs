@@ -163,7 +163,7 @@ pub fn rate(sat_per_vb: f64) -> String {
     if sat_per_vb < 1.0 {
         "<1".to_owned()
     } else if tenths >= 100 || tenths % 10 == 0 {
-        format!("{:.0}", sat_per_vb)
+        format!("{sat_per_vb:.0}")
     } else {
         format!("{}.{}", tenths / 10, tenths % 10)
     }
