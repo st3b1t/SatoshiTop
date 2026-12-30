@@ -1,6 +1,6 @@
 # SatoshiTop documentation
 
-For an overview of SatoshiTop, see the [main README](../README.md).
+For an overview of **SatoshiTop**, see the [main README](../README.md).
 
 ## [Installing](install.md)
 
@@ -46,7 +46,7 @@ For an overview of SatoshiTop, see the [main README](../README.md).
 - [Configuration](tor.md#configuration): the control port and the cookie
 - [Panels](tor.md#panels): what each panel of the Tor page shows
 
-## [Showing satop on the machine's console](console.md)
+## [Showing SatoshiTop on the machine's console](console.md)
 
 - [With --tty](console.md#with---tty): `satop --tty /dev/tty1`
 - [Permissions on the tty device](console.md#permissions-on-the-tty-device)

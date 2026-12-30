@@ -1,4 +1,4 @@
-# Showing satop on the machine's console
+# Showing SatoshiTop on the machine's console
 
 > [!WARNING]
 > Work in progress: this page is still being written and tested, and may be
@@ -16,14 +16,14 @@ From the remote shell, give `satop` the console to draw on:
 satop --tty /dev/tty1
 ```
 
-- `satop` takes the size of the console, not of the SSH session, and follows
+- **SatoshiTop** takes the size of the console, not of the SSH session, and follows
   it when the font changes.
 - On a virtual console (`/dev/ttyN`) it draws only the glyphs the console font
   has (see [Limits of the Linux console](#limits-of-the-linux-console)); on
   other devices, such as a serial line, set `TERM=linux` for the same.
 - It stays in the remote shell: `Ctrl-C` there, `kill`, or a closed SSH
   session stop it, and the console is restored.
-- Keys come from the keyboard of the machine when `satop` can read the
+- Keys come from the keyboard of the machine when **SatoshiTop** can read the
   console, otherwise from the remote shell (see [Permissions](#permissions-on-the-tty-device)).
   The keys are listed in [Keys](ui.md#keys).
 - The device can also be set with `TTY` or with `tty` in `~/.satoprc` (see [Options](config.md#options)).
@@ -35,7 +35,7 @@ the dashboard out for the size of the SSH session, and the screen is garbled.
 
 ## Permissions on the tty device
 
-`satop` must open the device for **writing** (to draw) and, to read the keys
+**SatoshiTop** must open the device for **writing** (to draw) and, to read the keys
 of the machine's keyboard, for **reading**. Check who may do that:
 
 ```sh
@@ -78,7 +78,7 @@ sudo systemd-run --unit=satop --uid="$USER" \
 sudo chvt 8                  # bring console 8 to the screen
 ```
 
-- `-E TERM=linux` tells `satop` it draws on the Linux console, so it replaces
+- `-E TERM=linux` tells **SatoshiTop** it draws on the Linux console, so it replaces
   the glyphs the console font lacks (see [Limits of the Linux console](#limits-of-the-linux-console)).
   The unit in [Starting at boot](install.md#starting-at-boot) sets it too.
 - `--uid` runs `satop` as your user, so it reads your `~/.satoprc` and can
@@ -103,7 +103,7 @@ To start it at every boot, see [Starting at boot](install.md#starting-at-boot).
 
 ## With fbterm
 
-The Linux console draws text with a bitmap font of at most 512 glyphs, so `satop` falls back to coarser ones there (see [Limits of the Linux console](#limits-of-the-linux-console)).
+The Linux console draws text with a bitmap font of at most 512 glyphs, so **SatoshiTop** falls back to coarser ones there (see [Limits of the Linux console](#limits-of-the-linux-console)).
 fbterm is a terminal that runs on the same screen, without a desktop, but draws
 text with any TrueType font on the framebuffer (`/dev/fb0`): bars keep their
 eighth blocks, the temperature its heavy lines, and the font size can be
@@ -117,12 +117,12 @@ sudo usermod -aG video "$USER"     # access to /dev/fb0; log in again afterwards
 ```
 
 Any monospaced font with the block elements and box drawing characters works;
-DejaVu Sans Mono has all the glyphs `satop` draws. `fc-list :spacing=mono family`
+DejaVu Sans Mono has all the glyphs **SatoshiTop** draws. `fc-list :spacing=mono family`
 lists the monospaced fonts installed.
 
-### Starting satop in fbterm
+### Starting `satop` in fbterm
 
-fbterm draws on the virtual console it is started on, and `satop` draws inside
+fbterm draws on the virtual console it is started on, and **SatoshiTop** draws inside
 fbterm as in any terminal: the console is chosen when starting fbterm, and
 `satop` takes no `--tty`.
 
@@ -135,7 +135,7 @@ fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
 - Stop it with `q` on the machine's keyboard, or from a remote shell with
   `pkill -x satop`.
 - `env TERM=fbterm` is needed: fbterm sets `TERM=linux` for the command it
-  runs, and with that `satop` would replace the glyphs as on the plain console.
+  runs, and with that **SatoshiTop** would replace the glyphs as on the plain console.
 - `-n` is the font family, `-s` its size in pixels. To set them once, write
   them as `font-names` and `font-size` in `~/.fbtermrc`, which fbterm creates
   at its first start, and drop `-n` and `-s`.
@@ -146,7 +146,7 @@ fbterm -n "DejaVu Sans Mono" -s 14 -- env TERM=fbterm satop
 The rows and columns are the resolution of the screen divided by the size of
 one character, as on the console, but the font size is now any number of
 pixels instead of the few sizes of the console fonts.
-Lower `-s` until `satop` fits the display (see [Screen size: rows and columns](#screen-size-rows-and-columns)), checking with `stty size` in a shell inside fbterm.
+Lower `-s` until **SatoshiTop** fits the display (see [Screen size: rows and columns](#screen-size-rows-and-columns)), checking with `stty size` in a shell inside fbterm.
 `fbterm -v` prints the fonts it picked.
 
 ### Colors in fbterm
@@ -158,7 +158,7 @@ Check it in a shell inside fbterm with `TERM=fbterm satop --dev-colors` (see [Co
 
 ## Screen size: rows and columns
 
-`satop` lays the dashboard out for the number of character rows and columns of
+**SatoshiTop** lays the dashboard out for the number of character rows and columns of
 the terminal it draws on. On a console that number is small and easy to get
 wrong, so check it first (as root, or as the owner of the console):
 
@@ -196,7 +196,7 @@ with a 6x12 font it is 80x26.
 - **Rotated display:** the kernel parameter `fbcon=rotate:1` (or `2`, `3`)
   turns the console, swapping rows and columns.
 
-`satop` reads the size again at every redraw, so it follows a change of font
+**SatoshiTop** reads the size again at every redraw, so it follows a change of font
 within a few seconds, without a restart.
 
 ### When the size is wrong
@@ -222,7 +222,7 @@ The text console is poorer than a terminal emulator:
   Debian's console, such as `Lat15-Fixed16`, have the full block but none of
   the partial ones that end the bars (`▂`, `▄`, `▆`, `▍`, `▌`), and the font
   built into the kernel lacks the heavy lines of the temperature (`━`, `┃`).
-  With `TERM=linux` or `--tty /dev/ttyN`, `satop` draws only glyphs every
+  With `TERM=linux` or `--tty /dev/ttyN`, **SatoshiTop** draws only glyphs every
   console font has: a partial block becomes a full one from half a cell up and
   an empty cell below, so a bar loses up to half a cell; heavy lines become
   light ones (`─`, `│`); the About page shows the donation offer as text
@@ -238,8 +238,8 @@ The text console is poorer than a terminal emulator:
 ## Other programs writing on the console
 
 Kernel messages, `wall` and other programs may write on the console over the
-dashboard. `satop` sends only the cells that change, so what they write stays
-until `satop` clears the screen and draws it again in full: every minute by
+dashboard. **SatoshiTop** sends only the cells that change, so what they write stays
+until **SatoshiTop** clears the screen and draws it again in full: every minute by
 default (`intervalredraw`, see [Options](config.md#options)), or at once with `Ctrl-L`.
 
 Kernel messages are the most frequent; keep them off the console with
@@ -248,12 +248,12 @@ parameter `quiet` or a file in `/etc/sysctl.d/` holding `kernel.printk = 3 4 1 3
 
 ## Colors on other terminals
 
-`satop` draws the panel borders in a 24-bit color (`#06989a`) and the charts in
+**SatoshiTop** draws the panel borders in a 24-bit color (`#06989a`) and the charts in
 the 16 basic colors. A terminal with fewer colors shows the nearest one it has,
 as the Linux console does, and `TERM` does not tell what it really draws.
 
 `satop --dev-colors` shows every color the terminal can draw, each with its
-code, and the colors of `satop`, then exits; it needs no configuration and no
+code, and the colors of **SatoshiTop**, then exits; it needs no configuration and no
 node. To draw on a console from a remote shell, give its device and its `TERM`
 (see [Permissions on the tty device](#permissions-on-the-tty-device)):
 

@@ -1,4 +1,4 @@
-//! Mempool panel: the transactions that arrived and are not confirmed yet as squares, as large as
+//! Treemap panel: the transactions that arrived and are not confirmed yet as squares, as large as
 //! their size and in the color of their fee rate, which is written in those with room for it, above
 //! the size in vB.
 
@@ -16,7 +16,7 @@ use crate::ui::widgets::treemap::{Group, Item, Treemap};
 use crate::ui::{Palette, Swatch, panel_block};
 use crate::util::human::human_short;
 
-pub const TITLE: &str = "TreemapTransactions";
+pub const TITLE: &str = "Treemap";
 
 /// The color of each band, in the order of [`Band::ALL`]: base ones, which the Linux console has
 /// too. The plain blue is too dark on black for thin lines.
@@ -48,7 +48,7 @@ const BAND_GLYPHS: [&str; 6] = ["?", "-", "+", "░", "▒", "█"];
 const LEGEND_ROWS: u16 = 2;
 const MIN_ROWS: u16 = 2;
 
-/// `Mempool (1205 tx, 0.4 MvB)`.
+/// `Treemap (1205 tx, 0.4 MvB)`.
 fn title(mempool: &Mempool) -> String {
     let size = mempool.vsize() as f64 / 1e6;
     format!("{TITLE} ({} tx, {size:.1} MvB)", mempool.len())

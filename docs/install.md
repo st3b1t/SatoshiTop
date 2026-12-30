@@ -24,7 +24,7 @@ satop --version
 
 ## Starting at boot
 
-To show `satop` on the machine's console at every boot (see [console.md](console.md)), install the systemd unit `satop.service`, from the release archive or from [scripts/](../scripts/satop.service) in the sources:
+To show **SatoshiTop** on the machine's console at every boot (see [console.md](console.md)), install the systemd unit `satop.service`, from the release archive or from [scripts/](../scripts/satop.service) in the sources:
 
 ```sh
 sudo install -m 0644 satop.service /etc/systemd/system/satop.service

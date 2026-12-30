@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn the_axis_spans_the_bar() {
-        // The Mempool panel of a 100x37 terminal: 28 columns.
+        // The MempoolInfo panel of a 100x37 terminal: 28 columns.
         let [line, values] = axis(300_000_000, 28);
         assert_eq!(line, "┬─────────────┬────────────┬");
         assert_eq!(values, "0MB         150MB      300MB");

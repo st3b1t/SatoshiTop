@@ -1,6 +1,6 @@
 # Using the interface
 
-The elements of the screen and their names, the pages of `satop`, the keys
+The elements of the screen and their names, the pages of **SatoshiTop**, the keys
 that move between them, highlighting and zooming the panels of a page, and
 what each panel of the dashboard shows.
 
@@ -65,7 +65,7 @@ a second `Esc` clears the highlight. Changing tab with `←` or `→` clears bot
 
 ## Starting on a panel
 
-`satop` starts on the whole dashboard. The option `--show` (environment
+**SatoshiTop** starts on the whole dashboard. The option `--show` (environment
 `SHOW`, `show` in `~/.satoprc`; see [Options](config.md#options)) starts with a panel filling its page, as
 after `Enter`; `Esc` then goes back to the whole page. With the name of a page,
 it starts on that page whole, with no panel highlighted.
@@ -90,7 +90,7 @@ named by its title in lowercase without spaces; on the Electrum page, after
 | page | panels |
 |---|---|
 | `dashboard` | `cpu`, `ram`, `disks`, `network`, `temperature`, `processes`, `nodeinfo`, `fees`, `mempoolinfo`, `sysinfo`, `blocks`, `peers`, `nodeaddress` |
-| `mempool` | `mempool_mempool`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions` |
+| `mempool` | `mempool_treemap`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions` |
 | `explorer` | `explorer_search`, `explorer_results` |
 | `electrum` | `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress` |
 | `tor` | `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams` |
@@ -105,7 +105,7 @@ it was the panel of the dashboard, now `mempoolinfo`.
 
 ## Autoplay
 
-On a screen with no keyboard, `satop` can show its pages and panels in turn by
+On a screen with no keyboard, **SatoshiTop** can show its pages and panels in turn by
 itself. The option `--autoplay` (environment `AUTOPLAY`, `autoplay` in
 `~/.satoprc`; see [Options](config.md#options)) takes the names of
 [Starting on a panel](#starting-on-a-panel), separated by commas, in the order
@@ -123,7 +123,7 @@ satop --intervalautoplay 20                           # the pages that are on, 2
 - `--intervalautoplay` alone shows in turn the pages that are on, without
   Settings and About.
 - A page or a panel that is off is skipped.
-- With `--show`, `satop` starts there and goes to the first name after one
+- With `--show`, **SatoshiTop** starts there and goes to the first name after one
   interval.
 - The menu shows the current name, such as `▶ 2/5`.
 - The arrows, `Enter` and `Esc` stop it until `satop` starts again; `q` and
@@ -149,7 +149,7 @@ Only the pages that are on have a tab: the `[pages]` section of `~/.satoprc` tur
 The dashboard is always on; About is a page apart, always shown and not part of `[pages]`. The `[layout]` section turns the panels of the dashboard on or off and moves them, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` those of the Tor, Electrum, Mempool and Explorer pages (see [Layouts](config.md#layouts)).
 
 On narrow terminals the dashboard tab shows only the version, and the key
-shortcuts are left out. Below 40x13 characters `satop` shows only
+shortcuts are left out. Below 40x13 characters **SatoshiTop** shows only
 `Terminal too small` with the current and the minimum size.
 
 ### Mempool
@@ -170,25 +170,23 @@ Monitoring of the tor daemon through its control port: off by default (see [Tor 
 
 ### Settings
 
-Seven panels. At the top left, Options: each option, its value in effect and
+Seven panels. On the left, Options: each option, its value in effect and
 where it comes from: `default`, `file` (`~/.satoprc`), `environment` or
 `command line`. The password is shown as `***`, an unset value as `-`. The
 first row, `conf`, is the configuration file, `(not found)` when it does not
 exist; its source tells the default, `CONF` and `--conf` apart.
 
-At its right, Pages: the `[pages]` section as it is in effect, every page
-`on` or `off` (About is not among them). When Options is too wide to leave
-room for it, Pages goes below Options.
+Below it, Pages: the `[pages]` section as it is in effect, every page
+`on` or `off` (About is not among them).
 
-Below them, side by side and half of the width each, Layout and
-Layout.tor, with Layout.mempool under Layout, Layout.electrum and Layout.explorer under Layout.tor: the `[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height and width (see [Layouts](config.md#layouts)).
+On the right, one below the other and equally tall, Layout, Layout.tor, Layout.electrum, Layout.mempool and Layout.explorer: the `[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]` sections as they are in effect, every panel of the page named as in its section, `on` or `off` with its row, column, height (`H`) and width (`W`) (see [Layouts](config.md#layouts)).
 
 The titles of Pages and of the layouts say whether the values come from
 the file or are the default, each for its own section, such as
 `Layout (file)` and `Layout.tor (default)`; Pages says `(command line)` or
 `(environment)` with `--pages` or `PAGES`. Pages and panels that are
-off are dimmed. On a small screen the layouts are cut: `↓` and `Enter` show
-each one whole.
+off are dimmed. On a small screen the layouts and the long values are cut:
+`↓` and `Enter` show each panel whole.
 
 ### About
 

@@ -30,7 +30,7 @@ readable by its group only. On Debian and Ubuntu the group is `debian-tor`:
 sudo usermod -aG debian-tor $USER     # then log in again
 ```
 
-`satop` takes the path of the cookie from tor. To give another control port
+**SatoshiTop** takes the path of the cookie from tor. To give another control port
 or cookie, in `~/.satoprc`:
 
 ```ini
@@ -44,9 +44,9 @@ The same values can be given with `--torcontrol` and `--torcookiefile`, or
 - Only the cookie works: a control port with a password
   (`HashedControlPassword`) gives an error on the page.
 - The connection stays open; the values are read again every `intervalrpc`,
-  each request waiting up to `rpcclienttimeout`. When it drops, `satop` opens
+  each request waiting up to `rpcclienttimeout`. When it drops, **SatoshiTop** opens
   it again at the next refresh.
-- With the page off, `satop` never connects to Tor.
+- With the page off, **SatoshiTop** never connects to Tor.
 
 ## Panels
 

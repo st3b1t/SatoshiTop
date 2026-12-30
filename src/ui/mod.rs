@@ -400,7 +400,7 @@ mod tests {
             // Empty panels before the first snapshot.
             (Tab::Electrum, "┌ChainTip─", &["Server", "Fees", "Peers"]),
             (Tab::Tor, "┌Status─", &["Bandwidth", "Circuits", "Guards"]),
-            (Tab::Mempool, "┌Mempool─", &["NextBlocks"]),
+            (Tab::Mempool, "┌Treemap─", &["NextBlocks"]),
             (Tab::Explorer, "┌Search─", &["Results"]),
             // The About page has no title.
             (Tab::About, about_border.as_str(), &["author: st3b1t"]),

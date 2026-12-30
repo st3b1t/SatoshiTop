@@ -1,6 +1,6 @@
 # Configuration
 
-`satop` reads its settings from four sources. Each one overrides the previous:
+**SatoshiTop** reads its settings from four sources. Each one overrides the previous:
 
 1. built-in defaults
 2. the configuration file (`~/.satoprc`)
@@ -11,7 +11,7 @@ The pages of the menu are set in the [`[pages]`](#pages) section of the file,
 and changed by `--pages`; the layout of each page on the grid only in the file, in its [`[layout]`, `[layout.tor]`, `[layout.electrum]`, `[layout.mempool]` and `[layout.explorer]`](#layouts) sections.
 
 Run `satop --help` for the short version of this page.
-The [Settings](ui.md#settings) page of `satop` shows the value in effect of every option and the source it comes from.
+The [Settings](ui.md#settings) page of **SatoshiTop** shows the value in effect of every option and the source it comes from.
 
 ## Options
 
@@ -38,7 +38,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--intervalautoplay <SECS>` | `INTERVALAUTOPLAY` | `intervalautoplay` | `0` | how long each name of `autoplay` is shown, unless it has its own, in seconds (not milliseconds); `0` means 10 with `autoplay`, otherwise off; set alone, it shows the pages in turn (see [Autoplay](ui.md#autoplay)) |
 | `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
-| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempoolinfo`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `mempool`, `mempool_mempool`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions`, `explorer`, `explorer_search`, `explorer_results`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `layout.mempool`, `layout.explorer`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
+| `--show <PANEL>` | `SHOW` | `show` | — | start with `PANEL` filling its page, or on a whole page; one of `dashboard`, `cpu`, `network`, `ram`, `disks`, `processes`, `temperature`, `nodeinfo`, `fees`, `mempoolinfo`, `sysinfo`, `blocks`, `peers`, `nodeaddress`, `mempool`, `mempool_treemap`, `mempool_nextblocks`, `mempool_incomingtransactions`, `mempool_recenttransactions`, `explorer`, `explorer_search`, `explorer_results`, `electrum`, `electrum_chaintip`, `electrum_server`, `electrum_fees`, `electrum_peers`, `electrum_electrumaddress`, `tor`, `tor_status`, `tor_bandwidth`, `tor_circuits`, `tor_guards`, `tor_onionservices`, `tor_streams`, `settings`, `options`, `pages`, `layout`, `layout.tor`, `layout.electrum`, `layout.mempool`, `layout.explorer`, `about`, in any case (see [Starting on a panel](ui.md#starting-on-a-panel)) |
 | `--pages <LIST>` | `PAGES` | — | — | turn pages on or off as in [`[pages]`](#pages), keys and values separated by commas, such as `tor=on,electrum=off`; the pages not written stay as the file says |
 | `--autoplay <LIST>` | `AUTOPLAY` | `autoplay` | — | show in turn the pages and panels of `LIST`, names as in `--show` separated by commas, each with its own seconds after `:`, such as `dashboard:30,mempoolinfo,electrum`; a key stops it (see [Autoplay](ui.md#autoplay)) |
 | `--hideshortcuts[=BOOL]` | `HIDESHORTCUTS` | `hideshortcuts` | `false` | hide the key shortcuts on the right of the menu, such as on a console with no keyboard |
@@ -46,7 +46,7 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `-v`, `--verbose[=BOOL]` | `VERBOSE` | `verbose` | `false` | print the final configuration as JSON on stderr |
 | `--confgen [FILE]` | — | — | — | write an example configuration file, at `FILE` if given, and exit (see [Generating it](#generating-it)) |
 | `--completion` | — | — | — | print the bash completion script and exit (see [Bash completion](install.md#bash-completion)) |
-| `--dev-colors [DEVICE]` | — | — | — | show the colors a terminal can draw, and those of `satop`, on the current terminal or on `DEVICE` (such as `/dev/tty1`), and exit (see [Colors on other terminals](console.md#colors-on-other-terminals)) |
+| `--dev-colors [DEVICE]` | — | — | — | show the colors a terminal can draw, and those of **SatoshiTop**, on the current terminal or on `DEVICE` (such as `/dev/tty1`), and exit (see [Colors on other terminals](console.md#colors-on-other-terminals)) |
 | `-?`, `--help` | — | — | — | print help and exit |
 | `-V`, `--version` | — | — | — | print version and exit |
 
@@ -59,8 +59,8 @@ When `rpccookiefile` is set, it takes precedence over `rpcuser` and
 `rpcpassword`:
 
 - if the cookie file exists, it must contain `user:password` (the password may
-  contain `:`); otherwise `satop` reports `Cookie file … in unexpected format`
-- if it does not exist and there is nothing to fall back to, `satop` reports
+  contain `:`); otherwise **SatoshiTop** reports `Cookie file … in unexpected format`
+- if it does not exist and there is nothing to fall back to, **SatoshiTop** reports
   `Cookie file … not found`. The node may simply not be running yet: the cookie
   is read again at every connection attempt, so a node restart (which writes a
   new cookie) does not require restarting `satop`.
@@ -85,17 +85,17 @@ The Electrum page and NextBlocks of the [Mempool page](mempool.md), both off by
 default (see [Pages](#pages)), read an Electrum server, such as Fulcrum, with the
 Electrum protocol:
 
-- `satop` connects to `electrumserver` over plain TCP, `50001` by default on
+- **SatoshiTop** connects to `electrumserver` over plain TCP, `50001` by default on
   Fulcrum. SSL ports (`50002`) and onion addresses are not supported.
 - The server must speak version 1.6 of the protocol, as Fulcrum does.
   Electrs speaks only version 1.4 and does not work: an older server closes
   the connection, and the page shows the error.
 - The connection stays open: the server announces each new block at once,
   the other values are read again every `intervalrpc`. Each request waits up
-  to `rpcclienttimeout`. When the connection drops, `satop` opens it again
+  to `rpcclienttimeout`. When the connection drops, **SatoshiTop** opens it again
   at the next refresh.
 - No credentials are needed.
-- With both pages off, `satop` never connects to the server.
+- With both pages off, **SatoshiTop** never connects to the server.
 
 ```ini
 electrumserver = 127.0.0.1:50001
@@ -151,7 +151,7 @@ satop --conf .satoprc-testnet           # $HOME/.satoprc-testnet
 CONF=/etc/satoprc satop                 # absolute path
 ```
 
-`satop` reads one file only. For the systemd unit, a file for the whole machine is set the same way: see [Starting at boot](install.md#starting-at-boot).
+**SatoshiTop** reads one file only. For the systemd unit, a file for the whole machine is set the same way: see [Starting at boot](install.md#starting-at-boot).
 
 ### Generating it
 
@@ -162,7 +162,7 @@ satop --confgen satop.ini           # ./satop.ini
 
 writes the commented example [src/config/dot.satoprc.example](../src/config/dot.satoprc.example) to `FILE`, relative
 to the current directory unless absolute, or else to the configuration file path, with permissions `0600`, since it may hold a
-password. If the file already exists, `satop` asks before overwriting it; only the answer `y` overwrites.
+password. If the file already exists, **SatoshiTop** asks before overwriting it; only the answer `y` overwrites.
 
 ## Pages
 
@@ -243,7 +243,7 @@ The defaults of the Mempool page:
 
 ```ini
 [layout.mempool]
-mempool              = on 0  0  40 25
+treemap              = on 0  0  40 25
 nextblocks           = on 0  25 11 15
 incomingtransactions = on 11 25 13 15
 recenttransactions   = on 24 25 16 15
@@ -356,7 +356,7 @@ satop -n 1 --show mempoolinfo > mempool.txt
 
 ## Bitcoin Core RPC Configuration
 
-`satop` talks to the node over its JSON-RPC interface. Settings go in the
+**SatoshiTop** talks to the node over its JSON-RPC interface. Settings go in the
 node's `bitcoin.conf` (in its data directory, usually `~/.bitcoin/`); restart
 the node after changing it.
 
@@ -377,7 +377,7 @@ The RPC port depends on the network: 8332 (mainnet), 18332 (testnet3), 48332
 
 Only the Mempool page needs them: the lines for `bitcoin.conf` are in [ZMQ channels of Bitcoin Core](mempool.md#zmq-channels-of-bitcoin-core).
 
-### Cookie: let satop read it
+### Cookie: let SatoshiTop read it
 
 With no `rpcuser`/`rpcpassword`/`rpcauth` in `bitcoin.conf`, the node writes
 the cookie file at every start, readable only by the user running the node. If
@@ -417,7 +417,7 @@ rpcpassword = <password printed by rpcauth.py>
 
 ### Read-only access
 
-`satop` only reads. These are all the methods it calls, so a dedicated user can
+**SatoshiTop** only reads. These are all the methods it calls, so a dedicated user can
 be limited to them:
 
 ```ini
@@ -431,7 +431,7 @@ allowed nothing; `rpcwhitelistdefault=0` keeps their full access.
 ### Node on another machine
 
 By default the node accepts RPC only from `127.0.0.1`, which is also the
-`satop` default. The simplest setup is to run `satop` on the node itself. To
+**SatoshiTop** default. The simplest setup is to run `satop` on the node itself. To
 reach it from another machine of your local network, allow that address and
 listen on an interface it can reach:
 

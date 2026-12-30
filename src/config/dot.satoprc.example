@@ -47,7 +47,7 @@
 
 ## Start on a page, or with a panel filling it (SHOW). Possible values: dashboard,
 ## cpu, network, ram, disks, processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks,
-## peers, nodeaddress, mempool, mempool_mempool, mempool_nextblocks, mempool_incomingtransactions,
+## peers, nodeaddress, mempool, mempool_treemap, mempool_nextblocks, mempool_incomingtransactions,
 ## mempool_recenttransactions, explorer, explorer_search, explorer_results, electrum,
 ## electrum_chaintip, electrum_server, electrum_fees, electrum_peers, electrum_electrumaddress,
 ## tor, tor_status, tor_bandwidth, tor_circuits, tor_guards, tor_onionservices, tor_streams,
@@ -118,7 +118,7 @@
 
 ## Mempool page panels, as above, on its own grid
 #[layout.mempool]
-#mempool              = on 0  0  40 25
+#treemap              = on 0  0  40 25
 #nextblocks           = on 0  25 11 15
 #incomingtransactions = on 11 25 13 15
 #recenttransactions   = on 24 25 16 15

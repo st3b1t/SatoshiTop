@@ -1,5 +1,5 @@
 //! RecentTransactions panel: the last transactions that entered the mempool, the newest first, with how
-//! many come each second in the title. Each row has the color of its fee rate in Mempool.
+//! many come each second in the title. Each row has the color of its fee rate in Treemap.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Rect};

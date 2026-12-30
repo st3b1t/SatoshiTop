@@ -481,7 +481,7 @@ mod tests {
             err.to_string(),
             "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
              ram, disks, processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks, \
-             peers, nodeaddress, mempool, mempool_mempool, mempool_nextblocks, \
+             peers, nodeaddress, mempool, mempool_treemap, mempool_nextblocks, \
              mempool_incomingtransactions, mempool_recenttransactions, explorer, \
              explorer_search, explorer_results, electrum, electrum_chaintip, electrum_server, \
              electrum_fees, electrum_peers, electrum_electrumaddress, tor, tor_status, \

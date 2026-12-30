@@ -1,8 +1,8 @@
-//! The Settings page: at the top left the Options panel, every option with the configuration file
-//! first, the value in effect and where it comes from; at its right the Pages panel, the `[pages]`
-//! section of the file as it is in effect; below them the Layout panel, the `[layout]` section, and
-//! under it the Layout.mempool panel, at their right the Layout.tor, Layout.electrum and
-//! Layout.explorer panels, the sections of the same names. Read-only for now.
+//! The Settings page. On the left the Options panel, every option with the configuration file first,
+//! the value in effect and where it comes from, and under it the Pages panel, the `[pages]` section
+//! of the file as it is in effect. On the right, one below the other and equally tall, the Layout
+//! panel, the `[layout]` section, and one for the `[layout.<page>]` section of each other page.
+//! Read-only for now.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
@@ -43,8 +43,8 @@ pub const TITLES: [&str; 7] = [
     EXPLORER_LAYOUT_TITLE,
 ];
 
-/// Rows a layout leaves to each one under it when they do not all fit: its title and header.
-const LAST_MIN_ROWS: u16 = 3;
+/// Rows Options leaves to Pages when they do not both fit: its title and header.
+const MIN_ROWS: u16 = 3;
 
 /// Color of the option, page and panel names.
 pub const OPTION_COLOR: Color = Color::Cyan;
@@ -61,16 +61,12 @@ pub const PALETTE: Palette = &[
 const HEADER: [&str; 3] = ["Name", "Value", "Source"];
 /// Column titles of the pages table.
 const PAGES_HEADER: [&str; 2] = ["Page", "Active"];
-/// Column titles of the layout table: as the values of the layout sections.
-const LAYOUT_HEADER: [&str; 6] = ["Panel", "Active", "Row", "Col", "Height", "Width"];
+/// Column titles of the layout tables, the values of their sections in order; short, to fit beside
+/// Options.
+const LAYOUT_HEADER: [&str; 6] = ["Panel", "On", "Row", "Col", "H", "W"];
 
-/// Columns between two columns of the options table.
-const COLUMN_SPACING: u16 = 3;
-/// Columns between two columns of the pages and layout tables.
-const SECTION_SPACING: u16 = 2;
-
-/// Blank columns inside the options and pages panels, right of their table.
-const EXTRA_COLUMNS: u16 = 8;
+/// Columns between two columns of a table.
+const COLUMN_SPACING: u16 = 2;
 
 /// The options table as text, one row of three cells per option.
 pub fn rows(settings: &[Setting]) -> Vec<[String; 3]> {
@@ -128,9 +124,6 @@ struct Sheet {
     title: String,
     header: Vec<&'static str>,
     rows: Vec<Vec<String>>,
-    spacing: u16,
-    /// Blank columns right of the table.
-    extra: u16,
     /// Whether the rows whose second cell is `off` are dimmed.
     dims_off: bool,
 }
@@ -153,13 +146,13 @@ impl Sheet {
     /// Columns and rows of the panel: borders, header and rows.
     fn size(&self) -> (u16, u16) {
         let widths = self.widths();
-        let gaps = widths.len().saturating_sub(1) as u16 * self.spacing;
-        let width = widths.iter().sum::<u16>() + gaps + 2 + self.extra;
+        let gaps = widths.len().saturating_sub(1) as u16 * COLUMN_SPACING;
+        let width = widths.iter().sum::<u16>() + gaps + 2;
         (width, self.rows.len() as u16 + 1 + 2)
     }
 
     /// The table in its panel: the header, then one row per entry, its name colored, or the whole
-    /// row dimmed when it is off.
+    /// row dimmed when it is off. In a narrower panel the widest column is the one cut.
     fn table(self) -> Table<'static> {
         let widths = self.widths();
         let header = Row::new(self.header);
@@ -175,9 +168,17 @@ impl Sheet {
                     .chain(cells.map(Text::raw)),
             )
         });
-        Table::new(body, widths.into_iter().map(Constraint::Length))
+        let widest = widths.iter().copied().max().unwrap_or(0);
+        let constraints = widths.into_iter().map(|width| {
+            if width == widest {
+                Constraint::Max(width)
+            } else {
+                Constraint::Length(width)
+            }
+        });
+        Table::new(body, constraints)
             .header(header)
-            .column_spacing(self.spacing)
+            .column_spacing(COLUMN_SPACING)
             .block(panel_block(self.title))
     }
 }
@@ -188,8 +189,6 @@ fn layout_sheet(base: &str, layout: &Layout, source: Source) -> Sheet {
         title: title(base, source),
         header: LAYOUT_HEADER.to_vec(),
         rows: layout_rows(layout).into_iter().map(Vec::from).collect(),
-        spacing: SECTION_SPACING,
-        extra: 0,
         dims_off: true,
     }
 }
@@ -208,8 +207,6 @@ fn sheets(state: &AppState) -> [Sheet; 7] {
             title: OPTIONS_TITLE.to_owned(),
             header: HEADER.to_vec(),
             rows: rows(&state.settings).into_iter().map(Vec::from).collect(),
-            spacing: COLUMN_SPACING,
-            extra: EXTRA_COLUMNS,
             dims_off: false,
         },
         Sheet {
@@ -219,8 +216,6 @@ fn sheets(state: &AppState) -> [Sheet; 7] {
                 .into_iter()
                 .map(Vec::from)
                 .collect(),
-            spacing: SECTION_SPACING,
-            extra: EXTRA_COLUMNS,
             dims_off: true,
         },
         layout_sheet(LAYOUT_TITLE, state.layouts.dashboard(), dashboard_source),
@@ -243,56 +238,46 @@ fn sheets(state: &AppState) -> [Sheet; 7] {
     ]
 }
 
-/// The places in `column` of tables of `rows` rows, one below the other: each whole if there is
-/// room, but it leaves up to [`LAST_MIN_ROWS`] to each one below.
-fn stacked<const N: usize>(column: Rect, rows: [u16; N]) -> [Rect; N] {
-    let mut y = column.y;
-    std::array::from_fn(|i| {
-        let below: u16 = rows[i + 1..].iter().map(|&r| r.min(LAST_MIN_ROWS)).sum();
-        let height = rows[i].min((column.bottom() - y).saturating_sub(below));
+/// The places of the panels in `area`, in the order of [`TITLES`]. On the left Options, as large as
+/// its table, above Pages; on the right the layouts, all of the same height, up to that of the
+/// longest one: the rows that do not divide go to the first ones. Options is narrower than its table
+/// when the layouts would not have room for theirs. Each is cut to `area`, empty when there is no
+/// room left.
+pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 7] {
+    let [options, pages, layouts @ ..] = sheets(state).map(|s| s.size());
+    let widest = layouts.iter().map(|&(width, _)| width).max().unwrap_or(0);
+    let longest = layouts.iter().map(|&(_, height)| height).max().unwrap_or(0);
+
+    let room = area.width.saturating_sub(widest).max(area.width / 2);
+    let left = Rect {
+        width: options.0.min(room),
+        ..area
+    };
+    let options = Rect {
+        height: options
+            .1
+            .min(area.height.saturating_sub(pages.1.min(MIN_ROWS))),
+        ..left
+    };
+    let pages = Rect {
+        y: options.bottom(),
+        height: pages.1.min(area.bottom() - options.bottom()),
+        ..left
+    };
+
+    let count = layouts.len() as u16;
+    let mut y = area.y;
+    let [layout, tor, electrum, mempool, explorer] = std::array::from_fn(|i| {
+        let spare = u16::from((i as u16) < area.height % count);
         let rect = Rect {
+            x: left.right(),
             y,
-            height,
-            ..column
+            width: area.right() - left.right(),
+            height: (area.height / count + spare).min(longest),
         };
         y = rect.bottom();
         rect
-    })
-}
-
-/// The places of the panels in `area`, in the order of [`TITLES`]: Options at the top left, as large
-/// as its table, and Pages at its right; below them Layout above Layout.mempool on the left half of the
-/// width, and on the right half Layout.tor, Layout.electrum and Layout.explorer, each as tall as its
-/// table. When Pages is not
-/// whole at the right of Options, it goes below Options, and the layouts below Pages. Each is cut
-/// to `area`, empty when there is no room left.
-pub fn panel_rects(area: Rect, state: &AppState) -> [Rect; 7] {
-    let [options, pages, layout, tor, electrum, mempool, explorer] =
-        sheets(state).map(|s| s.size());
-    let options = Rect::new(
-        area.x,
-        area.y,
-        options.0.min(area.width),
-        options.1.min(area.height),
-    );
-    let (x, y) = if area.right() - options.right() >= pages.0 {
-        (options.right(), area.y)
-    } else {
-        (area.x, options.bottom())
-    };
-    let pages = Rect::new(
-        x,
-        y,
-        pages.0.min(area.right() - x),
-        pages.1.min(area.bottom() - y),
-    );
-    let y = options.bottom().max(pages.bottom());
-    let height = area.bottom() - y;
-    let half = area.width / 2;
-    let left = Rect::new(area.x, y, half, height);
-    let right = Rect::new(area.x + half, y, area.width - half, height);
-    let [layout, mempool] = stacked(left, [layout.1, mempool.1]);
-    let [tor, electrum, explorer] = stacked(right, [tor.1, electrum.1, explorer.1]);
+    });
     [options, pages, layout, tor, electrum, mempool, explorer]
 }
 
@@ -446,10 +431,10 @@ mod tests {
         let lines = page(&state(Some("rpcport = 18332\n")));
         let text = lines.join("\n");
         assert!(lines[0].starts_with("┌Options─"), "{text}");
-        // "rpcclienttimeout" is 16 wide, then 3 columns of spacing.
-        assert!(lines[1].starts_with("│Name               Value"), "{text}");
+        // "rpcclienttimeout" is 16 wide, then 2 columns of spacing.
+        assert!(lines[1].starts_with("│Name              Value"), "{text}");
         assert!(
-            lines[2].starts_with("│conf               /home/u/.satoprc "),
+            lines[2].starts_with("│conf              /home/u/.satoprc "),
             "{text}"
         );
         assert!(lines[3].starts_with("│rpcconnect "), "{text}");
@@ -471,22 +456,9 @@ mod tests {
         assert!(lines[24].starts_with("│nocolor "), "{text}");
         assert!(lines[25].starts_with("│verbose "), "{text}");
         assert!(lines[26].starts_with('└'), "{text}");
-        // Pages at its right, the layouts below them.
-        assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        assert!(lines[27].starts_with("┌Layout (default)"), "{text}");
-        assert!(lines[27].contains("┐┌Layout.tor (default)"), "{text}");
-    }
-
-    /// The longest address of a node, by IPv4, and the longest source.
-    #[test]
-    fn pages_beside_the_options_with_a_node_on_another_machine() {
-        let cli = Cli {
-            rpcconnect: Some("192.168.100.200".into()),
-            intervalrpc: Some(1),
-            ..Cli::default()
-        };
-        let [options, pages, ..] = panel_rects(Rect::new(0, 1, 100, 36), &state_with(&cli, None));
-        assert_eq!((pages.x, pages.y), (options.right(), 1));
+        // Pages below it, the layouts at their right.
+        assert!(lines[27].starts_with("┌Pages (default)"), "{text}");
+        assert!(lines[0].contains("┐┌Layout (default)"), "{text}");
     }
 
     #[test]
@@ -572,43 +544,40 @@ mod tests {
     }
 
     #[test]
-    fn pages_at_the_right_of_the_options_and_the_layouts_below() {
-        let state = state(Some("[layout]\nram = off 0 16 10 7\n"));
+    fn pages_below_the_options_and_the_layouts_at_their_right() {
+        // The longest address of a node, by IPv4, and the longest source.
+        let cli = Cli {
+            rpcconnect: Some("192.168.100.200".into()),
+            intervalrpc: Some(1),
+            ..Cli::default()
+        };
+        let state = state_with(&cli, Some("[layout]\nram = off 0 16 10 7\n"));
         let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout, tor, electrum, mempool, explorer] = panel_rects(area, &state);
-        assert_eq!((options.x, options.y), (0, 1));
-        assert_eq!((pages.x, pages.y), (options.right(), 1));
-        // Half of the width each, side by side below Options: Layout.mempool below Layout,
-        // Layout.electrum and Layout.explorer below Layout.tor. At 100x37 the last rows of them
-        // are cut: Enter shows them whole.
-        assert_eq!(layout, Rect::new(0, options.bottom(), 50, 6));
-        assert_eq!(mempool, Rect::new(0, layout.bottom(), 50, 3));
-        assert_eq!(tor, Rect::new(50, options.bottom(), 50, 3));
-        assert_eq!(electrum, Rect::new(50, tor.bottom(), 50, 3));
-        assert_eq!(explorer, Rect::new(50, electrum.bottom(), 50, 3));
-        // Borders, header and the rows: 6 pages, whole.
-        assert_eq!(pages.height, 9);
-        assert!(layout.bottom() <= area.bottom() && explorer.bottom() == area.bottom());
-        let rects = [options, pages, layout, tor, electrum, mempool, explorer];
+        let rects = panel_rects(area, &state);
+        let [options, pages, layouts @ ..] = rects;
+        // Options and Pages whole: borders, header and the rows, 24 options and 6 pages.
+        assert_eq!((options.y, options.height), (1, 27));
+        assert_eq!((pages.y, pages.height), (28, 9));
+        assert_eq!((options.x, pages.x, pages.width), (0, 0, options.width));
+        // The layouts from the top to the bottom, the spare row to the first one.
+        assert_eq!(layouts.map(|r| r.height), [8, 7, 7, 7, 7]);
+        assert_eq!((layouts[0].y, layouts[4].bottom()), (1, area.bottom()));
+        for rect in layouts {
+            assert_eq!((rect.x, rect.right()), (options.right(), 100));
+        }
         for (i, a) in rects.iter().enumerate() {
             for b in &rects[i + 1..] {
                 assert!(!a.intersects(*b), "{a:?} {b:?}");
             }
         }
-        let lines = page(&state);
-        let text = lines.join("\n");
-        assert!(lines[0].contains("┐┌Pages (default)"), "{text}");
-        let row = options.bottom() as usize - 1;
-        assert!(lines[row].starts_with("┌Layout (file)"), "{text}");
-        assert!(lines[row].contains("┐┌Layout.tor (default)"), "{text}");
-        // The table, then 8 blank columns.
-        assert!(text.contains("│Page       Active        │"), "{text}");
-        assert_eq!(pages.width, 27);
-        assert!(
-            text.contains("│Panel        Active  Row  Col  Height  Width"),
-            "{text}"
-        );
-        assert!(text.contains("│network      on      8    0 "), "{text}");
+        let text = page(&state).join("\n");
+        assert!(text.contains("│Page       Active"), "{text}");
+        assert!(text.contains("│Panel        On   Row"), "{text}");
+        assert!(text.contains("│network      on   8 "), "{text}");
+        assert!(text.contains("│incomingtransactions  on "), "{text}");
+        // Tall: no taller than the longest layout.
+        let tall = panel_rects(Rect::new(0, 0, 200, 100), &state);
+        assert!(tall[2..].iter().all(|r| r.height == 16), "{tall:?}");
         // Small: what does not fit is cut, never past the area.
         for (w, h) in [(40, 12), (80, 23), (10, 3), (0, 0)] {
             let area = Rect::new(0, 0, w, h);
@@ -619,21 +588,14 @@ mod tests {
     }
 
     #[test]
-    fn pages_below_the_options_when_they_are_too_wide() {
-        // A long path makes Options almost as wide as the page.
+    fn a_long_value_is_cut_and_not_the_layouts() {
         let conf = "/home/u/a/long/path/to/the/configuration/of/satop.ini";
         let state = AppState::new(&Config::merge(&Cli::default(), None, conf.into()));
-        let area = Rect::new(0, 1, 100, 36);
-        let [options, pages, layout, tor, electrum, mempool, explorer] = panel_rects(area, &state);
-        assert!(area.right() - options.right() < pages.width, "{options:?}");
-        assert_eq!((pages.x, pages.y, pages.height), (0, options.bottom(), 9));
-        // The layouts below Pages, cut at the bottom of the page.
-        assert_eq!((layout.y, tor.y), (pages.bottom(), pages.bottom()));
-        assert_eq!(mempool.y, layout.bottom());
-        assert_eq!(mempool.bottom(), area.bottom());
-        assert_eq!(explorer.bottom(), area.bottom());
-        assert!(!pages.intersects(layout) && !layout.intersects(tor));
-        assert!(!electrum.intersects(tor) && electrum.bottom() <= area.bottom());
+        let [options, _, layout, ..] = panel_rects(Rect::new(0, 0, 100, 36), &state);
+        assert_eq!((options.width, layout.width), (56, 44));
+        let text = page(&state).join("\n");
+        assert!(text.contains("  default│┌Layout"), "{text}");
+        assert!(text.contains("│incomingtransactions  on "), "{text}");
     }
 
     #[test]

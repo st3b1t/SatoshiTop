@@ -2,12 +2,12 @@
 
 Terminal dashboard to monitor a Bitcoin full node.
 
-*Update, November 2026: since version 3 SatoshiTop is written in Rust.
+*Update, November 2026: since version 3 **SatoshiTop** is written in Rust.
 The original Node.js version is archived in the [v2.5.x-nodejs](https://github.com/st3b1t/SatoshiTop/tree/v2.5.x-nodejs) branch.*
 
 ## What is SatoshiTop?
 
-SatoshiTop is an *htop for Bitcoin*: a dashboard that shows much of what a
+**SatoshiTop** is an *htop for Bitcoin*: a dashboard that shows much of what a
 modern Bitcoin explorer shows, with very low requirements. It needs no graphical environment and exchanges very little data
 with the node, so it suits slow connections such as Tor and small,
 low-resolution, low-refresh displays.
@@ -38,7 +38,7 @@ low-resolution, low-refresh displays.
 
 ## Quick start
 
-Try SatoshiTop on simulated data, with no Bitcoin full node and no
+Try **SatoshiTop** on simulated data, with no Bitcoin full node and no
 configuration: every panel is fed by fake system metrics and fake RPC responses (see [Fake mode](docs/development.md#fake-mode)).
 
 ```sh
@@ -86,13 +86,13 @@ satop --confgen                  # create a commented ~/.satoprc, readable only 
 satop --confgen ./satop.ini      # or at the path you give
 ```
 
-To show the dashboard on the screen attached to the machine, from an SSH session, give the console device; `satop` takes its size and draws there:
+To show the dashboard on the screen attached to the machine, from an SSH session, give the console device; **SatoshiTop** takes its size and draws there:
 
 ```sh
 satop --tty /dev/tty1
 ```
 
-See [Showing satop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
+See [Showing SatoshiTop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
 
 To start with a single panel filling its page, such as the mempool on a small display, give its name:
 
@@ -125,7 +125,7 @@ The full documentation is in [docs/README.md](docs/README.md).
 
 ## Credits and License
 
-SatoshiTop is written by [st3b1t](https://github.com/st3b1t), PGP key [0xAF2E5D05D21BA845](https://keys.openpgp.org/search?q=0xAF2E5D05D21BA845).
+**SatoshiTop** is written by [st3b1t](https://github.com/st3b1t), PGP key [0xAF2E5D05D21BA845](https://keys.openpgp.org/search?q=0xAF2E5D05D21BA845).
 Proposals and bug reports are welcome in the [issue tracker](https://github.com/st3b1t/SatoshiTop/issues).
 Released under the [MIT License](LICENSE).
 

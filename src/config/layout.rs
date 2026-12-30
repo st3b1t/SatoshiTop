@@ -562,8 +562,9 @@ mod tests {
             parse(Tab::Dashboard).unwrap_err(),
             "invalid [layout] key 'Mempool' in f: mempool is now called mempoolinfo"
         );
-        // On its page the name is right.
-        assert!(parse(Tab::Mempool).is_ok());
+        // The Mempool page never had it.
+        let error = parse(Tab::Mempool).unwrap_err();
+        assert!(error.contains("expected one of treemap, "), "{error}");
         assert!(PANELS.iter().any(|c| panel_name(c.title) == MEMPOOL_INFO));
     }
 

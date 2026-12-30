@@ -2,7 +2,7 @@
 
 What changes between versions 1.4 (with 1.4.1, 1.4.2 and 1.4.3), 1.6 and 1.7
 of the Electrum protocol, the JSON-RPC protocol between light wallets and
-servers such as Electrs and Fulcrum. `satop` speaks version 1.6 only. The
+servers such as Electrs and Fulcrum. **SatoshiTop** speaks version 1.6 only. The
 source is the [Electrum protocol specification](https://electrum-protocol.readthedocs.io/);
 what does not come from it is marked.
 

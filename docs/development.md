@@ -68,7 +68,7 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
 | `src/tor/` | the same for the Tor page: `TorBackend` trait and TCP client of the control protocol (cookie authentication), `TorSnapshot` and `TorFetcher`, the parsing of the replies, `TorHistory` for the bandwidth |
 | `src/mempool/` | the pure logic of the Mempool page: the next blocks the mempool would fill (`projected.rs`), from the fee histogram of the `ElectrumSnapshot`; the transactions that arrive (`txs.rs`), read by `rawtx.rs`, and the task that gathers them with their fees (`feed.rs`) |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`) or page (`mempool/`, where `treemap.rs` is the Mempool panel), one file per panel, `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`, `treemap.rs`, which draws the squares of that panel), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`) or page (`mempool/`, where `treemap.rs` is the Treemap panel), one file per panel, `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`, `treemap.rs`, which draws the squares of that panel), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM`/`FAKETOR` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -95,7 +95,7 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 ### A new value from the Electrum server
 
 Read the method in the [Electrum protocol](https://electrum-protocol.readthedocs.io/en/latest/protocol-methods.html):
-`satop` speaks version 1.6 only.
+**SatoshiTop** speaks version 1.6 only.
 
 1. Add the result type in `src/electrum/types.rs`.
 2. Add a `Result` field to `ElectrumSnapshot` (`src/electrum/snapshot.rs`)
@@ -187,7 +187,7 @@ cargo dev-watch
 
 ### Emulate Linux Terminal in a window
 
-On a node without a desktop environment, `satop` draws on the Linux text
+On a node without a desktop environment, **SatoshiTop** draws on the Linux text
 console, with `--tty` or the systemd unit (see [console.md](console.md)). The
 console has a single font of at most 512 glyphs and 16 colors: what the font
 lacks shows as a diamond. A desktop terminal hides this, since it borrows

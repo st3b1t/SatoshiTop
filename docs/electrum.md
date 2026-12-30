@@ -2,7 +2,7 @@
 
 The Electrum page shows the state of an Electrum server,  whether it answers and how fast, its chain tip beside the one of Bitcoin Core, its fee estimates and mempool, and the other servers it knows.
 
-`satop` speaks **version 1.6** of the Electrum protocol; what changes between
+**SatoshiTop** speaks **version 1.6** of the Electrum protocol; what changes between
 versions 1.4, 1.6 and 1.7 is in [Electrum protocol](electrum-protocol.md).
 
 Its panels are reached with the keys of every page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)),
@@ -69,4 +69,4 @@ are the defaults: the `[layout.electrum]` section turns the panels on or off and
   pruning. Green are those with a TCP port. The title counts them. On a
   narrow panel the IP is left out first, then the columns on the right.
 - **ElectrumAddress**, across the bottom: the hosts and ports the server
-  announces (`Host:`), then the address `satop` connects to (`Address:`).
+  announces (`Host:`), then the address **SatoshiTop** connects to (`Address:`).

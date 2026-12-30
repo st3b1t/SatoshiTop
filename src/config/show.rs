@@ -71,7 +71,7 @@ pub const NAMES: [&str; 44] = [
     "peers",
     "nodeaddress",
     "mempool",
-    "mempool_mempool",
+    "mempool_treemap",
     "mempool_nextblocks",
     "mempool_incomingtransactions",
     "mempool_recenttransactions",
@@ -191,7 +191,7 @@ mod tests {
         for value in [
             "mempool",
             "mempoolinfo",
-            "mempool_mempool",
+            "mempool_treemap",
             "nodeaddress",
             "options",
             "electrum_fees",

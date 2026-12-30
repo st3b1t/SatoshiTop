@@ -199,7 +199,7 @@ mod tests {
         let now = Duration::from_secs(1);
         state.mempool.apply(vec![FeedEvent::Tx(tx)], now);
         let text = screen(100, 36, &state);
-        assert!(text.contains("Mempool (1 tx, 0.0 MvB)"), "{text}");
+        assert!(text.contains("Treemap (1 tx, 0.0 MvB)"), "{text}");
         assert!(text.contains("IncomingTransactions (141 vB/s)"), "{text}");
         assert!(text.contains("RecentTransactions (1.0 tx/s)"), "{text}");
         assert!(text.contains("abab…abab"), "{text}");
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(
             panel_rects(Rect::new(0, 1, 100, 36), &layout),
             [
-                ("Mempool", r(0, 1, 62, 36)),
+                ("Treemap", r(0, 1, 62, 36)),
                 ("NextBlocks", r(62, 1, 38, 9)),
                 ("IncomingTransactions", r(62, 10, 38, 12)),
                 ("RecentTransactions", r(62, 22, 38, 15)),
