@@ -1,6 +1,9 @@
 //! The next blocks, as the mempool would fill them now: its transactions by fee rate, the highest
 //! first, cut into slices as large as a block.
 
+use std::time::Duration;
+
+use crate::bitcoin::blocks::SlidePhase;
 use crate::electrum::types::FeeBin;
 
 /// The virtual size of a full block, in vB: 4 million weight units.
@@ -19,6 +22,82 @@ pub struct NextBlock {
     pub high: f64,
     /// Virtual size, in vB: [`BLOCK_VSIZE`] but for the last block.
     pub vsize: u64,
+}
+
+/// What is left of `histogram` without its first `count` blocks.
+pub fn without_blocks(histogram: &[FeeBin], count: u64) -> Vec<FeeBin> {
+    let mut bins = histogram.to_vec();
+    bins.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut mined = count * BLOCK_VSIZE;
+    for bin in &mut bins {
+        let taken = bin.1.min(mined);
+        bin.1 -= taken;
+        mined -= taken;
+    }
+    bins.retain(|bin| bin.1 > 0);
+    bins
+}
+
+/// How many mined blocks the histogram `next` still counts, when it comes after `previous`, which
+/// counted `counted` of them, and `mined` more were mined in between. A server refreshes its
+/// histogram only every few seconds: the same one, or one that did not get smaller, is from before
+/// the blocks.
+pub fn mined_blocks_in(next: &[FeeBin], previous: &[FeeBin], counted: u64, mined: u64) -> u64 {
+    if next == previous {
+        return counted + mined;
+    }
+    let size = |histogram: &[FeeBin]| histogram.iter().map(|b| b.1).sum::<u64>();
+    let before = size(previous);
+    let taken = (mined * BLOCK_VSIZE).min(before);
+    // Half of what the blocks took: meanwhile other transactions came.
+    if mined > 0 && size(next) + taken / 2 > before {
+        mined
+    } else {
+        0
+    }
+}
+
+/// The arrival of a block: the next blocks shown before it slide right, the first one, now mined,
+/// out of the panel; then a new one appears on the left.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NextSlide {
+    /// The histogram of the mempool before the block.
+    pub previous: Vec<FeeBin>,
+    /// Time since the slide started.
+    pub elapsed: Duration,
+}
+
+impl NextSlide {
+    /// A slide from the `previous` histogram, read at the height `old_tip`, only when the tip grew by
+    /// exactly one block and there was something to show.
+    pub fn start(previous: &[FeeBin], old_tip: u64, new_tip: u64) -> Option<Self> {
+        (new_tip == old_tip + 1 && block_count(previous) > 0).then(|| Self {
+            previous: previous.to_vec(),
+            elapsed: Duration::ZERO,
+        })
+    }
+
+    pub fn phase(&self) -> SlidePhase {
+        SlidePhase::at(self.elapsed)
+    }
+}
+
+/// The next blocks to show in `count` places, the next one first, and the fraction of a place they
+/// are moved right by.
+pub fn next_blocks_frame(
+    histogram: &[FeeBin],
+    slide: Option<&NextSlide>,
+    count: usize,
+) -> (Vec<NextBlock>, f64) {
+    match slide.map(|slide| (slide.phase(), &slide.previous)) {
+        Some((SlidePhase::Sliding(shift), previous)) => (next_blocks(previous, count), shift),
+        // One place to the right: the last place is empty.
+        Some((SlidePhase::Gap, previous)) => (
+            next_blocks(previous, count).into_iter().skip(1).collect(),
+            0.0,
+        ),
+        Some((SlidePhase::Done, _)) | None => (next_blocks(histogram, count), 0.0),
+    }
 }
 
 /// The first `count` blocks the mempool of `histogram` fills, the next one first; the last one of
@@ -110,6 +189,58 @@ pub fn wait(i: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mined_blocks_are_taken_from_the_highest_fee() {
+        let bins = [(1.0, 500_000), (9.0, 600_000), (5.0, 900_000)];
+        assert_eq!(without_blocks(&bins, 1), [(5.0, 500_000), (1.0, 500_000)]);
+        assert_eq!(without_blocks(&bins, 0).len(), 3);
+        assert_eq!(without_blocks(&bins, 2), []);
+        assert_eq!(without_blocks(&bins, 9), []);
+    }
+
+    #[test]
+    fn the_mined_blocks_a_server_still_counts() {
+        let bins = |vsize| [(2.0, vsize)];
+        let old = bins(5_000_000);
+        // Not refreshed: every block mined since is still there.
+        assert_eq!(mined_blocks_in(&old, &old, 0, 0), 0);
+        assert_eq!(mined_blocks_in(&old, &old, 0, 1), 1);
+        assert_eq!(mined_blocks_in(&old, &old, 1, 0), 1);
+        assert_eq!(mined_blocks_in(&old, &old, 1, 1), 2);
+        // Refreshed before the block, then after it.
+        assert_eq!(mined_blocks_in(&bins(5_010_000), &old, 0, 1), 1);
+        assert_eq!(mined_blocks_in(&bins(4_020_000), &old, 0, 1), 0);
+        assert_eq!(mined_blocks_in(&bins(4_020_000), &old, 1, 0), 0);
+        // A block took the whole of a small mempool.
+        assert_eq!(mined_blocks_in(&bins(10_000), &bins(300_000), 0, 1), 0);
+    }
+
+    #[test]
+    fn a_slide_only_for_one_more_block() {
+        let bins = [(2.0, 10)];
+        assert!(NextSlide::start(&bins, 5, 6).is_some());
+        assert!(NextSlide::start(&bins, 5, 5).is_none());
+        assert!(NextSlide::start(&bins, 5, 7).is_none());
+        assert!(NextSlide::start(&bins, 5, 4).is_none());
+        assert!(NextSlide::start(&[], 5, 6).is_none());
+    }
+
+    #[test]
+    fn the_mined_block_leaves_then_the_new_ones_come() {
+        let old = [(9.0, BLOCK_VSIZE), (5.0, BLOCK_VSIZE), (3.0, BLOCK_VSIZE)];
+        let new = [(7.0, 3 * BLOCK_VSIZE)];
+        let mut slide = NextSlide::start(&old, 5, 6).unwrap();
+        let mut frame = |ms| {
+            slide.elapsed = Duration::from_millis(ms);
+            let (blocks, shift) = next_blocks_frame(&new, Some(&slide), 3);
+            (blocks.iter().map(|b| b.median).collect::<Vec<_>>(), shift)
+        };
+        assert_eq!(frame(0), (vec![9.0, 5.0, 3.0], 0.0));
+        assert_eq!(frame(150), (vec![9.0, 5.0, 3.0], 0.5));
+        assert_eq!(frame(300), (vec![5.0, 3.0], 0.0));
+        assert_eq!(frame(500), (vec![7.0; 3], 0.0));
+    }
 
     #[test]
     fn the_mempool_is_cut_into_blocks_from_the_highest_fee() {

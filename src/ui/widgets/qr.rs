@@ -1,5 +1,5 @@
 //! QR code drawn with half blocks: one character is one module wide and two modules tall, so
-//! modules come out square in a terminal.
+//! modules come out square in a terminal. Where there are no half blocks, a module is two spaces.
 
 use qrcodegen::{QrCode, QrCodeEcc};
 use ratatui::buffer::Buffer;
@@ -10,6 +10,8 @@ use ratatui::widgets::Widget;
 /// Light modules around the code, on every side. The standard asks for four; two are enough for
 /// phone cameras and save rows.
 pub const MARGIN: u16 = 2;
+/// The same for [`WideQr`], which takes twice the rows.
+pub const WIDE_MARGIN: u16 = 1;
 
 /// Colors of the dark and the light modules, whatever the terminal theme.
 pub const DARK: Color = Color::Black;
@@ -52,6 +54,12 @@ impl Matrix {
         let side = self.modules() + 2 * MARGIN;
         (side, side.div_ceil(2))
     }
+
+    /// As [`Matrix::size`], for a [`WideQr`].
+    pub fn wide_size(&self) -> (u16, u16) {
+        let side = self.modules() + 2 * WIDE_MARGIN;
+        (2 * side, side)
+    }
 }
 
 /// Draws a [`Matrix`] in the top left corner of its area, dark modules in black on white whatever
@@ -79,6 +87,29 @@ impl Widget for Qr<'_> {
                 buf[(area.x + col, area.y + row)]
                     .set_symbol(symbol)
                     .set_style(style);
+            }
+        }
+    }
+}
+
+/// As [`Qr`], with colored spaces alone, two for each module: for a terminal without half blocks.
+pub struct WideQr<'a>(pub &'a Matrix);
+
+impl Widget for WideQr<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let (width, height) = self.0.wide_size();
+        if area.width < width || area.height < height {
+            return;
+        }
+        for row in 0..height {
+            for col in 0..width {
+                let (x, y) = (col / 2, row);
+                let dark = x >= WIDE_MARGIN
+                    && y >= WIDE_MARGIN
+                    && self.0.dark(x - WIDE_MARGIN, y - WIDE_MARGIN);
+                buf[(area.x + col, area.y + row)]
+                    .set_symbol(" ")
+                    .set_style(Style::default().bg(if dark { DARK } else { LIGHT }));
             }
         }
     }
@@ -144,6 +175,21 @@ mod tests {
         assert_eq!(buf[(MARGIN, 1)].fg, Color::Black);
         // Module column 1: dark frame above, light ring below.
         assert_eq!(buf[(MARGIN + 1, 1)].symbol(), "▀");
+    }
+
+    #[test]
+    fn the_wide_code_has_two_cells_per_module() {
+        let matrix = Matrix::encode("HELLO").unwrap();
+        let (width, height) = matrix.wide_size();
+        assert_eq!((width, height), (46, 23));
+        let area = Rect::new(0, 0, width, height);
+        let mut buf = Buffer::empty(area);
+        WideQr(&matrix).render(area, &mut buf);
+        for (x, y) in (0..width).flat_map(|x| (0..height).map(move |y| (x, y))) {
+            let inside = x >= 2 && y >= 1;
+            let dark = inside && matrix.dark(x / 2 - 1, y - 1);
+            assert_eq!(buf[(x, y)].bg, if dark { DARK } else { LIGHT }, "{x},{y}");
+        }
     }
 
     #[test]

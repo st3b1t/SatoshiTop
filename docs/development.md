@@ -164,9 +164,10 @@ full glyphs of your terminal, run the same command without it.
 The fake node starts at height 978655, mines new blocks and is syncing; its
 peers, mempool and first blocks come from the fixtures. It loads its mempool
 for the first 5 seconds, then the Mempool page starts with a thousand
-transactions. The fake system has 4 cores, 16 GiB of memory,
-`eth0`, three disks, seventeen processes and the versions of a Debian 12
-machine. The fake Electrum server is a Fulcrum that follows the fake node,
+transactions; its IncomingTransactions panel gets a new point every 2.5 seconds
+instead of every minute, so the line is seen moving. The fake system has 4
+cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
+versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that follows the fake node,
 each new block 1.5 seconds later; its features, fee histogram and peers come
 from the fixtures. The fake tor bootstraps in 18 seconds, then builds circuits
 and moves traffic; it has six entry guards, three onion services and the

@@ -11,9 +11,10 @@ use tokio::sync::mpsc;
 use zeromq::{Socket, SocketRecv, SubSocket, ZmqError};
 
 use crate::config::Config;
+use crate::mempool::incoming_tx;
 use crate::mempool::rawtx::{RawTx, Txid, block_txids, parse_tx};
 use crate::mempool::txs::Waiting;
-use crate::tests::feed_fake::{FakeFeed, past_rates};
+use crate::tests::feed_fake::{self, FakeFeed, past_rates};
 
 /// The topics of the two channels.
 const RAWTX: &str = "rawtx";
@@ -139,6 +140,14 @@ impl AnyFeed {
         match self {
             Self::Zmq(_) => Vec::new(),
             Self::Fake(_) => past_rates(crate::tests::seed_from_env(), minutes),
+        }
+    }
+
+    /// The time between two samples of the rate of what enters the mempool.
+    pub fn sample_time(&self) -> Duration {
+        match self {
+            Self::Zmq(_) => incoming_tx::SAMPLE_TIME,
+            Self::Fake(_) => feed_fake::SAMPLE_TIME,
         }
     }
 

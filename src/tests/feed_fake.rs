@@ -13,7 +13,10 @@ use crate::mempool::rawtx::{RawTx, Txid};
 use crate::mempool::txs::Waiting;
 
 /// Longest wait between two transactions, in milliseconds.
-const TX_WAIT_MS: u64 = 250;
+const TX_WAIT_MS: u64 = 400;
+/// Time between two samples of the incoming rate: shorter than with a real node, so its line is seen
+/// moving.
+pub const SAMPLE_TIME: Duration = Duration::from_millis(2500);
 /// Transactions in the mempool from the start.
 const PAST_TXS: usize = 1000;
 /// Chance of a waiting transaction to be in the next block.
@@ -100,9 +103,9 @@ pub fn past_rates(seed: u64, minutes: u64) -> Vec<f64> {
     (0..samples(minutes))
         .map(|i| {
             let t = i as f64;
-            let fall = 3700.0 * (-((t - minutes as f64 * 0.4) / 6.0).powi(2)).exp();
-            let noise = 240.0 * (rng.next_f64() - 0.5);
-            4800.0 + 350.0 * (t / 13.0).sin() + 150.0 * (t / 5.0).cos() - fall + noise
+            let fall = 2300.0 * (-((t - minutes as f64 * 0.4) / 6.0).powi(2)).exp();
+            let noise = 150.0 * (rng.next_f64() - 0.5);
+            3000.0 + 220.0 * (t / 13.0).sin() + 95.0 * (t / 5.0).cos() - fall + noise
         })
         .collect()
 }

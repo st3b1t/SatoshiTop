@@ -36,6 +36,8 @@ const STEPS: [f64; 3] = [CLEARED_RATE, 2000.0, 3000.0];
 pub const CLEARED_COLOR: Color = Color::BrightBlack;
 /// The level line without colors, to tell it from the other.
 const CLEARED_GLYPH: &str = "╌";
+/// The minutes that may go between two labels of the x axis.
+const LABEL_STEPS: [u64; 13] = [1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 360, 720, 1440];
 
 pub const PALETTE: Palette = &[
     ("low", Swatch::Chart(RATE_COLORS[0])),
@@ -114,18 +116,110 @@ fn shifted_plot(incoming: &Incoming, shift: f64, column: f64) -> Plot<'static> {
         .y_domain(0.0, top)
 }
 
-/// Draws the chart in `area`, then colors the line by its height: a layer per color would break it
+/// `minutes` ago with its unit: `-50m`, `-1h`, `-1h30m`; `0` is now.
+fn ago(minutes: u64) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, 0) => "0".to_owned(),
+        (0, m) => format!("-{m}m"),
+        (h, 0) => format!("-{h}h"),
+        (h, m) => format!("-{h}h{m}m"),
+    }
+}
+
+/// A label of the x axis.
+#[derive(Debug, PartialEq)]
+struct TimeLabel {
+    /// The column of its tick.
+    tick: u16,
+    /// The column it starts from.
+    start: u16,
+    text: String,
+}
+
+/// The labels of an x axis of `minutes` from the column `first` to `last`, the oldest first: as many
+/// as fit with a space between them, each over its tick.
+fn time_labels(minutes: u64, first: u16, last: u16) -> Vec<TimeLabel> {
+    let labels = |step: u64| {
+        let mut labels: Vec<TimeLabel> = Vec::new();
+        for ago_minutes in (0..=minutes / step).rev().map(|i| i * step) {
+            let from_left = (minutes - ago_minutes) as f64 / minutes as f64;
+            let tick = first + (from_left * f64::from(last - first)).round() as u16;
+            let text = ago(ago_minutes);
+            let len = text.len() as u16;
+            let free = labels
+                .last()
+                .map_or(0, |l| l.start + l.text.len() as u16 + 1);
+            let start = tick
+                .saturating_sub(len / 2)
+                .min((last + 1).saturating_sub(len))
+                .max(free);
+            if start > tick || start + len > last + 1 {
+                return None;
+            }
+            labels.push(TimeLabel { tick, start, text });
+        }
+        Some(labels)
+    };
+    LABEL_STEPS.into_iter().find_map(labels).unwrap_or_default()
+}
+
+/// Writes the x axis of `minutes` again, with [`time_labels`]: malevich only writes numbers. `data` are
+/// the first and the last column of the lines and their lowest row, in `area`.
+fn draw_time_axis(
+    minutes: u64,
+    (first, last, bottom): (u16, u16, u16),
+    area: Rect,
+    buf: &mut Buffer,
+) {
+    let [axis, text] = [bottom + 1, bottom + 2];
+    if text >= area.height {
+        return;
+    }
+    let at = |x: u16, y: u16| (area.x + x, area.y + y);
+    let text_style = (0..area.width)
+        .map(|x| &buf[at(x, text)])
+        .find(|cell| cell.symbol() != " ")
+        .map(|cell| cell.style());
+    let labels = time_labels(minutes, first, last);
+    let Some(text_style) = text_style.filter(|_| !labels.is_empty()) else {
+        return;
+    };
+    for x in first..=last {
+        buf[at(x, axis)].set_symbol("─");
+    }
+    for x in 0..area.width {
+        buf[at(x, text)].set_symbol(" ");
+    }
+    for label in labels {
+        buf[at(label.tick, axis)].set_symbol("┬");
+        let (x, y) = at(label.start, text);
+        buf.set_string(x, y, label.text, text_style);
+    }
+}
+
+/// Draws the chart of the last `minutes` in `area`, then colors the line by its height: a layer per color would break it
 /// at every change.
-fn draw(plot: &Plot<'static>, area: Rect, buf: &mut Buffer, linux_console: bool, nocolor: bool) {
+fn draw(
+    plot: &Plot<'static>,
+    minutes: u64,
+    area: Rect,
+    buf: &mut Buffer,
+    linux_console: bool,
+    nocolor: bool,
+) {
     plot.widget().render(area, buf);
     let size = malevich::Frame::plain(area.width.into(), area.height.into());
     let mapping = plot.mapping(&size);
     let [line, cleared] = [RATE_COLORS[0], CLEARED_COLOR].map(chart_color);
+    // The first and the last column of the data and their lowest row.
+    let mut data: Option<(u16, u16, u16)> = None;
     for y in 0..area.height {
         for x in 0..area.width {
             let Some((_, rate)) = mapping.data_at(x.into(), y.into()) else {
                 continue;
             };
+            let (first, last, _) = data.unwrap_or((x, x, y));
+            data = Some((first.min(x), last.max(x), y));
             let cell = &mut buf[(area.x + x, area.y + y)];
             if cell.fg == line {
                 cell.set_fg(chart_color(rate_color(rate, linux_console)));
@@ -133,6 +227,9 @@ fn draw(plot: &Plot<'static>, area: Rect, buf: &mut Buffer, linux_console: bool,
                 cell.set_symbol(CLEARED_GLYPH);
             }
         }
+    }
+    if let Some(data) = data {
+        draw_time_axis(minutes, data, area, buf);
     }
 }
 
@@ -150,7 +247,14 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     }
     let plot = incoming_plot(incoming, inner);
     let buf = frame.buffer_mut();
-    draw(&plot, inner, buf, state.linux_console, state.nocolor);
+    draw(
+        &plot,
+        incoming.minutes(),
+        inner,
+        buf,
+        state.linux_console,
+        state.nocolor,
+    );
 }
 
 #[cfg(test)]
@@ -165,7 +269,7 @@ mod tests {
         let area = Rect::new(0, 0, 48, 10);
         let mut buf = Buffer::empty(area);
         let plot = incoming_plot(&Incoming::new(MINUTES, history), area);
-        draw(&plot, area, &mut buf, false, nocolor);
+        draw(&plot, MINUTES, area, &mut buf, false, nocolor);
         buf
     }
 
@@ -179,6 +283,56 @@ mod tests {
     fn the_rate_in_the_title() {
         assert_eq!(title(Some(1239.6)), "IncomingTransactions (1240 vB/s)");
         assert_eq!(title(None), "IncomingTransactions");
+    }
+
+    /// The labels of `minutes` on the 30 columns the panel has at 100x37.
+    fn labels(minutes: u64) -> Vec<String> {
+        let labels = time_labels(minutes, 6, 35);
+        labels.into_iter().map(|l| l.text).collect()
+    }
+
+    #[test]
+    fn the_time_has_its_unit() {
+        let hour = ["-1h", "-50m", "-40m", "-30m", "-20m", "-10m", "0"];
+        assert_eq!(labels(60), hour);
+        assert_eq!(labels(120), ["-2h", "-1h30m", "-1h", "-30m", "0"]);
+        assert_eq!(labels(1440), ["-24h", "-18h", "-12h", "-6h", "0"]);
+        // On a single column, only now.
+        assert_eq!(time_labels(60, 6, 6).len(), 1);
+    }
+
+    #[test]
+    fn the_labels_are_apart_and_on_their_ticks() {
+        for minutes in 10..=1440 {
+            for last in [15, 35, 90, 190] {
+                let labels = time_labels(minutes, 6, last);
+                for label in &labels {
+                    let end = label.start + label.text.len() as u16;
+                    assert!(
+                        (label.start..end).contains(&label.tick),
+                        "{minutes} {label:?}"
+                    );
+                    assert!(end <= last + 1, "{minutes} {label:?}");
+                }
+                for pair in labels.windows(2) {
+                    let end = pair[0].start + pair[0].text.len() as u16;
+                    assert!(end < pair[1].start, "{minutes} {pair:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_axis_written_under_the_chart() {
+        let buf = chart(vec![500.0; samples(MINUTES)], false);
+        let row = |y| (0..48).map(|x| buf[(x, y)].symbol()).collect::<String>();
+        assert!(row(9).trim_start().starts_with("-2h "), "{}", row(9));
+        assert!(row(9).ends_with(" 0"), "{}", row(9));
+        assert!(
+            row(8).contains("└┬──") && row(8).ends_with("┬"),
+            "{}",
+            row(8)
+        );
     }
 
     #[test]
@@ -230,6 +384,7 @@ mod tests {
         let incoming = Incoming::new(MINUTES, vec![500.0; samples(MINUTES)]);
         draw(
             &shifted_plot(&incoming, 0.0, 0.0),
+            MINUTES,
             area,
             &mut buf,
             false,

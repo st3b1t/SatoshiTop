@@ -141,13 +141,17 @@ below are the defaults: the `[layout.mempool]` section turns the panels on or of
   server would fill now, the next one on the right, in the colors of Blocks.
   Inside each, its median fee rate, then the lowest and the highest; under it
   the average wait, such as `+10min`. A rate below 1 sat/vB is shown as `<1`.
+  When the server has a new block they slide right, as in Blocks: the next one
+  goes out, then a new one appears on the left. The server refreshes its data
+  only every few seconds: until then the mined block is left out.
   The title gives how many are shown out of all, such as `(3 of 45)`: a wider
   panel shows more, up to 6. When the server cannot be reached, its error in
   red.
 - **IncomingTransactions**, below it: the vB per second that entered the
   mempool in the last hour, or in the minutes of `incomingtxhist`: one point a
   minute, each the average of 150 seconds, growing from the right; in the
-  title, the rate now. The level line is at 1667 vB/s, what the blocks can
+  title, the rate now. Below, how long ago in minutes and hours (`-50m`,
+  `-1h`); `0` is now. The level line is at 1667 vB/s, what the blocks can
   clear (1 MvB every 10 minutes): above it the mempool grows, and the line
   turns from green to yellow, orange and red. While the node loads its
   mempool the line already drawn stays, with a gap.

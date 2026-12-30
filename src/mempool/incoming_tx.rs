@@ -10,7 +10,7 @@ use crate::config::DEFAULT_INCOMINGTXHIST;
 /// The time the rate is measured on.
 const WINDOW: Duration = Duration::from_secs(150);
 /// Time between two samples: a minute, as [`samples`] counts them.
-const SAMPLE_TIME: Duration = Duration::from_secs(60);
+pub const SAMPLE_TIME: Duration = Duration::from_secs(60);
 /// Around a block the node publishes all its transactions again: those that came at most this long
 /// before it are taken for them. The older ones had entered the mempool.
 const REPUBLISHED_TIME: Duration = Duration::from_secs(10);
@@ -19,6 +19,8 @@ const REPUBLISHED_TIME: Duration = Duration::from_secs(10);
 pub struct Incoming {
     /// The minutes of history kept.
     minutes: u64,
+    /// Time between two samples.
+    sample_time: Duration,
     /// When each transaction of the last [`WINDOW`] came, and its virtual size.
     arrivals: VecDeque<(Duration, Txid, u64)>,
     /// When the first transaction came, since the start or the last [`Incoming::interrupt`].
@@ -46,12 +48,20 @@ impl Incoming {
     pub fn new(minutes: u64, history: Vec<f64>) -> Self {
         Self {
             minutes,
+            sample_time: SAMPLE_TIME,
             arrivals: VecDeque::new(),
             first: None,
             next_sample: None,
             history: history.into(),
             now: Duration::ZERO,
         }
+    }
+
+    /// With `time` between two samples in place of [`SAMPLE_TIME`]: for the simulated node, whose
+    /// minutes go by faster.
+    pub fn sampled_every(mut self, time: Duration) -> Self {
+        self.sample_time = time;
+        self
     }
 
     pub fn minutes(&self) -> u64 {
@@ -61,7 +71,7 @@ impl Incoming {
     /// Counts a transaction that came now.
     pub fn push(&mut self, tx: &RawTx) {
         self.first.get_or_insert(self.now);
-        self.next_sample.get_or_insert(self.now + SAMPLE_TIME);
+        self.next_sample.get_or_insert(self.now + self.sample_time);
         self.arrivals.push_back((self.now, tx.txid, tx.vsize));
     }
 
@@ -82,7 +92,7 @@ impl Incoming {
             if self.history.len() > samples(self.minutes) {
                 self.history.pop_front();
             }
-            self.next_sample = Some(due + SAMPLE_TIME);
+            self.next_sample = Some(due + self.sample_time);
         }
         self.move_to(now);
     }
@@ -179,6 +189,14 @@ mod tests {
         push(&mut longer, 0, 1, 100);
         longer.advance(secs(60 * 500));
         assert_eq!(longer.history().len(), 121);
+    }
+
+    #[test]
+    fn the_simulated_node_is_sampled_more_often() {
+        let mut incoming = Incoming::new(60, Vec::new()).sampled_every(secs(5));
+        push(&mut incoming, 0, 1, 100);
+        incoming.advance(secs(20));
+        assert_eq!(incoming.history().len(), 4);
     }
 
     #[test]

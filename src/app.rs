@@ -32,6 +32,7 @@ use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
 use crate::mempool::feed;
 use crate::mempool::incoming_tx::Incoming;
+use crate::mempool::projected::{NextSlide, mined_blocks_in, without_blocks};
 use crate::mempool::txs::{FeedEvent, Mempool};
 use crate::system::history::SysHistory;
 use crate::system::{AnySys, SysSource};
@@ -86,6 +87,13 @@ pub struct AppState {
     /// Latest snapshot of the Electrum server; `None` until the first one arrives, and while the
     /// Electrum page is off.
     pub electrum: Option<ElectrumSnapshot>,
+    /// The height of the tip in the latest snapshot of the Electrum server, whatever tips it
+    /// announced since: the one its fee histogram goes with.
+    electrum_height: Option<u64>,
+    /// How many mined blocks that histogram still counts.
+    pub mined_blocks: u64,
+    /// The next blocks moving in the NextBlocks panel when one is mined.
+    pub next_slide: Option<NextSlide>,
     /// `electrumserver`, shown in the connection error.
     pub electrum_address: String,
     /// The transactions the node published and not confirmed yet; empty while the Mempool page is
@@ -141,6 +149,9 @@ impl AppState {
             cadence: Cadence::from_config(config),
             node_address: format!("{}:{}", config.rpcconnect, config.rpcport),
             electrum: None,
+            electrum_height: None,
+            mined_blocks: 0,
+            next_slide: None,
             electrum_address: config.electrumserver.clone(),
             mempool: Mempool::default(),
             zmq_addresses: [config.zmqpubrawblock.clone(), config.zmqpubrawtx.clone()],
@@ -243,9 +254,32 @@ impl AppState {
         mempool.is_some_and(is_loading)
     }
 
-    /// Keeps `snapshot` as the latest of the Electrum server.
-    pub fn set_electrum(&mut self, snapshot: ElectrumSnapshot) {
+    /// Keeps `snapshot` as the latest of the Electrum server, and starts the slide of the NextBlocks
+    /// panel if it brings one more block than the previous one: whether a slide started.
+    pub fn set_electrum(&mut self, snapshot: ElectrumSnapshot) -> bool {
+        let height = snapshot.tip.as_ref().ok().map(|tip| tip.height);
+        let previous = self.electrum.as_ref();
+        let histograms = previous
+            .and_then(|s| s.histogram.as_deref().ok())
+            .zip(snapshot.histogram.as_deref().ok());
+        let mut slide = None;
+        let mut mined_blocks = 0;
+        if let Some(((previous, next), (old, new))) =
+            histograms.zip(self.electrum_height.zip(height))
+        {
+            let shown = without_blocks(previous, self.mined_blocks);
+            slide = NextSlide::start(&shown, old, new);
+            let mined = new.saturating_sub(old);
+            mined_blocks = mined_blocks_in(next, previous, self.mined_blocks, mined);
+        }
+        self.mined_blocks = mined_blocks;
+        let started = slide.is_some();
+        if started || snapshot.histogram.is_err() {
+            self.next_slide = slide;
+        }
+        self.electrum_height = height;
         self.electrum = Some(snapshot);
+        started
     }
 
     /// Keeps `snapshot` as the latest of tor, its counters taken `elapsed_secs` after the previous
@@ -273,6 +307,17 @@ impl AppState {
             }
         }
         self.block_slide.is_some()
+    }
+
+    /// As [`AppState::advance_slide`], for the slide of the NextBlocks panel.
+    pub fn advance_next_slide(&mut self, elapsed: Duration) -> bool {
+        if let Some(slide) = &mut self.next_slide {
+            slide.elapsed = elapsed;
+            if slide.phase() == SlidePhase::Done {
+                self.next_slide = None;
+            }
+        }
+        self.next_slide.is_some()
     }
 
     /// Selects the tab on the left (`forward` false) or on the right among the pages that are on,
@@ -771,7 +816,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
         state.mempool.past = feed.past_txs();
         state.mempool.incoming = {
             let minutes = config.incomingtxhist;
-            Incoming::new(minutes, feed.past_rates(minutes))
+            Incoming::new(minutes, feed.past_rates(minutes)).sampled_every(feed.sample_time())
         };
         let (loading, events) = spawn_feed(config, feed);
         (Some(loading), Some(events))
@@ -779,9 +824,10 @@ async fn event_loop<B: Backend<Error = io::Error>>(
         (None, None)
     };
     let mut last_net = Instant::now();
-    // Frames of the Blocks slide, only while one is running.
+    // Frames of the slides of Blocks and NextBlocks, only while one is running.
     let mut frames = timer(FRAME_TIME);
     let mut slide_start = Instant::now();
+    let mut next_slide_start = slide_start;
     // Full redraws, against what other programs write on the screen: ratatui only sends the cells
     // that changed, so anything else stays until then. Without a period the timer exists but its
     // branch never runs.
@@ -853,8 +899,9 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                     autoplay.as_mut().reset(tokio::time::Instant::now() + time);
                 }
             }
-            _ = frames.tick(), if state.block_slide.is_some() => {
+            _ = frames.tick(), if state.block_slide.is_some() || state.next_slide.is_some() => {
                 state.advance_slide(slide_start.elapsed());
+                state.advance_next_slide(next_slide_start.elapsed());
             }
             _ = rpc.tick(), if snapshots.is_some() && !rpc_in_flight => {
                 if let Some(requests) = &rpc_requests {
@@ -891,7 +938,10 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             event = async { electrum_events.as_mut()?.recv().await }, if electrum_events.is_some() => {
                 match event {
                     Some(ElectrumEvent::Snapshot(snapshot)) => {
-                        state.set_electrum(*snapshot);
+                        if state.set_electrum(*snapshot) {
+                            next_slide_start = Instant::now();
+                            frames.reset();
+                        }
                         electrum_in_flight = false;
                     }
                     Some(ElectrumEvent::Tip(header)) => state.set_electrum_tip(header),
@@ -1222,6 +1272,44 @@ mod tests {
         assert!(state.set_node(snapshot_after(1).await));
         assert!(!state.set_node(NodeSnapshot::failed(RpcError::Timeout)));
         assert_eq!(state.block_slide, None);
+    }
+
+    #[test]
+    fn one_more_block_of_the_server_slides_the_next_ones() {
+        use crate::electrum::types::Header;
+        let header = |height| Header {
+            height,
+            hex: String::new(),
+        };
+        let snapshot = |height| ElectrumSnapshot {
+            tip: Ok(header(height)),
+            histogram: Ok(vec![(height as f64, 5_000_000)]),
+            ..ElectrumSnapshot::failed(RpcError::Timeout)
+        };
+        let mut state = AppState::for_tests();
+        assert!(!state.set_electrum(snapshot(5)), "first snapshot");
+        assert!(!state.set_electrum(snapshot(5)), "same tip");
+        // Announced before the histogram that goes with it: the slide waits for that.
+        state.set_electrum_tip(header(6));
+        assert_eq!(state.next_slide, None);
+        assert!(state.set_electrum(snapshot(6)));
+        assert_eq!(state.next_slide.as_ref().unwrap().previous[0].0, 5.0);
+        // The server still counts the mined block, until its histogram gets smaller.
+        assert_eq!(state.mined_blocks, 1);
+        // Another snapshot at the same tip leaves the slide running.
+        assert!(!state.set_electrum(snapshot(6)));
+        assert_eq!(state.mined_blocks, 1);
+        let mut refreshed = snapshot(6);
+        refreshed.histogram = Ok(vec![(1.0, 20_000)]);
+        assert!(!state.set_electrum(refreshed));
+        assert_eq!(state.mined_blocks, 0);
+        assert!(state.advance_next_slide(Duration::from_millis(499)));
+        assert!(!state.advance_next_slide(Duration::from_millis(500)));
+        // Two blocks at once: no slide. A lost server stops it.
+        assert!(!state.set_electrum(snapshot(8)));
+        assert!(state.set_electrum(snapshot(9)));
+        assert!(!state.set_electrum(ElectrumSnapshot::failed(RpcError::Timeout)));
+        assert_eq!(state.next_slide, None);
     }
 
     #[tokio::test]

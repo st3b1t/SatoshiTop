@@ -74,9 +74,14 @@ fn draw_panel(frame: &mut Frame, title: &'static str, rect: Rect, state: &AppSta
         return;
     }
     match title {
-        nextblocks::TITLE => {
-            nextblocks::render(frame, rect, state.electrum.as_ref(), state.linux_console)
-        }
+        nextblocks::TITLE => nextblocks::render(
+            frame,
+            rect,
+            state.electrum.as_ref(),
+            state.mined_blocks,
+            state.next_slide.as_ref(),
+            state.linux_console,
+        ),
         treemap::TITLE => treemap::render(frame, rect, state),
         incoming_tx::TITLE => incoming_tx::render(frame, rect, state),
         recent_tx::TITLE => recent_tx::render(frame, rect, state),

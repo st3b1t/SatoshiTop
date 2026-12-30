@@ -1,6 +1,6 @@
 //! NextBlocks panel: the blocks the mempool would fill now, as columns as tall as their size, the
 //! next one on the right, with their fee rates and the average wait for them, in the colors of the
-//! Blocks panel.
+//! Blocks panel, and as there sliding right when a block comes.
 
 use malevich::Plot;
 use ratatui::Frame;
@@ -10,11 +10,13 @@ use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::electrum::types::FeeBin;
-use crate::mempool::projected::{BLOCK_VSIZE, block_count, next_blocks, rate, wait};
+use crate::mempool::projected::{
+    BLOCK_VSIZE, NextSlide, block_count, next_blocks, next_blocks_frame, rate, wait, without_blocks,
+};
 use crate::ui::bitcoin::blocks::{STYLE, newest_color, newest_text_color};
 use crate::ui::electrum::field;
 use crate::ui::mempool::NOTICE_COLOR;
-use crate::ui::widgets::columns::{Column, column_plot};
+use crate::ui::widgets::columns::{Column, Layout, shifted_column_plot};
 use crate::ui::{ERROR_COLOR, panel_block};
 
 pub const TITLE: &str = "NextBlocks";
@@ -38,10 +40,15 @@ fn title(shown: usize, count: u64) -> String {
 
 /// The chart in `size` columns and rows: the median fee rate and the range inside each bar. The
 /// places the mempool does not fill stay empty, on the left. The next block has the color of the
-/// newest one in Blocks.
-fn next_blocks_plot(histogram: &[FeeBin], size: (u16, u16), linux_console: bool) -> Plot<'static> {
+/// newest one in Blocks. While `slide` runs, its blocks move right.
+fn next_blocks_plot(
+    histogram: &[FeeBin],
+    slide: Option<&NextSlide>,
+    size: (u16, u16),
+    linux_console: bool,
+) -> Plot<'static> {
     let places = places(size.0);
-    let blocks = next_blocks(histogram, places);
+    let (blocks, shift) = next_blocks_frame(histogram, slide, places);
     let columns: Vec<Column> = (0..places)
         .rev()
         .map(|i| {
@@ -58,13 +65,18 @@ fn next_blocks_plot(histogram: &[FeeBin], size: (u16, u16), linux_console: bool)
             }
         })
         .collect();
-    column_plot(&columns, BLOCK_VSIZE as f64, size, STYLE)
+    let layout = Layout::new(size.0, places);
+    let shift = (shift * f64::from(layout.bar + layout.gap)).round() as u16;
+    shifted_column_plot(&columns, BLOCK_VSIZE as f64, size, STYLE, shift)
 }
 
+/// Without the first `mined_blocks` of the mempool of `snapshot`, which the server still counts.
 pub fn render(
     frame: &mut Frame,
     area: Rect,
     snapshot: Option<&ElectrumSnapshot>,
+    mined_blocks: u64,
+    slide: Option<&NextSlide>,
     linux_console: bool,
 ) {
     let Some(snapshot) = snapshot else {
@@ -83,8 +95,9 @@ pub fn render(
     let Some(histogram) = field(frame, area, TITLE, &snapshot.histogram) else {
         return;
     };
+    let histogram = &without_blocks(histogram, mined_blocks);
     let count = block_count(histogram);
-    if count == 0 {
+    if count == 0 && slide.is_none() {
         let empty = Paragraph::new(EMPTY)
             .style(Style::default().fg(NOTICE_COLOR))
             .block(panel_block(TITLE));
@@ -97,7 +110,7 @@ pub fn render(
     if inner.width < 2 || inner.height < 2 {
         return;
     }
-    let plot = next_blocks_plot(histogram, (inner.width, inner.height), linux_console);
+    let plot = next_blocks_plot(histogram, slide, (inner.width, inner.height), linux_console);
     frame.render_widget(plot.widget(), inner);
 }
 
@@ -109,8 +122,8 @@ mod tests {
     fn the_next_block_is_on_the_right() {
         // 2.4 blocks on three places.
         let histogram = [(12.0, 400_000), (4.4, 1_000_000), (0.0, 1_000_000)];
-        let chart =
-            next_blocks_plot(&histogram, (38, 7), false).render(&malevich::Frame::plain(38, 7));
+        let chart = next_blocks_plot(&histogram, None, (38, 7), false)
+            .render(&malevich::Frame::plain(38, 7));
         let rows: Vec<&str> = chart.lines().collect();
         let in_order = |row: &str, words: [&str; 3]| {
             let mut rest = row;
@@ -128,8 +141,8 @@ mod tests {
 
     #[test]
     fn the_places_no_block_fills_stay_empty() {
-        let chart =
-            next_blocks_plot(&[(2.0, 10)], (38, 7), false).render(&malevich::Frame::plain(38, 7));
+        let chart = next_blocks_plot(&[(2.0, 10)], None, (38, 7), false)
+            .render(&malevich::Frame::plain(38, 7));
         assert!(chart.contains("+10min"), "{chart}");
         assert!(!chart.contains("+20min"), "{chart}");
     }
@@ -144,7 +157,7 @@ mod tests {
         for (linux_console, next) in [(false, Color::LightBlue), (true, Color::Cyan)] {
             let area = Rect::new(0, 0, 38, 7);
             let mut buf = Buffer::empty(area);
-            let plot = next_blocks_plot(&histogram, (38, 7), linux_console);
+            let plot = next_blocks_plot(&histogram, None, (38, 7), linux_console);
             plot.widget().render(area, &mut buf);
             // The waits under the bars, the next block on the right.
             let waits: Vec<Color> = (0..38)
@@ -159,6 +172,27 @@ mod tests {
                 .collect();
             assert_eq!((bars[0], bars[bars.len() - 1]), (Color::Blue, next));
         }
+    }
+
+    #[test]
+    fn the_blocks_slide_right_when_one_is_mined() {
+        use std::time::Duration;
+
+        let old = [(12.0, 1_000_000), (5.0, 1_000_000), (3.0, 1_000_000)];
+        let mut slide = NextSlide::start(&old, 5, 6).unwrap();
+        let mut column = |ms, word: &str| {
+            slide.elapsed = Duration::from_millis(ms);
+            let chart = next_blocks_plot(&[(8.0, 3_000_000)], Some(&slide), (38, 7), false)
+                .render(&malevich::Frame::plain(38, 7));
+            let row = chart.lines().nth(4).unwrap_or_default().to_owned();
+            row.find(word).map(|at| row[..at].chars().count())
+        };
+        let (start, half) = (column(0, "5 SvB").unwrap(), column(150, "5 SvB").unwrap());
+        let gap = column(300, "5 SvB").unwrap();
+        assert!(start < half && half < gap, "{start} {half} {gap}");
+        assert_eq!(column(300, "12 SvB"), None);
+        assert_eq!(column(500, "5 SvB"), None);
+        assert!(column(500, "8 SvB").is_some());
     }
 
     #[test]

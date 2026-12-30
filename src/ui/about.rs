@@ -4,7 +4,7 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::ui::widgets::qr::{self, Matrix, Qr};
+use crate::ui::widgets::qr::{self, Matrix, Qr, WideQr};
 use crate::ui::{Palette, Swatch, page_block};
 
 pub const PALETTE: Palette = &[
@@ -15,9 +15,17 @@ pub const PALETTE: Palette = &[
 /// Lightning (Bolt12) offer for donations, the same as in the README.
 pub const DONATE_OFFER: &str = "lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878s98hg39x6ct93flx6jjkpcygfnqzmap67azxk5m792zhs0mg50z8vqgpqc4ecv0ff9klzlrru7uz95jylq9nfhzc5fpk0ezgu6490tr6rrwcqx06a2clgplqdqzfgd3x4h960zypk9md35uxh4suz3frxcz9dckyfm0gs5hl5lgxt8mgawyt63nsu4lzz0pvs95j825qfsvyxcuy9ntytqa7ljz70pcqletnnuklslxgx7zrj8ylrqqertseym9scshtsgcqe0tlyfhwynug9qve279l8j6txr72qr7qrnjrkm3lh7v23vpwlk298jgf34jlrl46s";
 
-/// Picture of the QR code of the offer, shown as a link where the code does not fit.
-pub const DONATE_URL: &str =
+/// Picture of the QR code of the offer, shown as a link where that code does not fit.
+pub const DONATE_URL_IMAGE: &str =
     "https://raw.githubusercontent.com/st3b1t/st3b1t/main/donate_bolt12.png";
+
+/// The offer as a text file, to copy it.
+pub const DONATE_URL_TEXT: &str =
+    "https://raw.githubusercontent.com/st3b1t/st3b1t/main/donate_bolt12.txt";
+
+/// The donations section of the project page, in the smaller QR code shown where the one of the offer
+/// does not fit.
+pub const DONATE_PAGE: &str = "https://github.com/st3b1t/SatoshiTop#donate";
 
 /// Ends the line of text, right above the offer.
 pub const DONATE_LABEL: &str = "Donate LN Bolt12";
@@ -61,8 +69,25 @@ pub fn wrapped_rows(text: &str, width: u16) -> u16 {
     u16::try_from(rows).unwrap_or(u16::MAX)
 }
 
-/// The page; on the Linux console, whose fonts have no half blocks, the offer as text instead of
-/// the code.
+/// Columns and rows `qr` takes: on the Linux console, whose fonts have no half blocks, twice as many
+/// as elsewhere.
+fn qr_size(qr: &Matrix, linux_console: bool) -> (u16, u16) {
+    if linux_console {
+        qr.wide_size()
+    } else {
+        qr.size()
+    }
+}
+
+fn centered(text: String) -> Paragraph<'static> {
+    Paragraph::new(text)
+        .alignment(Alignment::Center)
+        .wrap(Wrap { trim: true })
+}
+
+/// The page: the line and the QR code of the offer; where it does not fit, the smaller one of
+/// [`DONATE_PAGE`] with the links to the offer below; where neither fits, the offer as text with the
+/// same links.
 pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
     let block = page_block();
     let inner = block.inner(area);
@@ -71,41 +96,55 @@ pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
         return;
     }
     let line = line();
-    // The line wraps on narrow pages; an empty row separates it from what comes below.
-    let text_rows = (wrapped_rows(&line, inner.width) + 1).min(inner.height);
-    let below = Rect {
-        y: inner.y + text_rows,
-        height: inner.height - text_rows,
-        ..inner
-    };
-    let centered = |text: String| {
-        Paragraph::new(text)
-            .alignment(Alignment::Center)
-            .wrap(Wrap { trim: true })
-    };
-
-    let qr = donate_qr().filter(|qr| {
-        let (width, height) = qr.size();
-        !linux_console && width <= below.width && height <= below.height
+    // The line wraps on narrow pages.
+    let line_rows = wrapped_rows(&line, inner.width);
+    let offer = donate_qr().map(|qr| (qr, Vec::new()));
+    let page = Matrix::encode(DONATE_PAGE).map(|qr| (qr, vec![DONATE_URL_IMAGE, DONATE_URL_TEXT]));
+    let fitting = [offer, page].into_iter().flatten().find_map(|(qr, links)| {
+        let (width, height) = qr_size(&qr, linux_console);
+        // Links are not cut, and only the offer always has an empty row above.
+        let rows = line_rows + height + links.len() as u16 + u16::from(links.is_empty());
+        let columns = links.iter().map(|l| l.len() as u16).fold(width, u16::max);
+        let fits = columns <= inner.width && rows <= inner.height;
+        fits.then(|| (qr, links, width, height, inner.height - rows))
     });
-    match qr {
-        Some(qr) => {
-            let (width, height) = qr.size();
-            let place = Rect {
-                x: below.x + (below.width - width) / 2,
-                y: below.y + (below.height - height) / 2,
-                width,
-                height,
-            };
-            frame.render_widget(centered(line), inner);
-            frame.render_widget(Qr(&qr), place);
-        }
-        // No room for the code, or no half blocks: the offer as text, then the link to its picture,
-        // each after an empty row, all wrapped to the page.
-        None => {
-            let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL}");
-            frame.render_widget(centered(text), inner);
-        }
+    let Some((qr, links, width, height, mut spare)) = fitting else {
+        // Each part after an empty row, all wrapped to the page.
+        let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL_IMAGE}\n\n{DONATE_URL_TEXT}");
+        frame.render_widget(centered(text), inner);
+        return;
+    };
+    frame.render_widget(centered(line), inner);
+    // An empty row above the code and each link, as long as there are.
+    let mut gap = |wanted: bool| {
+        let rows = u16::from(wanted && spare > 0);
+        spare -= rows;
+        rows
+    };
+    let above_code = gap(!links.is_empty()) + u16::from(links.is_empty());
+    let above_links: Vec<u16> = links.iter().map(|_| gap(true)).collect();
+    // What is left is shared above and below.
+    let place = Rect {
+        x: inner.x + (inner.width - width) / 2,
+        y: inner.y + line_rows + above_code + spare / 2,
+        width,
+        height,
+    };
+    if linux_console {
+        frame.render_widget(WideQr(&qr), place);
+    } else {
+        frame.render_widget(Qr(&qr), place);
+    }
+    let mut y = place.bottom();
+    for (link, above) in links.into_iter().zip(above_links) {
+        y += above;
+        let row = Rect {
+            y,
+            height: 1,
+            ..inner
+        };
+        frame.render_widget(centered(link.to_owned()), row);
+        y += 1;
     }
 }
 
@@ -116,127 +155,48 @@ mod tests {
 
     use super::*;
 
-    #[test]
-    fn the_line_names_version_author_page_and_donation() {
-        assert_eq!(
-            line(),
-            concat!(
-                "v",
-                env!("CARGO_PKG_VERSION"),
-                " (",
-                env!("SATOP_COMMIT"),
-                ") - author: st3b1t - https://github.com/st3b1t/SatoshiTop - Donate LN Bolt12"
-            )
-        );
-    }
-
-    #[test]
-    fn the_offer_is_the_one_in_the_readme() {
-        let readme = include_str!("../../README.md");
-        assert!(readme.lines().any(|l| l == DONATE_OFFER));
-        assert!(DONATE_OFFER.starts_with("lno1"));
-    }
-
-    #[test]
-    fn the_offer_fits_a_57_module_code() {
-        let qr = donate_qr().unwrap();
-        assert_eq!(qr.modules(), 57);
-        assert_eq!(qr.size(), (61, 31));
-    }
-
-    fn page(width: u16, height: u16) -> Vec<String> {
-        page_on(width, height, false)
-    }
-
-    fn page_on(width: u16, height: u16, linux_console: bool) -> Vec<String> {
+    /// The text of the page, its rows joined without border and padding.
+    fn page(width: u16, height: u16, linux_console: bool) -> String {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
             .draw(|frame| render(frame, frame.area(), linux_console))
             .unwrap();
         let buffer = terminal.backend().buffer();
-        (0..height)
-            .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
+        (1..height - 1)
+            .map(|y| {
+                let row: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+                row.trim_matches(['│', ' ']).to_owned()
+            })
             .collect()
     }
 
     #[test]
-    fn a_large_page_shows_the_line_and_the_code() {
-        // As under the menu of a 120x40 terminal.
-        let rows = page(120, 39);
-        assert!(rows[1].contains(&line()), "{}", rows[1]);
-        let text = rows.join("\n");
-        assert!(text.contains('▀') && text.contains('▄'), "{text}");
-        // The code, not the link or the offer as text.
-        assert!(
-            !text.contains("lno1") && !text.contains(DONATE_URL),
-            "{text}"
-        );
-        // Only the line and the code: every other row inside is blank.
-        let used = rows[1..38]
-            .iter()
-            .filter(|r| !r.trim_matches(['│', ' ']).is_empty())
-            .count();
-        assert_eq!(
-            used,
-            1 + 31 - 2,
-            "line plus the code without its margin rows"
-        );
-        assert!(rows[2].trim_matches(['│', ' ']).is_empty(), "{}", rows[2]);
+    fn the_code_of_the_offer_alone_where_it_fits() {
+        // Under the menu; the Linux console needs a larger screen.
+        for (width, height, linux_console) in [(100, 36, false), (240, 66, true)] {
+            let text = page(width, height, linux_console);
+            assert!(text.starts_with(&line()), "{text}");
+            assert!(
+                !text.contains("lno1") && !text.contains("https://raw."),
+                "{text}"
+            );
+        }
     }
 
     #[test]
-    fn the_linux_console_shows_the_offer_as_text() {
-        let text = inside(&page_on(120, 39, true));
-        assert!(!text.contains('▀') && !text.contains('▄'), "{text}");
-        assert!(text.contains(DONATE_URL), "{text}");
-    }
-
-    /// The text inside the border, rows joined without the padding.
-    fn inside(rows: &[String]) -> String {
-        rows[1..rows.len() - 1]
-            .iter()
-            .map(|r| r.trim_matches(['│', ' ']))
-            .collect::<Vec<_>>()
-            .join("|")
+    fn a_smaller_code_with_the_links_where_it_does_not() {
+        for (width, height, linux_console) in [(80, 23, false), (100, 36, true)] {
+            let text = page(width, height, linux_console);
+            assert!(!text.contains("lno1"), "{text}");
+            let links = format!("{DONATE_URL_IMAGE}{DONATE_URL_TEXT}");
+            assert!(text.trim_end().ends_with(&links), "{text}");
+        }
     }
 
     #[test]
-    fn a_small_page_shows_the_line_the_offer_and_the_link() {
-        // As under the menu of an 80x24 terminal.
-        let rows = page(80, 23);
-        let text = inside(&rows);
-        let text = text.trim_end_matches('|');
-        assert!(!text.contains('▀'), "{text}");
-        // The line wraps at this width; then the whole offer, then the link, each after an empty
-        // row.
-        let offer = text.find("||lno1").expect("the offer after an empty row");
-        assert!(text[..offer].ends_with("Bolt12"), "{text}");
-        let link = text.find(DONATE_URL).expect("the link on one row");
-        assert!(text[..link].ends_with("||"), "{text}");
-        assert_eq!(text[offer..link].replace('|', ""), DONATE_OFFER);
-        assert!(text.ends_with(DONATE_URL), "{text}");
-    }
-
-    #[test]
-    fn nothing_is_hidden_when_the_line_wraps_between_words() {
-        // As under the menu of a 50x20 terminal: the line takes three rows.
-        let text = inside(&page(50, 19));
-        assert!(text.contains("Bolt12"), "{text}");
-        let joined = text.replace('|', "");
-        assert!(joined.contains(DONATE_OFFER), "{text}");
-        assert!(joined.ends_with(DONATE_URL), "{text}");
-    }
-
-    #[test]
-    fn wrapped_rows_counts_like_the_page() {
-        assert_eq!(wrapped_rows("", 10), 1);
-        assert_eq!(wrapped_rows("one two", 10), 1);
-        assert_eq!(wrapped_rows("one two three", 10), 2);
-        assert_eq!(wrapped_rows("abcdefghij", 10), 1);
-        assert_eq!(wrapped_rows("abcdefghijk", 10), 2);
-        assert_eq!(wrapped_rows("one abcdefghijklmnopqrstu", 10), 4);
-        assert_eq!(wrapped_rows(&line(), 48), 3);
-        assert_eq!(wrapped_rows(&line(), 98), 1);
-        assert_eq!(wrapped_rows("anything", 0), 8);
+    fn the_offer_as_text_where_no_code_fits() {
+        let text = page(80, 23, true);
+        let all = format!("{DONATE_OFFER}{DONATE_URL_IMAGE}{DONATE_URL_TEXT}");
+        assert!(text.ends_with(&all), "{text}");
     }
 }

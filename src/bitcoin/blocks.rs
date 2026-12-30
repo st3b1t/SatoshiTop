@@ -89,7 +89,7 @@ pub struct BlockSlide {
     pub elapsed: Duration,
 }
 
-/// Where a [`BlockSlide`] is.
+/// Where a slide of blocks is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SlidePhase {
     /// The old blocks are moving right: the fraction of one place, 0 to 1.
@@ -98,6 +98,19 @@ pub enum SlidePhase {
     Gap,
     /// The new block is shown.
     Done,
+}
+
+impl SlidePhase {
+    /// The phase of a slide started `elapsed` ago.
+    pub fn at(elapsed: Duration) -> Self {
+        if elapsed < SLIDE_TIME {
+            Self::Sliding(elapsed.as_secs_f64() / SLIDE_TIME.as_secs_f64())
+        } else if elapsed < SLIDE_TIME + GAP_TIME {
+            Self::Gap
+        } else {
+            Self::Done
+        }
+    }
 }
 
 impl BlockSlide {
@@ -112,13 +125,7 @@ impl BlockSlide {
     }
 
     pub fn phase(&self) -> SlidePhase {
-        if self.elapsed < SLIDE_TIME {
-            SlidePhase::Sliding(self.elapsed.as_secs_f64() / SLIDE_TIME.as_secs_f64())
-        } else if self.elapsed < SLIDE_TIME + GAP_TIME {
-            SlidePhase::Gap
-        } else {
-            SlidePhase::Done
-        }
+        SlidePhase::at(self.elapsed)
     }
 }
 

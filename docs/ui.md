@@ -190,9 +190,12 @@ off are dimmed. On a small screen the layouts and the long values are cut:
 
 ### About
 
-Where the QR code of the donation offer does not fit, and on the Linux
-console, whose fonts lack its half blocks, the page shows the offer as text,
-then a link to a picture of the QR code.
+The page shows the QR code of the donation offer. Where it does
+not fit, a smaller one opens the donations section of the project page, with
+the links to a picture of the first code and to a text file with the offer
+below it; where not even that fits, the offer is shown as text with the same
+links. On the Linux console, whose fonts lack half blocks, the codes take twice
+the columns and rows: the one of the offer needs about 120x64 characters.
 
 ## Panels
 
