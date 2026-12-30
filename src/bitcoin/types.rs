@@ -115,13 +115,31 @@ pub struct SmartFee {
 }
 
 /// `getblockstats`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct BlockStats {
     pub height: u64,
     pub time: i64,
     pub total_size: u64,
     #[serde(default)]
     pub txs: u64,
+    /// Weight of its transactions, the coinbase left out as in `total_size`.
+    #[serde(default)]
+    pub total_weight: u64,
+    /// In satoshis, as `subsidy`.
+    #[serde(default)]
+    pub totalfee: u64,
+    #[serde(default)]
+    pub subsidy: u64,
+    /// The fee rates at 10, 25, 50, 75 and 90% of its weight, in whole sat/vB.
+    #[serde(default)]
+    pub feerate_percentiles: Vec<u64>,
+}
+
+impl BlockStats {
+    /// The average fee rate, in sat/vB; `None` for a block with only its coinbase.
+    pub fn fee_rate(&self) -> Option<f64> {
+        (self.total_weight > 0).then(|| self.totalfee as f64 * 4.0 / self.total_weight as f64)
+    }
 }
 
 #[cfg(test)]

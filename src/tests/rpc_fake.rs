@@ -2,7 +2,12 @@
 //!
 //! The chain starts at the last block of the fixtures, 978655, and a new block is mined every
 //! [`BLOCK_INTERVAL`]: its stats copy one of the five fixture blocks, with its own height, hash and
-//! time. A height below the fixtures or above the tip, or an unknown method, is a JSON-RPC error.
+//! time; so do the blocks below the fixtures. A height above the tip, or an unknown method, is a
+//! JSON-RPC error.
+//!
+//! The transactions are made up from their ids: the ones of a block hold its height and their
+//! place in it, any other id is of one in the mempool. What an input spends does not match the
+//! outputs of the transaction it names, but in the histories of [`explorer_fake`].
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -10,6 +15,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::Rng;
+use super::explorer_fake::{self, WalletTx, any_script, wallet_tx};
 use crate::bitcoin::rpc::{RpcBackend, RpcError};
 use crate::mempool::rawtx::Txid;
 use crate::mempool::types::MempoolEntry;
@@ -173,7 +179,8 @@ impl FakeRpc {
                 Ok(state.smartfee(target))
             }
             "getblockstats" => {
-                let height = params.first().and_then(as_u64);
+                let hash = || block_height(text(params, 0), tip);
+                let height = params.first().and_then(as_u64).or_else(hash);
                 let stats = height.and_then(|h| block_stats(h, tip));
                 stats.ok_or_else(|| RpcError::Rpc {
                     code: -8,
@@ -181,6 +188,22 @@ impl FakeRpc {
                 })
             }
             "getmempoolentry" => Ok(mempool_entry(params)),
+            "getblockhash" => {
+                let height = params.first().and_then(as_u64).filter(|&h| h <= tip);
+                height
+                    .map(|h| json!(block_hash(h)))
+                    .ok_or_else(|| RpcError::Rpc {
+                        code: -8,
+                        message: "Block height out of range".into(),
+                    })
+            }
+            "getblock" => block(text(params, 0), tip).ok_or_else(not_found),
+            "getblockheader" => block_height(text(params, 0), tip)
+                .map(|height| json!({ "height": height }))
+                .ok_or_else(not_found),
+            "getrawtransaction" => transaction(text(params, 0), tip).ok_or_else(not_found),
+            "validateaddress" => Ok(explorer_fake::validate(text(params, 0))),
+            "gettxout" => Ok(unspent(params, tip)),
             _ => Err(RpcError::Rpc {
                 code: -32601,
                 message: "Method not found".into(),
@@ -259,26 +282,26 @@ fn mempool_entry(params: &[Value]) -> Value {
     let mut rng = Rng::new(seed.unwrap_or(0));
     // From 0.1 to 40 sat/vB, half of them below 0.5.
     let rate = 0.1 * 400f64.powf(rng.next_f64().powf(1.9));
-    let vsize = 1000;
+    let (vsize, ..) = tx_shape(txid);
     json!({
         "vsize": vsize,
         "weight": 4 * vsize,
-        "fees": { "base": (rate * f64::from(vsize)).round() / 1e8 },
+        "fees": { "base": (rate * vsize as f64).round() / 1e8 },
     })
 }
 
-/// `getblockstats` for `height`: from the fixtures up to [`START_TIP`], then a copy of one of them
-/// with the height, hash and time of the new block.
+/// `getblockstats` for `height`: from the fixtures, or a copy of one of them with the height, hash
+/// and time of the block.
 fn block_stats(height: u64, tip: u64) -> Option<Value> {
     if height > tip {
         return None;
     }
     let blocks = fixture(BLOCKSTATS);
-    if height <= START_TIP {
-        return blocks.get(height.to_string()).cloned();
+    if let Some(stats) = blocks.get(height.to_string()) {
+        return Some(stats.clone());
     }
     let first = START_TIP + 1 - FIXTURE_BLOCKS;
-    let template = first + (height - first) % FIXTURE_BLOCKS;
+    let template = first + height % FIXTURE_BLOCKS;
     let mut stats = blocks.get(template.to_string())?.clone();
     stats["height"] = json!(height);
     stats["blockhash"] = json!(block_hash(height));
@@ -286,26 +309,31 @@ fn block_stats(height: u64, tip: u64) -> Option<Value> {
     Some(stats)
 }
 
-/// Timestamp of the block at `height`: from the fixtures up to [`START_TIP`], made up above it.
+/// Timestamp of the block at `height`: from the fixtures, or made up.
 pub fn block_timestamp(height: u64) -> i64 {
-    let blocks = fixture(BLOCKSTATS);
-    if height <= START_TIP {
-        return blocks[height.to_string()]["time"].as_i64().unwrap_or(0);
-    }
-    block_time(&blocks, height)
+    block_time(&fixture(BLOCKSTATS), height)
 }
 
-/// Timestamp of a block above [`START_TIP`]: [`BLOCK_SPACING`] per block after the last fixture,
-/// shifted by up to [`BLOCK_JITTER`]. It depends only on the height, so a block keeps its time and
-/// the next one is always later.
+/// Timestamp of a block: the one of the fixtures or, out of them, [`BLOCK_SPACING`] per block from
+/// the nearest one, shifted by up to [`BLOCK_JITTER`]. It depends only on the height, so a block
+/// keeps its time and the next one is always later.
 fn block_time(blocks: &Value, height: u64) -> i64 {
-    let start = blocks[START_TIP.to_string()]["time"].as_i64().unwrap_or(0);
+    let nearest = height.clamp(START_TIP + 1 - FIXTURE_BLOCKS, START_TIP);
+    let start = blocks[nearest.to_string()]["time"].as_i64().unwrap_or(0);
+    if height == nearest {
+        return start;
+    }
     let jitter = Rng::new(height).below(2 * BLOCK_JITTER + 1) as i64 - BLOCK_JITTER as i64;
-    start + (height - START_TIP) as i64 * BLOCK_SPACING + jitter
+    start + (height as i64 - nearest as i64) * BLOCK_SPACING + jitter
 }
 
-/// A made-up block hash, with leading zeros like a real one.
+/// The hash of a block: the one of the fixtures or a made-up one, with leading zeros like a real
+/// one, that ends with its height.
 fn block_hash(height: u64) -> String {
+    let blocks = fixture(BLOCKSTATS);
+    if let Some(hash) = blocks[height.to_string()]["blockhash"].as_str() {
+        return hash.to_owned();
+    }
     let mut rng = Rng::new(height);
     let hex = format!(
         "{:016x}{:016x}{:016x}",
@@ -313,7 +341,206 @@ fn block_hash(height: u64) -> String {
         rng.next_u64(),
         rng.next_u64()
     );
-    format!("{:0>64}", &hex[..44])
+    format!("{:0>56}{height:08x}", &hex[..36])
+}
+
+/// The height of the block with `hash`.
+fn block_height(hash: &str, tip: u64) -> Option<u64> {
+    let made_up = hash
+        .get(56..)
+        .and_then(|height| u64::from_str_radix(height, 16).ok());
+    (START_TIP + 1 - FIXTURE_BLOCKS..=START_TIP)
+        .chain(made_up)
+        .find(|&height| height <= tip && block_hash(height) == hash)
+}
+
+/// `getblock` with the ids of the transactions.
+fn block(hash: &str, tip: u64) -> Option<Value> {
+    let height = block_height(hash, tip)?;
+    let stats = block_stats(height, tip)?;
+    let count = stats["txs"].as_u64()?;
+    let mut block = json!({
+        "hash": hash,
+        "confirmations": tip - height + 1,
+        "size": stats["total_size"],
+        "weight": stats["total_weight"],
+        "height": height,
+        "time": stats["time"],
+        "tx": (0..count).map(|i| block_txid(height, i)).collect::<Vec<_>>(),
+    });
+    if height > 0 {
+        block["previousblockhash"] = json!(block_hash(height - 1));
+    }
+    if height < tip {
+        block["nextblockhash"] = json!(block_hash(height + 1));
+    }
+    Some(block)
+}
+
+/// The id of transaction `i` of the block at `height`: its last digits hold both, scrambled.
+pub fn block_txid(height: u64, i: u64) -> String {
+    let place = height << 32 | i;
+    let mut rng = Rng::new(place);
+    let start = rng.next_u64();
+    let scrambled = place ^ Rng::new(start).next_u64();
+    let middle = (rng.next_u64(), rng.next_u64());
+    format!(
+        "{start:016x}{:016x}{:016x}{scrambled:016x}",
+        middle.0, middle.1
+    )
+}
+
+/// The height of the block of a transaction and its place in it; `None` for one in the mempool.
+pub fn tx_place(txid: &str) -> Option<(u64, u64)> {
+    let word = |at: usize| u64::from_str_radix(txid.get(at..at + 16)?, 16).ok();
+    let place = word(48)? ^ Rng::new(word(0)?).next_u64();
+    let (height, i) = (place >> 32, place & 0xffff_ffff);
+    (block_txid(height, i) == txid).then_some((height, i))
+}
+
+/// The generator of everything about a transaction.
+fn tx_rng(txid: &str) -> Rng {
+    let start = txid.get(16..32);
+    Rng::new(
+        start
+            .and_then(|s| u64::from_str_radix(s, 16).ok())
+            .unwrap_or(0),
+    )
+}
+
+/// The virtual size of a transaction, its inputs and its outputs.
+fn tx_shape(txid: &str) -> (u64, u64, u64) {
+    let mut rng = tx_rng(txid);
+    // Most often one input and two outputs.
+    let few = |rng: &mut Rng| {
+        if rng.below(8) == 0 {
+            3 + rng.below(40)
+        } else {
+            1 + rng.below(2)
+        }
+    };
+    let inputs = few(&mut rng);
+    let outputs = few(&mut rng);
+    (11 + 68 * inputs + 31 * outputs, inputs, outputs)
+}
+
+/// An output of `txid` as another transaction spends it, in satoshis and with its script.
+fn output(txid: &str, n: u64) -> (u64, Value) {
+    if wallet_tx(txid).is_some()
+        && let Some(tx) = transaction(txid, START_TIP)
+    {
+        let output = &tx["vout"][n as usize];
+        let value = output["value"].as_f64().unwrap_or(0.0) * 1e8;
+        return (value.round() as u64, output["scriptPubKey"].clone());
+    }
+    let mut rng = Rng::new(tx_rng(txid).next_u64() ^ n);
+    // From 0.0001 to 10 BTC.
+    let value = (10_000.0 * 100_000f64.powf(rng.next_f64())) as u64;
+    (value, any_script(&mut rng))
+}
+
+/// `getrawtransaction` of any id, but not of one that looks like a block hash.
+pub fn transaction(txid: &str, tip: u64) -> Option<Value> {
+    if txid.starts_with("00000000") {
+        return None;
+    }
+    let place = tx_place(txid).filter(|&(height, _)| height <= tip);
+    let wallet = wallet_tx(txid);
+    let coinbase = place.is_some_and(|(_, i)| i == 0);
+    let (vsize, input_count, output_count) = tx_shape(txid);
+    let mut rng = Rng::new(tx_rng(txid).next_u64());
+    let fee = mempool_entry(&[json!(txid)])["fees"]["base"].as_f64()?;
+    let btc = |satoshis: u64| satoshis as f64 / 1e8;
+    let mut total = 0;
+    let mut inputs = Vec::new();
+    if coinbase {
+        inputs.push(json!({ "coinbase": "00" }));
+        let stats = block_stats(place?.0, tip)?;
+        total = stats["subsidy"].as_u64()? + stats["totalfee"].as_u64()?;
+    } else {
+        // Outputs of the blocks below this one, or below the tip.
+        let below = place.map_or(tip + 1, |(height, _)| height);
+        let mut own = wallet.and_then(WalletTx::spends);
+        for _ in 0..input_count {
+            let (height, spent, n) = match own.take() {
+                Some((height, txid)) => (height.unwrap_or(0), txid, 0),
+                None => {
+                    let height = below.saturating_sub(1 + rng.below(5000));
+                    let spent = block_txid(height, 1 + rng.below(500));
+                    let n = rng.below(2) % tx_shape(&spent).2;
+                    (height, spent, n)
+                }
+            };
+            let (value, script) = output(&spent, n);
+            total += value;
+            let mut input = json!({ "txid": spent, "vout": n });
+            if place.is_some() {
+                let prevout =
+                    json!({ "height": height, "value": btc(value), "scriptPubKey": script });
+                input["prevout"] = prevout;
+            }
+            inputs.push(input);
+        }
+        total = total.saturating_sub((fee * 1e8).round() as u64);
+    }
+    // Each output takes a part of what is left, the last one the rest.
+    let outputs: Vec<Value> = (0..output_count)
+        .map(|n| {
+            let part = if n + 1 == output_count {
+                total
+            } else {
+                rng.below(total + 1)
+            };
+            total -= part;
+            let script = match wallet {
+                Some(tx) if n == 0 && tx.spends().is_none() => explorer_fake::script(tx.wallet),
+                _ => any_script(&mut rng),
+            };
+            json!({ "n": n, "value": btc(part), "scriptPubKey": script })
+        })
+        .collect();
+    let mut tx = json!({
+        "txid": txid,
+        "vsize": vsize,
+        "weight": 4 * vsize,
+        "vin": inputs,
+        "vout": outputs,
+    });
+    if let Some((height, _)) = place {
+        tx["blockhash"] = json!(block_hash(height));
+        tx["confirmations"] = json!(tip - height + 1);
+        tx["blocktime"] = json!(block_timestamp(height));
+        if !coinbase {
+            tx["fee"] = json!(fee);
+        }
+    }
+    Some(tx)
+}
+
+/// `gettxout`: any output of a transaction in a block is unspent.
+fn unspent(params: &[Value], tip: u64) -> Value {
+    let txid = text(params, 0);
+    let Some((height, _)) = tx_place(txid).filter(|&(height, _)| height <= tip) else {
+        return Value::Null;
+    };
+    let (value, script) = output(txid, params.get(1).and_then(as_u64).unwrap_or(0));
+    json!({
+        "confirmations": tip - height + 1,
+        "value": value as f64 / 1e8,
+        "scriptPubKey": script,
+    })
+}
+
+fn not_found() -> RpcError {
+    RpcError::Rpc {
+        code: -5,
+        message: "No such mempool or blockchain transaction".into(),
+    }
+}
+
+/// Parameter `i` as text, empty if it is not.
+fn text(params: &[Value], i: usize) -> &str {
+    params.get(i).and_then(Value::as_str).unwrap_or_default()
 }
 
 fn fixture(text: &str) -> Value {

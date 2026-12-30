@@ -1,27 +1,37 @@
 //! The Explorer page: its panels on the grid of [`gridset`], at the places of its layout
 //! (`[layout.explorer]`). By default Search above Results, both as wide as the page.
-//!
-//! Both are still empty.
+
+pub mod results;
+pub mod search;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
+use ratatui::style::Color;
 
 use crate::app::AppState;
 use crate::config::layout::Layout;
 use crate::ui::gridset::{self, Cell, cell};
-use crate::ui::panel_block;
-
-pub const SEARCH_TITLE: &str = "Search";
-pub const RESULTS_TITLE: &str = "Results";
+use crate::ui::{Palette, Swatch, menu, panel_block};
 
 /// The titles of the panels of the page, in the order of `[layout.explorer]` and of the names of
 /// `--show`.
-pub const TITLES: [&str; 2] = [SEARCH_TITLE, RESULTS_TITLE];
+pub const TITLES: [&str; 2] = [search::TITLE, results::TITLE];
 
 // `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 2] = [
-    cell(SEARCH_TITLE, 0, 0, 5, 40),
-    cell(RESULTS_TITLE, 5, 0, 35, 40),
+    cell(search::TITLE, 0, 0, 5, 40),
+    cell(results::TITLE, 5, 0, 35, 40),
+];
+
+/// Colors of the labels and headers, of the hint below the search field, shared by the panels.
+pub const LABEL_COLOR: Color = Color::Yellow;
+pub const HINT_COLOR: Color = Color::DarkGray;
+
+/// Every color of the page, but the ones of the transactions, which are those of RecentTransactions,
+/// and of the fee rates, those of Treemap.
+pub const PALETTE: Palette = &[
+    ("label", Swatch::Text(LABEL_COLOR)),
+    ("hint", Swatch::Text(HINT_COLOR)),
 ];
 
 /// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
@@ -32,21 +42,51 @@ pub fn panel_rects(area: Rect, layout: &Layout) -> Vec<(&'static str, Rect)> {
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let places = panel_rects(area, state.layouts.explorer());
-    gridset::draw(frame, &places, draw_panel);
+    gridset::draw(frame, &places, |frame, title, rect| {
+        draw_panel(frame, title, rect, state)
+    });
 }
 
 /// Draws panel `i` of the page (in the order of [`panel_rects`]) in `rect`.
 pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
     if let Some(cell) = state.layouts.explorer().on_cells().get(i) {
-        draw_panel(frame, cell.title, rect);
+        draw_panel(frame, cell.title, rect, state);
     }
 }
 
 /// Draws the panel titled `title` in `rect`.
-fn draw_panel(frame: &mut Frame, title: &'static str, rect: Rect) {
-    if !rect.is_empty() {
-        frame.render_widget(panel_block(title), rect);
+fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
+    if rect.is_empty() {
+        return;
     }
+    match title {
+        search::TITLE => search::render(frame, rect, state),
+        results::TITLE => results::render(frame, rect, state),
+        _ => {}
+    }
+}
+
+/// How many rows of the list of the results fit on a terminal of the size of `screen`; none while
+/// Results is not on it.
+pub fn page_rows(screen: Rect, state: &AppState) -> usize {
+    if state.tab != menu::Tab::Explorer || !crate::ui::fits(screen) {
+        return 0;
+    }
+    let page = Rect {
+        y: screen.y + menu::HEIGHT,
+        height: screen.height - menu::HEIGHT,
+        ..screen
+    };
+    let places = panel_rects(page, state.layouts.explorer());
+    let place = places
+        .iter()
+        .position(|(title, _)| *title == results::TITLE);
+    let panel = match (place, state.focus.filter(|_| state.zoomed)) {
+        (Some(i), Some(zoomed)) if i == zoomed => page,
+        (Some(i), None) => places[i].1,
+        _ => return 0,
+    };
+    results::list_rows(panel_block("").inner(panel), &state.explorer.view)
 }
 
 #[cfg(test)]

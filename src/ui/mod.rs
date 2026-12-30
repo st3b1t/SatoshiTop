@@ -32,7 +32,7 @@ use menu::Tab;
 pub const MIN_WIDTH: u16 = dashboard::MIN_WIDTH;
 pub const MIN_HEIGHT: u16 = dashboard::MIN_HEIGHT + menu::HEIGHT;
 
-/// Border color of every panel.
+/// Border color of every panel, and color of the key shortcuts.
 pub const BORDER_COLOR: Color = Color::Rgb(0x06, 0x98, 0x9a);
 
 /// Border and title color of the panel highlighted with the up and down arrows.

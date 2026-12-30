@@ -7,6 +7,8 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use super::BORDER_COLOR;
+
 pub const HEIGHT: u16 = 1;
 /// Key shortcuts on the right, shown when there is room for them, unless hidden by the
 /// `hideshortcuts` option.
@@ -173,7 +175,9 @@ pub fn render(
     // The shortcuts need their own room, with a gap after the tabs.
     let shortcuts_width = SHORTCUTS.chars().count();
     if shortcuts && tabs.width() + 2 + shortcuts_width <= usize::from(area.width) {
-        frame.render_widget(Paragraph::new(SHORTCUTS).alignment(Alignment::Right), area);
+        // The style of the line alone: the one of the paragraph would color the tabs too.
+        let shortcuts = Line::styled(SHORTCUTS, Style::default().fg(BORDER_COLOR));
+        frame.render_widget(Paragraph::new(shortcuts).alignment(Alignment::Right), area);
     }
     let tabs_area = Rect {
         width: area.width.min(tabs.width() as u16),
@@ -297,6 +301,14 @@ mod tests {
             tabs_line(Tab::Tor, &tabs, false, true).width(),
             tabs_line(Tab::Tor, &tabs, false, false).width()
         );
+    }
+
+    #[test]
+    fn only_the_shortcuts_have_the_color_of_the_borders() {
+        let buf = draw_autoplay(130, Tab::Dashboard, &Tab::ALL, true, None);
+        let start = 130 - SHORTCUTS.chars().count() as u16;
+        assert!((0..start).all(|x| buf[(x, 0)].fg != BORDER_COLOR));
+        assert!((start..130).all(|x| buf[(x, 0)].fg == BORDER_COLOR));
     }
 
     #[test]

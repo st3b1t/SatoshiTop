@@ -2,7 +2,8 @@
 //!
 //! Its chain follows the simulated Bitcoin node (`FAKERPC`): it starts at the same height and gets
 //! each new block [`LAG`] after it, so for a moment it is one block behind. The mempool, the fees
-//! and the peers come from the fixtures, with a little randomness; `server.ping` takes a few
+//! and the peers come from the fixtures, with a little randomness, the histories of the addresses
+//! from [`explorer_fake`]; `server.ping` takes a few
 //! milliseconds, now and then many more.
 
 use std::collections::VecDeque;
@@ -11,7 +12,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::Rng;
-use super::rpc_fake::{BLOCK_INTERVAL, Clock, START_TIP, block_timestamp};
+use super::explorer_fake::{self, WalletTx, wallet_tx};
+use super::rpc_fake::{BLOCK_INTERVAL, Clock, START_TIP, block_timestamp, transaction};
 use crate::bitcoin::rpc::RpcError;
 use crate::electrum::client::{Call, Connect, ElectrumBackend, Notification, PROTOCOL_VERSION};
 use crate::electrum::snapshot::HEADERS;
@@ -146,6 +148,13 @@ impl FakeElectrum {
                 let shift = 0.9 + self.rng.next_f64() * 0.2;
                 Ok(json!(FEES[index] * shift))
             }
+            "blockchain.scripthash.get_balance" => Ok(balance(params)),
+            "blockchain.scripthash.get_history" => {
+                let items = history(params).into_iter().map(
+                    |(height, txid)| json!({ "height": height.unwrap_or(0), "tx_hash": txid }),
+                );
+                Ok(items.collect())
+            }
             "server.peers.subscribe" => Ok(self.peers()),
             _ => Err(RpcError::Rpc {
                 code: -32601,
@@ -268,6 +277,34 @@ pub fn header(height: u64, time: i64) -> Value {
     bytes.extend((rng.next_u64() as u32).to_le_bytes());
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     json!({ "height": height, "hex": hex })
+}
+
+/// The history of the script hash in `params`, empty out of the simulated chain.
+fn history(params: &[Value]) -> Vec<(Option<u64>, String)> {
+    let hash = params.first().and_then(Value::as_str).unwrap_or_default();
+    explorer_fake::wallet_of(hash).map_or_else(Vec::new, explorer_fake::history)
+}
+
+/// The sum of what each transaction of the history pays to the address or spends of it.
+fn balance(params: &[Value]) -> Value {
+    let paid = |txid: &str| {
+        let value = transaction(txid, START_TIP)
+            .and_then(|tx| tx["vout"][0]["value"].as_f64())
+            .unwrap_or(0.0);
+        (value * 1e8).round() as i64
+    };
+    let (mut confirmed, mut unconfirmed) = (0, 0);
+    for (height, txid) in history(params) {
+        let change = match wallet_tx(&txid).and_then(WalletTx::spends) {
+            Some((_, spent)) => -paid(&spent),
+            None => paid(&txid),
+        };
+        match height {
+            Some(_) => confirmed += change,
+            None => unconfirmed += change,
+        }
+    }
+    json!({ "confirmed": confirmed, "unconfirmed": unconfirmed })
 }
 
 fn fixture(text: &str) -> Value {

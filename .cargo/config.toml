@@ -10,6 +10,7 @@ dev = [
   "run", "--", "--intervalsys=500", "--intervalrpc=1000",
 ]
 dev-watch = "watch -q -x dev"
+run-watch = "watch -q -x run"
 musl = [
   "build", "--release", "--locked", "--target", "x86_64-unknown-linux-musl",
 ]

@@ -230,7 +230,10 @@ The text console is poorer than a terminal emulator:
   `kmscon` or `fbterm` (see [With fbterm](#with-fbterm)), shows them all.
 - **Colors.** The console has 16 colors: the panel borders are drawn in the
   nearest one, cyan (see [Colors on other terminals](#colors-on-other-terminals)).
-- **Other programs writing on it.** See [Other programs writing on the console](#other-programs-writing-on-the-console).
+- **Other programs writing on it.** What the kernel or `wall` write over the
+  dashboard stays until the next full redraw: every minute by default
+  (`intervalredraw`, see [Options](config.md#options)), or at once with `Ctrl-L`.
+  `sudo dmesg -n 1` keeps the kernel messages off the console until the next boot.
 - **Screen blanking.** The console may blank after some minutes without key
   presses. `setterm --blank 0 --powerdown 0 >/dev/tty8` (as root) disables
   it, as does the kernel parameter `consoleblank=0`.

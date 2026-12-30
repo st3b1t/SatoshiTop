@@ -68,7 +68,8 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
 | `src/tor/` | the same for the Tor page: `TorBackend` trait and TCP client of the control protocol (cookie authentication), `TorSnapshot` and `TorFetcher`, the parsing of the replies, `TorHistory` for the bandwidth |
 | `src/mempool/` | the pure logic of the Mempool page: the next blocks the mempool would fill (`projected.rs`), from the fee histogram of the `ElectrumSnapshot`; the transactions that arrive (`txs.rs`), read by `rawtx.rs`, and the task that gathers them with their fees (`feed.rs`) |
-| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`) or page (`mempool/`, where `treemap.rs` is the Treemap panel), one file per panel, `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`, `treemap.rs`, which draws the squares of that panel), `panel_block` and `BORDER_COLOR` in `mod.rs` |
+| `src/explorer/` | the search of the Explorer page: how its text is read (`query.rs`), what it asks to the node and the task that does it (`lookup.rs`), the addresses and their Electrum server (`address.rs`), the result on the screen and the chosen row (`state.rs`) |
+| `src/ui/` | `draw` in `mod.rs` (menu row, then the selected page), `menu.rs` (the tabs), `settings.rs`, `about.rs`, `gridset.rs` (the 40x40 grid pages place their panels on), `dashboard.rs` (default places and dispatch), `console.rs` (glyphs for the Linux console), `device.rs` (`--tty`: drawing on another terminal), `colors.rs` (`--dev-colors`), one folder of panels per source of data (`system/`, `bitcoin/`, `electrum/`, `tor/`) or page (`explorer/`, `mempool/`, where `treemap.rs` is the Treemap panel), one file per panel, `widgets/` (`columns.rs`, `lcd.rs`, `qr.rs`, `treemap.rs`, which draws the squares of that panel), `panel_block` and `BORDER_COLOR` in `mod.rs` |
 | `src/util/` | formatting (`human.rs`), `truncate` |
 | `src/tests/` | the fake sources used by `FAKESYS`/`FAKERPC`/`FAKEELECTRUM`/`FAKETOR` ([fake mode](#fake-mode)), with JSON fixtures; production code, not only tests |
 | `src/test_util.rs` | helpers shared by the unit tests (`TempDir`) |
@@ -138,15 +139,15 @@ Environment variables replace the real data sources with simulated data:
 | variable | effect |
 |---|---|
 | `FAKERPC=1` | simulates the Bitcoin node's RPC responses and its ZMQ channels |
-| `FAKEELECTRUM=1` | simulates the Electrum server of the Electrum page |
+| `FAKEELECTRUM=1` | simulates the Electrum server of the Electrum, Mempool and Explorer pages |
 | `FAKETOR=1` | simulates the control port of tor for the Tor page |
 | `FAKESYS=1` | simulates all system metrics (cpu, ram, network, temperature, disks, processes) |
 | `FAKESEED=<n>` | fixes the random seed of the simulations, for reproducible runs |
 
 They are not options and do not appear in `--help`. An unset or empty
 variable, `0`, `false`, `no` and `off` leave simulation off; any other value
-turns it on. With `FAKERPC` no credentials are needed. The Electrum page is
-off by default: turn it on in `[pages]` to see `FAKEELECTRUM`.
+turns it on. With `FAKERPC` no credentials are needed. The pages
+that show `FAKEELECTRUM` are off by default: turn them on in `[pages]`.
 
 ```sh
 FAKESYS=1 FAKERPC=1 cargo run                          # everything simulated
@@ -165,7 +166,10 @@ The fake node starts at height 978655, mines new blocks and is syncing; its
 peers, mempool and first blocks come from the fixtures. It loads its mempool
 for the first 5 seconds, then the Mempool page starts with a thousand
 transactions; its IncomingTransactions panel gets a new point every 2.5 seconds
-instead of every minute, so the line is seen moving. The fake system has 4
+instead of every minute, so the line is seen moving. The Explorer
+page finds any block up to the tip and any txid that does not start with eight
+zeros; the addresses of its transactions have a history of their own, any other one of
+mainnet is empty. The fake system has 4
 cores, 16 GiB of memory, `eth0`, three disks, seventeen processes and the
 versions of a Debian 12 machine. The fake Electrum server is a Fulcrum that follows the fake node,
 each new block 1.5 seconds later; its features, fee histogram and peers come
@@ -198,10 +202,11 @@ panel that looks right in it can be broken on the node.
 `scripts/terminal.sh` shows on the desktop what such a node shows: it runs
 `cargo dev-watch` (see [Running checks at every save](#running-checks-at-every-save)),
 so `satop` starts again at every save, in an xterm drawn like a console of
-800x600 pixels, with every page on (`PAGES`).
+100x37 characters, with every page on (`PAGES`).
 
 ```sh
-scripts/terminal.sh                       # Lat15-Fixed16, Debian's default
+scripts/terminal.sh                       # Lat15-Fixed18, easier to read
+FONT=Lat15-Fixed16 scripts/terminal.sh    # Debian's default, as on an 800x600 console
 FONT=Lat15-Terminus16 scripts/terminal.sh # another font of /usr/share/consolefonts
 scripts/terminal.sh --show mempoolinfo    # the options of satop, after those of cargo dev
 PAGES=tor=off scripts/terminal.sh         # the pages as in --pages
@@ -213,7 +218,7 @@ save; close it from the window manager.
 
 - It converts the console font into an X font once (`scripts/psf2bdf.py`, then
   `bdftopcf`), in `~/.cache/satop/xterm-console`, and xterm draws with that
-  font alone: 100x37 characters of 8x16 pixels, the 16 colors of the console
+  font alone: 100x37 characters of 8x18 pixels, the 16 colors of the console
   palette on black.
 - A glyph the font lacks shows as an empty box, where the console shows a
   diamond.

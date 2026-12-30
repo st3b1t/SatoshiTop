@@ -2,6 +2,7 @@
 //! real metrics (`FAKESYS`).
 
 pub mod electrum_fake;
+pub mod explorer_fake;
 pub mod feed_fake;
 pub mod rpc_fake;
 pub mod sys_fake;

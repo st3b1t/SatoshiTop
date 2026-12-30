@@ -29,6 +29,13 @@ For an overview of **SatoshiTop**, see the [main README](../README.md).
 - [Starting on a panel](ui.md#starting-on-a-panel): `satop --show mempoolinfo`
 - [Panels](ui.md#panels): a picture of each panel and what it shows
 
+## [Explorer](explorer.md)
+
+- [Requirements](explorer.md#requirements): what some nodes cannot answer, the Electrum server for the addresses
+- [Configuration](explorer.md#configuration): turning the page on
+- [Keys](explorer.md#keys): writing, opening a row, going back
+- [Panels](explorer.md#panels): what can be looked for and what is shown of it
+
 ## [Mempool](mempool.md)
 
 - [Requirements](mempool.md#requirements): the ZMQ channels and the RPC of the node, the Electrum server

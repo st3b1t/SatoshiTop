@@ -22,6 +22,8 @@ electrum = on
 
 For one run, `--pages electrum=on` turns it on too (see [Pages](config.md#pages)).
 
+NextBlocks of the [Mempool page](mempool.md) and the addresses of the [Explorer page](explorer.md#electrum-server) read the same server, with this page on or off.
+
 `electrumserver` is `HOST:PORT`, the plain TCP port of the server:
 
 | value | server |

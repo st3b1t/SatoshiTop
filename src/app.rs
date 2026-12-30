@@ -23,6 +23,7 @@ use crate::bitcoin::blocks::{BlockSlide, SlidePhase};
 use crate::bitcoin::mempoolinfo::is_loading;
 use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
+use crate::bitcoin::types::BlockStats;
 use crate::bitcoin::zmq::AnyFeed;
 use crate::config::layout::{GRID_PAGES, Layouts};
 use crate::config::pages::Pages;
@@ -30,6 +31,8 @@ use crate::config::{Config, Setting, Show, Source};
 use crate::electrum::client::AnyConnector;
 use crate::electrum::snapshot::{ElectrumFetcher, ElectrumSnapshot};
 use crate::electrum::types::Header;
+use crate::explorer::lookup::{self, Answer, Request};
+use crate::explorer::state::ExplorerState;
 use crate::mempool::feed;
 use crate::mempool::incoming_tx::Incoming;
 use crate::mempool::projected::{NextSlide, mined_blocks_in, without_blocks};
@@ -101,6 +104,8 @@ pub struct AppState {
     pub mempool: Mempool,
     /// `zmqpubrawblock` and `zmqpubrawtx`, shown until the node publishes something.
     pub zmq_addresses: [String; 2],
+    /// The search of the Explorer page.
+    pub explorer: ExplorerState,
     /// Latest snapshot of tor; `None` until the first one arrives, and while the Tor page is off.
     pub tor: Option<TorSnapshot>,
     /// `torcontrol`, shown in the Status panel.
@@ -155,6 +160,7 @@ impl AppState {
             electrum_address: config.electrumserver.clone(),
             mempool: Mempool::default(),
             zmq_addresses: [config.zmqpubrawblock.clone(), config.zmqpubrawtx.clone()],
+            explorer: ExplorerState::default(),
             tor: None,
             tor_address: config.torcontrol.clone(),
             tor_history: TorHistory::new(),
@@ -239,6 +245,10 @@ impl AppState {
         if started || next.is_empty() {
             self.block_slide = slide;
         }
+        if let (Some(old), Some(new)) = (previous.first(), next.first()) {
+            let count = new.height.saturating_sub(old.height);
+            self.explorer.new_blocks(count, &next);
+        }
         self.node = Some(snapshot);
         if self.mempool_loading() {
             self.mempool.clear();
@@ -246,6 +256,17 @@ impl AppState {
             self.mempool.restore();
         }
         started
+    }
+
+    /// The last blocks of the chain, the newest first; empty until the node gives them.
+    pub fn latest_blocks(&self) -> &[BlockStats] {
+        let blocks = self.node.as_ref().and_then(|n| n.blocks.as_deref().ok());
+        blocks.unwrap_or_default()
+    }
+
+    /// The text of the search field, where the keys write in it: on the Explorer page.
+    pub fn typing(&self) -> Option<&str> {
+        (self.tab == Tab::Explorer).then_some(&self.explorer.input)
     }
 
     /// Whether the node is loading the mempool it saved, by its latest snapshot.
@@ -357,6 +378,12 @@ impl AppState {
         );
     }
 
+    /// Moves the row chosen in the results of the search.
+    pub fn move_row(&mut self, rows: isize) {
+        let latest = self.latest_blocks().to_vec();
+        self.explorer.move_cursor(rows, &latest);
+    }
+
     /// A state with the default cadences, for view tests.
     #[cfg(test)]
     pub fn for_tests() -> Self {
@@ -383,6 +410,16 @@ pub enum Action {
     Back,
     /// Clear the screen and draw it again in full, removing what other programs wrote on it.
     Redraw,
+    /// Write a character in the search field.
+    Type(char),
+    /// Delete the last one.
+    Erase,
+    /// Look for the text of the field, open the chosen row or go back to the latest blocks.
+    Search,
+    /// Move the chosen row by a number of rows, down if positive.
+    MoveRow(isize),
+    /// The same by pages.
+    MovePage(isize),
     Nothing,
 }
 
@@ -396,9 +433,32 @@ impl Action {
 /// `q` and `Ctrl-C` quit; the left and right arrows move between the menu tabs, the up and down
 /// arrows between the panels of the page; `Enter` makes the highlighted panel fill the page and
 /// `Esc` goes back; `Ctrl-L` redraws the whole screen.
-pub fn action_for(key: &KeyEvent) -> Action {
+///
+/// `typing` is the text of the search field, `None` on the pages without one: there letters,
+/// digits and colons write in it, `q` too unless it would be the first, which nothing to look for
+/// has; the other keys act on the results.
+pub fn action_for(key: &KeyEvent, typing: Option<&str>) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Nothing;
+    }
+    let plain = !key
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    if let Some(text) = typing {
+        match key.code {
+            KeyCode::Char('q') if text.is_empty() => return Action::Quit,
+            // The colon goes between a txid and the index of an output.
+            KeyCode::Char(c) if plain && (c.is_ascii_alphanumeric() || c == ':') => {
+                return Action::Type(c);
+            }
+            KeyCode::Backspace => return Action::Erase,
+            KeyCode::Enter => return Action::Search,
+            KeyCode::Up => return Action::MoveRow(-1),
+            KeyCode::Down => return Action::MoveRow(1),
+            KeyCode::PageUp => return Action::MovePage(-1),
+            KeyCode::PageDown => return Action::MovePage(1),
+            _ => {}
+        }
     }
     match key.code {
         KeyCode::Char('q') => Action::Quit,
@@ -734,6 +794,17 @@ fn spawn_tor(config: &Config) -> (mpsc::Sender<()>, mpsc::Receiver<TorSnapshot>)
     (request_tx, snapshot_rx)
 }
 
+/// Starts the task that looks for what the Explorer page asks. Returns the channels of the requests
+/// and of the answers.
+fn spawn_explorer(config: &Config) -> (mpsc::UnboundedSender<Request>, mpsc::Receiver<Answer>) {
+    let rpc = AnyRpc::from_env(config);
+    let (request_tx, request_rx) = mpsc::unbounded_channel();
+    let (answer_tx, answer_rx) = mpsc::channel(4);
+    let electrum = AnyConnector::from_env(config);
+    tokio::spawn(lookup::run(rpc, electrum, request_rx, answer_tx));
+    (request_tx, answer_rx)
+}
+
 /// Starts the task that listens to what the node publishes on ZMQ and asks the fees of the
 /// transactions. Returns the channel that tells it whether the node is loading its mempool, and the
 /// one of the events, in batches.
@@ -823,6 +894,13 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     } else {
         (None, None)
     };
+    // The search, only with its page on.
+    let (searches, mut answers) = if config.pages.is_on(Tab::Explorer) {
+        let (requests, answers) = spawn_explorer(config);
+        (Some(requests), Some(answers))
+    } else {
+        (None, None)
+    };
     let mut last_net = Instant::now();
     // Frames of the slides of Blocks and NextBlocks, only while one is running.
     let mut frames = timer(FRAME_TIME);
@@ -844,9 +922,16 @@ async fn event_loop<B: Backend<Error = io::Error>>(
     }
 
     loop {
-        terminal.draw(|frame| ui::draw(frame, &state))?;
+        let screen = terminal.draw(|frame| ui::draw(frame, &state))?.area;
         if last {
             return Ok(());
+        }
+        // The rows of a block on the screen, with what they show asked as they come in sight.
+        let page_rows = ui::explorer::page_rows(screen, &state);
+        if let Some(searches) = &searches
+            && let Some(request) = state.explorer.rows_request(page_rows)
+        {
+            let _ = searches.send(request);
         }
 
         tokio::select! {
@@ -855,7 +940,7 @@ async fn event_loop<B: Backend<Error = io::Error>>(
             _ = hangup.recv() => return Ok(()),
             event = async { events.as_mut()?.next().await }, if events.is_some() => match event {
                 Some(Ok(Event::Key(key))) => {
-                    let action = action_for(&key);
+                    let action = action_for(&key, state.typing());
                     // Someone is at the keyboard: the autoplay no longer takes the page away.
                     if action.moves() {
                         state.stop_autoplay();
@@ -869,6 +954,21 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                         Action::Zoom => state.zoom(),
                         Action::Back => state.back(),
                         Action::Redraw => redraw_all(terminal)?,
+                        Action::Type(c) => state.explorer.push(c),
+                        Action::Erase => state.explorer.erase(),
+                        Action::Search => {
+                            let latest = state.latest_blocks().to_vec();
+                            let request = state.explorer.submit(&latest);
+                            if let Some((searches, request)) = searches.as_ref().zip(request) {
+                                let _ = searches.send(request);
+                            }
+                        }
+                        Action::MoveRow(rows) => state.move_row(rows),
+                        Action::MovePage(pages) => {
+                            let page = state.explorer.view.page_step(page_rows);
+                            let page = isize::try_from(page).unwrap_or(1);
+                            state.move_row(pages * page);
+                        }
                         Action::Nothing => {}
                     }
                 }
@@ -928,6 +1028,12 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                     None => tor_snapshots = None,
                 }
                 tor_in_flight = false;
+            }
+            answer = async { answers.as_mut()?.recv().await }, if answers.is_some() => {
+                match answer {
+                    Some(answer) => state.explorer.answer(answer),
+                    None => answers = None,
+                }
             }
             events = async { feed_events.as_mut()?.recv().await }, if feed_events.is_some() => {
                 match events {
@@ -1040,7 +1146,7 @@ mod tests {
             (KeyCode::Char('x'), none, Action::Nothing),
         ] {
             assert_eq!(
-                action_for(&key(code, modifiers)),
+                action_for(&key(code, modifiers), None),
                 action,
                 "{code:?} {modifiers:?}"
             );
@@ -1048,7 +1154,36 @@ mod tests {
         // Only presses count.
         let mut release = key(KeyCode::Char('q'), none);
         release.kind = KeyEventKind::Release;
-        assert_eq!(action_for(&release), Action::Nothing);
+        assert_eq!(action_for(&release, None), Action::Nothing);
+        assert_eq!(action_for(&release, Some("")), Action::Nothing);
+    }
+
+    #[test]
+    fn the_keys_of_the_search() {
+        let ctrl = KeyModifiers::CONTROL;
+        let none = KeyModifiers::NONE;
+        for (code, modifiers, text, action) in [
+            (KeyCode::Char('9'), none, "", Action::Type('9')),
+            // Nothing to look for starts with it, but addresses have it inside.
+            (KeyCode::Char('q'), none, "", Action::Quit),
+            (KeyCode::Char('q'), none, "bc1", Action::Type('q')),
+            (KeyCode::Char(':'), none, "ab", Action::Type(':')),
+            (KeyCode::Char('c'), ctrl, "bc1", Action::Quit),
+            (KeyCode::Char('l'), ctrl, "bc1", Action::Redraw),
+            (KeyCode::Char(' '), none, "bc1", Action::Nothing),
+            (KeyCode::Backspace, none, "bc1", Action::Erase),
+            (KeyCode::Enter, none, "", Action::Search),
+            (KeyCode::Esc, none, "bc1", Action::Back),
+            (KeyCode::Up, none, "", Action::MoveRow(-1)),
+            (KeyCode::PageDown, none, "", Action::MovePage(1)),
+            (KeyCode::Left, none, "bc1", Action::PrevTab),
+        ] {
+            assert_eq!(
+                action_for(&key(code, modifiers), Some(text)),
+                action,
+                "{code:?} {text:?}"
+            );
+        }
     }
 
     #[test]

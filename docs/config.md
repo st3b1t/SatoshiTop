@@ -29,12 +29,12 @@ CLI parameters, environment variables and configuration file keys are listed in 
 | `--zmqpubrawblock <ADDRESS>` | `ZMQPUBRAWBLOCK` | `zmqpubrawblock` | `tcp://<rpcconnect>:28332` | where the node publishes its new blocks, for the Mempool page, written as in `bitcoin.conf` (see [ZMQ channels](#zmq-channels)) |
 | `--zmqpubrawtx <ADDRESS>` | `ZMQPUBRAWTX` | `zmqpubrawtx` | `tcp://<rpcconnect>:28333` | the same for the transactions that enter its mempool |
 | `--incomingtxhist <MINUTES>` | `INCOMINGTXHIST` | `incomingtxhist` | `60` | how much time the IncomingTransactions panel of the [Mempool page](mempool.md) shows, in minutes (10–1440) |
-| `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum and Mempool pages, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
+| `--electrumserver <HOST:PORT>` | `ELECTRUMSERVER` | `electrumserver` | `127.0.0.1:50001` | the Electrum server of the Electrum, Mempool and Explorer pages, at its plain TCP port; an IPv6 address in brackets, such as `[::1]:50001` (see [Electrum server](#electrum-server)) |
 | `--torcontrol <HOST:PORT>` | `TORCONTROL` | `torcontrol` | `127.0.0.1:9051` | the control port of tor, for the Tor page (see [Tor configuration](tor.md#configuration)) |
 | `--torcookiefile <FILE>` | `TORCOOKIEFILE` | `torcookiefile` | — | the cookie of the control port; unset, the one tor gives |
 | `--intervalsys <MS>` | `INTERVALSYS` | `intervalsys` | `3000` | refresh interval of the system panels, in milliseconds (at least 1) |
 | `--intervalrpc <MS>` | `INTERVALRPC` | `intervalrpc` | `5000` | refresh interval of the Bitcoin, Electrum and Tor panels, in milliseconds (at least 1) |
-| `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Other programs writing on the console](console.md#other-programs-writing-on-the-console)); `0` never |
+| `--intervalredraw <MS>` | `INTERVALREDRAW` | `intervalredraw` | `60000` | clear the screen and draw it again in full every `MS` milliseconds, removing what other programs write on it (see [Limits of the Linux console](console.md#limits-of-the-linux-console)); `0` never |
 | `--intervalautoplay <SECS>` | `INTERVALAUTOPLAY` | `intervalautoplay` | `0` | how long each name of `autoplay` is shown, unless it has its own, in seconds (not milliseconds); `0` means 10 with `autoplay`, otherwise off; set alone, it shows the pages in turn (see [Autoplay](ui.md#autoplay)) |
 | `-n`, `--maxiterations <NUMBER>` | `MAXITERATIONS` | `maxiterations` | — | exit after `NUMBER` iterations (at least 1), leaving the last screen on the terminal (see [Capturing the screen](#capturing-the-screen)) |
 | `--tty <DEVICE>` | `TTY` | `tty` | — | draw on the terminal `DEVICE`, such as the console `/dev/tty1`, at its size (see [With --tty](console.md#with---tty)) |
@@ -81,21 +81,27 @@ Bitcoin Core utility [rpcauth.py](https://github.com/bitcoin/bitcoin/blob/master
 
 ## Electrum server
 
-The Electrum page and NextBlocks of the [Mempool page](mempool.md), both off by
-default (see [Pages](#pages)), read an Electrum server, such as Fulcrum, with the
-Electrum protocol:
+Three pages, all off by default (see [Pages](#pages)), read an Electrum server, such
+as Fulcrum, with the Electrum protocol:
+
+| page | what it needs the server for |
+|---|---|
+| [Electrum](electrum.md) | everything |
+| [Mempool](mempool.md) | NextBlocks |
+| [Explorer](explorer.md) | the balance and the history of the addresses |
 
 - **SatoshiTop** connects to `electrumserver` over plain TCP, `50001` by default on
   Fulcrum. SSL ports (`50002`) and onion addresses are not supported.
 - The server must speak version 1.6 of the protocol, as Fulcrum does.
   Electrs speaks only version 1.4 and does not work: an older server closes
   the connection, and the page shows the error.
-- The connection stays open: the server announces each new block at once,
+- For Electrum and Mempool the connection stays open: the server announces each new block at once,
   the other values are read again every `intervalrpc`. Each request waits up
   to `rpcclienttimeout`. When the connection drops, **SatoshiTop** opens it again
   at the next refresh.
+- Explorer has a connection of its own, opened by the first search of an address.
 - No credentials are needed.
-- With both pages off, **SatoshiTop** never connects to the server.
+- With the three pages off, **SatoshiTop** never connects to the server.
 
 ```ini
 electrumserver = 127.0.0.1:50001
@@ -128,7 +134,7 @@ rpccookiefile = /home/bitcoin/.bitcoin/.cookie
 # Minutes its IncomingTransactions panel shows
 #incomingtxhist = 60
 
-# Electrum server of the Electrum and Mempool pages, plain TCP
+# Electrum server of the Electrum, Mempool and Explorer pages, plain TCP
 electrumserver = 127.0.0.1:50001
 
 # Control port of tor for the Tor page
@@ -168,7 +174,7 @@ password. If the file already exists, **SatoshiTop** asks before overwriting it;
 
 The `[pages]` section turns the pages of the menu on or off. Tor, Electrum,
 Mempool and Explorer are off by default: Tor needs the [control port of tor](tor.md#configuration),
-Electrum and Mempool an [Electrum server](#electrum-server), Mempool the [ZMQ channels](#zmq-channels) of the node too. The dashboard is always on. About
+Electrum and Mempool an [Electrum server](#electrum-server), Mempool the [ZMQ channels](#zmq-channels) of the node too, Explorer an Electrum server only for the addresses. The dashboard is always on. About
 is a page apart, always shown: it is not part of `[pages]`, and an `about`
 line is ignored. Only the pages to change need a line:
 
@@ -244,8 +250,8 @@ The defaults of the Mempool page:
 ```ini
 [layout.mempool]
 treemap              = on 0  0  40 25
-nextblocks           = on 0  25 11 15
-incomingtransactions = on 11 25 13 15
+nextblocks           = on 0  25 9  15
+incomingtransactions = on 9  25 15 15
 recenttransactions   = on 24 25 16 15
 ```
 
@@ -421,7 +427,7 @@ rpcpassword = <password printed by rpcauth.py>
 be limited to them:
 
 ```ini
-rpcwhitelist=satop:getblockchaininfo,getnetworkinfo,uptime,getpeerinfo,getmempoolinfo,estimatesmartfee,getblockstats,getmempoolentry
+rpcwhitelist=satop:getblockchaininfo,getnetworkinfo,uptime,getpeerinfo,getmempoolinfo,estimatesmartfee,getblockstats,getmempoolentry,getnettotals,getblockhash,getblock,getblockheader,getrawtransaction,gettxout,validateaddress
 rpcwhitelistdefault=0
 ```
 

@@ -135,6 +135,32 @@ pub fn human_date_long(unix_secs: u64) -> String {
     format!("{day:02}/{month:02}/{year:04}")
 }
 
+/// The UTC minute of a time in seconds since the Unix epoch: `0` → `1970-01-01 00:00 UTC`.
+pub fn human_datetime(unix_secs: u64) -> String {
+    let (day, month, year) = civil_date(unix_secs);
+    let minutes = unix_secs % SECS_PER_DAY as u64 / 60;
+    let (hour, minute) = (minutes / 60, minutes % 60);
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02} UTC")
+}
+
+/// How long ago something was, in its largest whole unit: `250` → `4 minutes ago`. The clocks of
+/// the miners may be ahead: a time to come is now.
+pub fn human_ago(secs: i64) -> String {
+    let (count, unit) = [
+        (SECS_PER_YEAR, "year"),
+        (SECS_PER_DAY, "day"),
+        (SECS_PER_HOUR, "hour"),
+        (SECS_PER_MIN, "minute"),
+        (1, "second"),
+    ]
+    .into_iter()
+    .map(|(length, unit)| (secs / length, unit))
+    .find(|&(count, _)| count > 0)
+    .unwrap_or((0, "second"));
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {unit}{plural} ago")
+}
+
 /// Days since the Unix epoch of a civil date in the proleptic Gregorian calendar: the inverse of
 /// [`civil_date`] (Howard Hinnant's days_from_civil). `month` is 1–12.
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
@@ -313,6 +339,22 @@ mod tests {
         assert_eq!(human_date_long(0), "01/01/1970");
         assert_eq!(human_date_long(951_782_400), "29/02/2000");
         assert_eq!(human_date_long(1_798_761_600), "01/01/2027");
+    }
+
+    #[test]
+    fn human_datetime_and_ago_formats() {
+        assert_eq!(human_datetime(0), "1970-01-01 00:00 UTC");
+        assert_eq!(human_datetime(1_735_689_599), "2024-12-31 23:59 UTC");
+        for (secs, text) in [
+            (-30, "0 seconds ago"),
+            (1, "1 second ago"),
+            (250, "4 minutes ago"),
+            (3_600, "1 hour ago"),
+            (172_800, "2 days ago"),
+            (70_000_000, "2 years ago"),
+        ] {
+            assert_eq!(human_ago(secs), text);
+        }
     }
 
     #[test]

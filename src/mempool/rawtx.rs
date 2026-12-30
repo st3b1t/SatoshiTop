@@ -15,10 +15,13 @@ impl fmt::Display for Txid {
 }
 
 impl Txid {
-    /// The id in at most `width` characters, its middle left out: `c41f7ae2…b1d609ab`, 8 digits at
-    /// each end at most.
+    /// The id in at most `width` characters: whole where it fits, otherwise with its middle left
+    /// out, `c41f7ae2…b1d609ab`, 8 digits at each end at most.
     pub fn short(&self, width: usize) -> String {
         let id = self.to_string();
+        if id.len() <= width {
+            return id;
+        }
         let side = (width.saturating_sub(1) / 2).min(8);
         if side == 0 {
             return String::new();

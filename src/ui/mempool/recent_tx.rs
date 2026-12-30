@@ -1,9 +1,10 @@
 //! RecentTransactions panel: the last transactions that entered the mempool, the newest first, with how
-//! many come each second in the title. Each row has the color of its fee rate in Treemap.
+//! many come each second in the title. Each column has its color, the fee rate the one it has in
+//! Treemap.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Stylize};
 use ratatui::text::Text;
 use ratatui::widgets::{Row, Table};
 
@@ -16,11 +17,14 @@ pub const TITLE: &str = "RecentTransactions";
 pub const HEADERS: [&str; 4] = ["TxID", "Amount(BTC)", "VSize", "Fee(SvB)"];
 /// Color of the headers.
 pub const HEADER_COLOR: Color = Color::Yellow;
+/// Colors of the columns of a transaction, in the lists of Explorer too.
+pub const TXID_COLOR: Color = Color::Green;
+pub const AMOUNT_COLOR: Color = Color::White;
+pub const VSIZE_COLOR: Color = Color::White;
 /// Widths of the columns after the txid, which takes the rest.
 const WIDTHS: [u16; 3] = [11, 7, 9];
-/// The least and the most columns of a txid.
+/// The least columns of a txid.
 const TXID_MIN: u16 = 9;
-const TXID_MAX: u16 = 17;
 
 /// The widths of the columns in `width`: vsize goes first where they do not all fit, then the
 /// amount.
@@ -45,20 +49,24 @@ pub fn rate(rate: f64) -> String {
     }
 }
 
+/// An amount of satoshis in BTC, with four decimals.
+pub fn amount(satoshis: u64) -> String {
+    match satoshis {
+        // Below the last decimal shown, but not nothing.
+        1..10_000 => "<0.0001".to_owned(),
+        satoshis => format!("{:.4}", satoshis as f64 / 1e8),
+    }
+}
+
 /// The cells of a transaction, its txid in `width` columns: `—` for a fee not known yet.
 fn row(waiting: &Waiting, width: u16) -> [String; 4] {
     let rate = match waiting.rate {
         None => "—".to_owned(),
         Some(rate) => self::rate(rate),
     };
-    // Below the last decimal shown, but not nothing.
-    let value = match waiting.tx.value {
-        1..10_000 => "<0.0001".to_owned(),
-        satoshis => format!("{:.4}", satoshis as f64 / 1e8),
-    };
     [
         waiting.tx.txid.short(usize::from(width)),
-        value,
+        amount(waiting.tx.value),
         waiting.tx.vsize.to_string(),
         rate,
     ]
@@ -77,16 +85,20 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     }
     let widths = widths(inner.width);
     // The numbers to the right, under their headers.
-    let cells = |cells: [String; 4]| {
+    let cells = |cells: [String; 4], [txid, value, vsize, rate]: [Color; 4]| {
         let mut aligned = cells.map(|c| Text::from(c).alignment(Alignment::Right));
         aligned[0].alignment = Some(Alignment::Left);
-        Row::new(aligned)
+        let [a, b, c, d] = aligned;
+        Row::new([a.fg(txid), b.fg(value), c.fg(vsize), d.fg(rate)])
     };
     let rows = arrived.latest().take(usize::from(inner.height)).map(|w| {
-        let style = Style::default().fg(treemap::rate_color(w.rate));
-        cells(row(w, widths[0].min(TXID_MAX))).style(style)
+        let rate = treemap::rate_color(w.rate);
+        cells(
+            row(w, widths[0]),
+            [TXID_COLOR, AMOUNT_COLOR, VSIZE_COLOR, rate],
+        )
     });
-    let header = cells(HEADERS.map(str::to_owned)).style(Style::default().fg(HEADER_COLOR));
+    let header = cells(HEADERS.map(str::to_owned), [HEADER_COLOR; 4]);
     let table = Table::new(rows, widths.map(Constraint::Length))
         .header(header)
         .column_spacing(0);
@@ -108,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn each_row_in_the_color_of_its_fee() {
+    fn each_column_in_its_color() {
         use std::time::Duration;
 
         use ratatui::Terminal;
@@ -137,11 +149,21 @@ mod tests {
         let buffer = terminal.backend().buffer();
         // The newest first, under the headers: its fee is not known yet.
         for (y, rate) in [(2, None), (3, Some(12.0)), (4, Some(0.1))] {
-            let color = treemap::rate_color(rate);
-            // The first cell of the txid and the last of the fee.
-            assert_eq!((buffer[(1, y)].fg, buffer[(36, y)].fg), (color, color));
+            // The first cell of the txid, the last ones of the numbers.
+            let colors = [1, 20, 27, 36].map(|x| buffer[(x, y)].fg);
+            let fee = treemap::rate_color(rate);
+            assert_eq!(colors, [TXID_COLOR, AMOUNT_COLOR, VSIZE_COLOR, fee]);
         }
         assert_eq!(buffer[(1, 1)].fg, HEADER_COLOR);
+    }
+
+    #[test]
+    fn the_whole_txid_where_it_fits() {
+        let id = Txid([0xab; 32]);
+        // The columns of the panel filling the page of a 100x37 terminal.
+        let width = usize::from(widths(98)[0]);
+        assert_eq!(id.short(width), id.to_string());
+        assert_eq!(id.short(63), "abababab…abababab");
     }
 
     #[test]

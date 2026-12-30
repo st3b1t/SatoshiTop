@@ -1,10 +1,10 @@
 #!/bin/sh
 # For development only: runs `cargo dev-watch` (cargo-watch: satop starts
-# again at every save) in an xterm drawn like a Linux text console of 800x600
-# pixels: the console font (Lat15-Fixed16 by default, set FONT to another one
-# in /usr/share/consolefonts), 100x37 characters, the 16 colors of the
-# console palette. A glyph the font lacks shows as a box, where the console
-# shows a diamond.
+# again at every save) in an xterm drawn like a Linux text console: the
+# console font (Lat15-Fixed18 by default, the usual Lat15-Fixed16 two pixels
+# taller; set FONT to another one in /usr/share/consolefonts), 100x37
+# characters, the 16 colors of the console palette. A glyph the font lacks
+# shows as a box, where the console shows a diamond.
 #
 # The arguments go to satop, after those of `cargo dev`. Every page is on
 # (PAGES, see --pages): set PAGES, or pass --pages, to change them. The window
@@ -23,7 +23,7 @@ if ! cargo watch --version >/dev/null 2>&1; then
     echo "cargo-watch is missing: cargo install cargo-watch" >&2
     exit 1
 fi
-font=${FONT:-Lat15-Fixed16}
+font=${FONT:-Lat15-Fixed18}
 scripts=$(dirname "$(readlink -f "$0")")
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/satop/xterm-console
 name=$(echo "$font" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')

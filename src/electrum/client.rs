@@ -25,6 +25,8 @@ pub const PROTOCOL_VERSION: &str = "1.6";
 pub const CLIENT_NAME: &str = concat!("satop/", env!("CARGO_PKG_VERSION"));
 /// Longest message accepted from the server: a longer one closes the connection.
 pub const MAX_MESSAGE: usize = 1 << 20;
+/// How the error of such a message starts.
+pub const TOO_LONG: &str = "message longer than";
 
 /// A method and its positional parameters.
 pub type Call = (&'static str, Vec<Value>);
@@ -149,7 +151,7 @@ impl TcpElectrum {
             }
             if self.buffer.len() > MAX_MESSAGE {
                 return Err(RpcError::InvalidResponse(format!(
-                    "message longer than {MAX_MESSAGE} bytes"
+                    "{TOO_LONG} {MAX_MESSAGE} bytes"
                 )));
             }
             let mut chunk = [0u8; 16 * 1024];

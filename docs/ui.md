@@ -44,6 +44,8 @@ The numbers in each panel are its place in `[layout]`: row, column, height and w
 | `Ctrl-L` | clear the screen and draw it again in full, as `intervalredraw` does by itself (see [Options](config.md#options)) |
 | `q`, `Ctrl-C` | quit |
 
+On the Explorer page the keys write in its search field and choose its results (see [Explorer](explorer.md#keys)).
+
 `Esc` does not quit. While the [autoplay](#autoplay) runs, the arrows,
 `Enter` and `Esc` stop it.
 
@@ -139,7 +141,7 @@ when there is room, the key shortcuts; `hideshortcuts=true` hides them (see [Opt
 |---|---|
 | `SatoshiTop v…` | the dashboard: system and Bitcoin node panels |
 | Mempool | the transactions that wait, as they arrive, and the next blocks they would fill: off by default (see [Mempool page](mempool.md)) |
-| Explorer | the search in the chain: off by default (see [Explorer](#explorer)) |
+| Explorer | the search of blocks, transactions and addresses in the chain: off by default (see [Explorer page](explorer.md)) |
 | Electrum | the state of an Electrum server: off by default (see [Electrum page](electrum.md)) |
 | Tor | the state of the tor daemon: off by default (see [Tor page](tor.md)) |
 | Settings | every option with its value and source, and the configuration file in use |
@@ -158,7 +160,7 @@ The transactions waiting in the mempool, as they reach the node: off by default 
 
 ### Explorer
 
-Off by default. Its panels, Search and Results, are still empty.
+The search of blocks, transactions and addresses in the chain: off by default (see [Explorer page](explorer.md))
 
 ### Electrum
 

@@ -157,6 +157,7 @@ below are the defaults: the `[layout.mempool]` section turns the panels on or of
   mempool the line already drawn stays, with a gap.
 - **RecentTransactions**, bottom right: the last ones, the newest first: txid,
   sum of the outputs (`Amount(BTC)`), virtual size in vB (`VSize`) and fee
-  rate in sat/vB (`Fee(SvB)`, `—` until it is known). Each row has the color
-  of its fee rate in Treemap. The title gives how many come each second, over
-  the last 30. On a narrow panel VSize is left out first, then Amount.
+  rate in sat/vB (`Fee(SvB)`, `—` until it is known), which has its color in
+  Treemap. The title gives how many come each second, over
+  the last 30. The txid is whole where it fits, as when the panel fills the
+  page. On a narrow panel VSize is left out first, then Amount.

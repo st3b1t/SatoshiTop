@@ -37,8 +37,8 @@ pub const TITLES: [&str; 4] = [
 // `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 4] = [
     cell(treemap::TITLE, 0, 0, 40, 25),
-    cell(nextblocks::TITLE, 0, 25, 11, 15),
-    cell(incoming_tx::TITLE, 11, 25, 13, 15),
+    cell(nextblocks::TITLE, 0, 25, 9, 15),
+    cell(incoming_tx::TITLE, 9, 25, 15, 15),
     cell(recent_tx::TITLE, 24, 25, 16, 15),
 ];
 
@@ -46,6 +46,9 @@ pub const CELLS: [Cell; 4] = [
 pub const PALETTE: Palette = &[
     ("notice", Swatch::Text(NOTICE_COLOR)),
     ("header", Swatch::Text(recent_tx::HEADER_COLOR)),
+    ("txid", Swatch::Text(recent_tx::TXID_COLOR)),
+    ("amount", Swatch::Text(recent_tx::AMOUNT_COLOR)),
+    ("vsize", Swatch::Text(recent_tx::VSIZE_COLOR)),
 ];
 
 /// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
@@ -264,8 +267,8 @@ mod tests {
             panel_rects(Rect::new(0, 1, 100, 36), &layout),
             [
                 ("Treemap", r(0, 1, 62, 36)),
-                ("NextBlocks", r(62, 1, 38, 9)),
-                ("IncomingTransactions", r(62, 10, 38, 12)),
+                ("NextBlocks", r(62, 1, 38, 8)),
+                ("IncomingTransactions", r(62, 9, 38, 13)),
                 ("RecentTransactions", r(62, 22, 38, 15)),
             ]
         );

@@ -180,6 +180,7 @@ mod tests {
             time,
             total_size: size,
             txs: 3000 + height % 10,
+            ..BlockStats::default()
         }
     }
 

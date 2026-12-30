@@ -20,6 +20,7 @@ low-resolution, low-refresh displays.
   estimates, mempool usage, last blocks, connected peers, node address
 - **Mempool:** an optional page with the transactions as they reach the node, how fast
   they come in and the next blocks they would fill (see [Mempool](docs/mempool.md))
+- **Explorer:** an optional page to look for blocks, transactions and addresses in the chain (see [Explorer](docs/explorer.md))
 - **Electrum Server:** an optional page for a server such as Fulcrum: chain tip,
   ping, fees, mempool, peers and address (see [Electrum](docs/electrum.md))
 - **Tor Network:** an optional page for the tor daemon, read from its control port: version,
@@ -31,7 +32,7 @@ low-resolution, low-refresh displays.
 - Zero dependencies: a single binary with nothing to install at runtime
 - Linux and Raspberry Pi, the only supported platform
 - A Bitcoin Core node with the RPC interface reachable (see [Bitcoin Core RPC Configuration](docs/config.md#bitcoin-core-rpc-configuration))
-- Optional an Electrum server, that supports version 1.6 of the Electrum Protocol
+- Optional an Electrum server, that supports version 1.6 of the Electrum Protocol, for the Electrum page, the next blocks of Mempool and the addresses of Explorer (see [Electrum server](docs/config.md#electrum-server))
 - Optional, for the Tor page: the control port of tor with cookie authentication, readable by the user running the binary (see [Tor](docs/tor.md#configuration))
 - A terminal of at least 40x13 characters. The layout is designed for a 12-inch
   display with a 100x37 terminal; it adapts reasonably well to other sizes

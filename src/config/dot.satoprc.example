@@ -36,7 +36,8 @@
 #torcontrol=127.0.0.1:9051
 #torcookiefile=/run/tor/control.authcookie
 
-## Electrum server for the electrum page, such as Fulcrum: plain TCP, no SSL (ELECTRUMSERVER)
+## Electrum server for the electrum and mempool pages and the addresses of explorer, such as
+## Fulcrum: plain TCP, no SSL (ELECTRUMSERVER)
 #electrumserver=127.0.0.1:50001
 
 ## Exit after this many updates of system and node unset for no limit (MAXITERATIONS)
@@ -74,7 +75,8 @@
 ## [layout.tor], [layout.electrum], [layout.mempool] or [layout.explorer] belongs to that section.
 
 ## Pages on or off dashboard and About always on, tor needs torcontrol, electrum and
-## mempool electrumserver, mempool zmqpubrawtx and zmqpubrawblock too
+## mempool electrumserver, mempool zmqpubrawtx and zmqpubrawblock too, explorer electrumserver
+## only for addresses
 #[pages]
 #mempool = off
 #explorer = off
@@ -119,8 +121,8 @@
 ## Mempool page panels, as above, on its own grid
 #[layout.mempool]
 #treemap              = on 0  0  40 25
-#nextblocks           = on 0  25 11 15
-#incomingtransactions = on 11 25 13 15
+#nextblocks           = on 0  25 9  15
+#incomingtransactions = on 9  25 15 15
 #recenttransactions   = on 24 25 16 15
 
 ## Explorer page panels, as above, on its own grid

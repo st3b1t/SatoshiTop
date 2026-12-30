@@ -47,7 +47,7 @@ const MAX_GAP: usize = 2;
 
 /// Every palette, in the order of the list: the colors shared by the panels, the panels as in the
 /// default grid, then the pages.
-pub const PALETTES: [(&str, Palette); 23] = [
+pub const PALETTES: [(&str, Palette); 24] = [
     ("Panels", ui::PALETTE),
     (cpu::TITLE, cpu::PALETTE),
     (network::TITLE, network::PALETTE),
@@ -66,6 +66,7 @@ pub const PALETTES: [(&str, Palette); 23] = [
     ("MempoolPage", ui::mempool::PALETTE),
     ("Treemap", ui::mempool::treemap::PALETTE),
     ("Incoming", ui::mempool::incoming_tx::PALETTE),
+    ("Explorer", ui::explorer::PALETTE),
     ("Tor", ui::tor::PALETTE),
     ("Circuits", ui::tor::circuits::PALETTE),
     ("Streams", ui::tor::streams::PALETTE),
