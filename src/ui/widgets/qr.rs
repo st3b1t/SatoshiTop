@@ -10,8 +10,8 @@ use ratatui::widgets::Widget;
 /// Light modules around the code, on every side. The standard asks for four; two are enough for
 /// phone cameras and save rows.
 pub const MARGIN: u16 = 2;
-/// The same for [`WideQr`], which takes twice the rows.
-pub const WIDE_MARGIN: u16 = 1;
+/// The same where the rows are few, and for [`WideQr`], which takes twice as many.
+pub const NARROW_MARGIN: u16 = 1;
 
 /// Colors of the dark and the light modules, whatever the terminal theme.
 pub const DARK: Color = Color::Black;
@@ -49,33 +49,38 @@ impl Matrix {
             .unwrap_or(false)
     }
 
-    /// Columns and rows of terminal the code takes, margin included.
-    pub fn size(&self) -> (u16, u16) {
-        let side = self.modules() + 2 * MARGIN;
+    /// Columns and rows of terminal the code takes, with `margin` light modules around it.
+    pub fn size(&self, margin: u16) -> (u16, u16) {
+        let side = self.modules() + 2 * margin;
         (side, side.div_ceil(2))
     }
 
     /// As [`Matrix::size`], for a [`WideQr`].
     pub fn wide_size(&self) -> (u16, u16) {
-        let side = self.modules() + 2 * WIDE_MARGIN;
+        let side = self.modules() + 2 * NARROW_MARGIN;
         (2 * side, side)
     }
 }
 
 /// Draws a [`Matrix`] in the top left corner of its area, dark modules in black on white whatever
 /// the terminal theme. Nothing is drawn when the area is too small: a cut code cannot be read.
-pub struct Qr<'a>(pub &'a Matrix);
+pub struct Qr<'a> {
+    pub matrix: &'a Matrix,
+    /// Light modules on every side.
+    pub margin: u16,
+}
 
 impl Widget for Qr<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let (width, height) = self.0.size();
+        let Self { matrix, margin } = self;
+        let (width, height) = matrix.size(margin);
         if area.width < width || area.height < height {
             return;
         }
         let style = Style::default().fg(DARK).bg(LIGHT);
         // Module coordinates start at the margin; `dark` is false outside.
         let dark =
-            |x: u16, y: u16| x >= MARGIN && y >= MARGIN && self.0.dark(x - MARGIN, y - MARGIN);
+            |x: u16, y: u16| x >= margin && y >= margin && matrix.dark(x - margin, y - margin);
         for row in 0..height {
             for col in 0..width {
                 let symbol = match (dark(col, 2 * row), dark(col, 2 * row + 1)) {
@@ -104,9 +109,9 @@ impl Widget for WideQr<'_> {
         for row in 0..height {
             for col in 0..width {
                 let (x, y) = (col / 2, row);
-                let dark = x >= WIDE_MARGIN
-                    && y >= WIDE_MARGIN
-                    && self.0.dark(x - WIDE_MARGIN, y - WIDE_MARGIN);
+                let dark = x >= NARROW_MARGIN
+                    && y >= NARROW_MARGIN
+                    && self.0.dark(x - NARROW_MARGIN, y - NARROW_MARGIN);
                 buf[(area.x + col, area.y + row)]
                     .set_symbol(" ")
                     .set_style(Style::default().bg(if dark { DARK } else { LIGHT }));
@@ -123,7 +128,8 @@ mod tests {
     fn short_text_gives_the_smallest_code() {
         let matrix = Matrix::encode("HELLO").unwrap();
         assert_eq!(matrix.modules(), 21);
-        assert_eq!(matrix.size(), (25, 13));
+        assert_eq!(matrix.size(MARGIN), (25, 13));
+        assert_eq!(matrix.size(NARROW_MARGIN), (23, 12));
     }
 
     #[test]
@@ -157,14 +163,15 @@ mod tests {
     fn draw(matrix: &Matrix, width: u16, height: u16) -> Buffer {
         let area = Rect::new(0, 0, width, height);
         let mut buf = Buffer::empty(area);
-        Qr(matrix).render(area, &mut buf);
+        let margin = MARGIN;
+        Qr { matrix, margin }.render(area, &mut buf);
         buf
     }
 
     #[test]
     fn drawn_black_on_white_with_a_light_margin() {
         let matrix = Matrix::encode("HELLO").unwrap();
-        let (width, height) = matrix.size();
+        let (width, height) = matrix.size(MARGIN);
         let buf = draw(&matrix, width, height);
         // The margin is light: a space on white.
         assert_eq!(buf[(0, 0)].symbol(), " ");
@@ -195,7 +202,7 @@ mod tests {
     #[test]
     fn nothing_is_drawn_in_a_small_area() {
         let matrix = Matrix::encode("HELLO").unwrap();
-        let (width, height) = matrix.size();
+        let (width, height) = matrix.size(MARGIN);
         for (w, h) in [(width - 1, height), (width, height - 1), (0, 0)] {
             let buf = draw(&matrix, w, h);
             assert!(

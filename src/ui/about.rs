@@ -4,7 +4,7 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::ui::widgets::qr::{self, Matrix, Qr, WideQr};
+use crate::ui::widgets::qr::{self, MARGIN, Matrix, NARROW_MARGIN, Qr, WideQr};
 use crate::ui::{Palette, Swatch, page_block};
 
 pub const PALETTE: Palette = &[
@@ -69,25 +69,15 @@ pub fn wrapped_rows(text: &str, width: u16) -> u16 {
     u16::try_from(rows).unwrap_or(u16::MAX)
 }
 
-/// Columns and rows `qr` takes: on the Linux console, whose fonts have no half blocks, twice as many
-/// as elsewhere.
-fn qr_size(qr: &Matrix, linux_console: bool) -> (u16, u16) {
-    if linux_console {
-        qr.wide_size()
-    } else {
-        qr.size()
-    }
-}
-
 fn centered(text: String) -> Paragraph<'static> {
     Paragraph::new(text)
         .alignment(Alignment::Center)
         .wrap(Wrap { trim: true })
 }
 
-/// The page: the line and the QR code of the offer; where it does not fit, the smaller one of
-/// [`DONATE_PAGE`] with the links to the offer below; where neither fits, the offer as text with the
-/// same links.
+/// The page: the line and the QR code of the offer, with less space around it before giving it up;
+/// where it does not fit, the smaller one of [`DONATE_PAGE`] with the links to the offer below;
+/// where neither fits, the offer as text with the same links.
 pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
     let block = page_block();
     let inner = block.inner(area);
@@ -98,53 +88,54 @@ pub fn render(frame: &mut Frame, area: Rect, linux_console: bool) {
     let line = line();
     // The line wraps on narrow pages.
     let line_rows = wrapped_rows(&line, inner.width);
-    let offer = donate_qr().map(|qr| (qr, Vec::new()));
-    let page = Matrix::encode(DONATE_PAGE).map(|qr| (qr, vec![DONATE_URL_IMAGE, DONATE_URL_TEXT]));
-    let fitting = [offer, page].into_iter().flatten().find_map(|(qr, links)| {
-        let (width, height) = qr_size(&qr, linux_console);
-        // Links are not cut, and only the offer always has an empty row above.
-        let rows = line_rows + height + links.len() as u16 + u16::from(links.is_empty());
-        let columns = links.iter().map(|l| l.len() as u16).fold(width, u16::max);
-        let fits = columns <= inner.width && rows <= inner.height;
-        fits.then(|| (qr, links, width, height, inner.height - rows))
+    let codes = [
+        donate_qr().map(|qr| (qr, vec![])),
+        Matrix::encode(DONATE_PAGE).map(|qr| (qr, vec![DONATE_URL_IMAGE, DONATE_URL_TEXT])),
+    ];
+    let fitting = codes.iter().flatten().find_map(|(qr, links)| {
+        // Links are not cut.
+        let columns = links.iter().map(|l| l.len() as u16).max().unwrap_or(0);
+        let rows = line_rows + links.len() as u16;
+        // On the Linux console, whose fonts have no half blocks, the margin is always the narrow one.
+        [MARGIN, NARROW_MARGIN].into_iter().find_map(|margin| {
+            let (width, height) = if linux_console {
+                qr.wide_size()
+            } else {
+                qr.size(margin)
+            };
+            let spare = inner.height.checked_sub(rows + height)?;
+            (width.max(columns) <= inner.width).then_some((qr, links, margin, width, height, spare))
+        })
     });
-    let Some((qr, links, width, height, mut spare)) = fitting else {
+    let Some((matrix, links, margin, width, height, mut spare)) = fitting else {
         // Each part after an empty row, all wrapped to the page.
         let text = format!("{line}\n\n{DONATE_OFFER}\n\n{DONATE_URL_IMAGE}\n\n{DONATE_URL_TEXT}");
         frame.render_widget(centered(text), inner);
         return;
     };
     frame.render_widget(centered(line), inner);
-    // An empty row above the code and each link, as long as there are.
-    let mut gap = |wanted: bool| {
-        let rows = u16::from(wanted && spare > 0);
-        spare -= rows;
-        rows
-    };
-    let above_code = gap(!links.is_empty()) + u16::from(links.is_empty());
-    let above_links: Vec<u16> = links.iter().map(|_| gap(true)).collect();
-    // What is left is shared above and below.
+    // An empty row above the links once the code has its own, the other spare ones shared above and
+    // below.
+    let above_links = u16::from(!links.is_empty() && spare > 1);
+    spare -= above_links;
     let place = Rect {
         x: inner.x + (inner.width - width) / 2,
-        y: inner.y + line_rows + above_code + spare / 2,
+        y: inner.y + line_rows + spare.div_ceil(2),
         width,
         height,
     };
     if linux_console {
-        frame.render_widget(WideQr(&qr), place);
+        frame.render_widget(WideQr(matrix), place);
     } else {
-        frame.render_widget(Qr(&qr), place);
+        frame.render_widget(Qr { matrix, margin }, place);
     }
-    let mut y = place.bottom();
-    for (link, above) in links.into_iter().zip(above_links) {
-        y += above;
+    for (y, link) in (place.bottom() + above_links..).zip(links) {
         let row = Rect {
             y,
             height: 1,
             ..inner
         };
-        frame.render_widget(centered(link.to_owned()), row);
-        y += 1;
+        frame.render_widget(centered((*link).to_owned()), row);
     }
 }
 
@@ -170,33 +161,32 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn the_code_of_the_offer_alone_where_it_fits() {
-        // Under the menu; the Linux console needs a larger screen.
-        for (width, height, linux_console) in [(100, 36, false), (240, 66, true)] {
-            let text = page(width, height, linux_console);
-            assert!(text.starts_with(&line()), "{text}");
-            assert!(
-                !text.contains("lno1") && !text.contains("https://raw."),
-                "{text}"
-            );
-        }
+    /// Whether the two links end the page, whole.
+    fn has_links(text: &str) -> bool {
+        let links = format!("{DONATE_URL_IMAGE}{DONATE_URL_TEXT}");
+        text.trim_end().ends_with(&links)
     }
 
     #[test]
-    fn a_smaller_code_with_the_links_where_it_does_not() {
-        for (width, height, linux_console) in [(80, 23, false), (100, 36, true)] {
+    fn a_code_where_one_fits_with_the_links_only_if_not_the_one_of_the_offer() {
+        // Under the menu, down to the smallest screens.
+        for (width, height, linux_console, links) in [
+            (100, 33, false, false),
+            (100, 32, false, true),
+            (80, 23, false, true),
+            (100, 36, true, true),
+            (120, 62, true, false),
+        ] {
             let text = page(width, height, linux_console);
             assert!(!text.contains("lno1"), "{text}");
-            let links = format!("{DONATE_URL_IMAGE}{DONATE_URL_TEXT}");
-            assert!(text.trim_end().ends_with(&links), "{text}");
+            assert_eq!(has_links(&text), links, "{text}");
+            assert_eq!(text.contains("https://raw."), links, "{text}");
         }
     }
 
     #[test]
     fn the_offer_as_text_where_no_code_fits() {
         let text = page(80, 23, true);
-        let all = format!("{DONATE_OFFER}{DONATE_URL_IMAGE}{DONATE_URL_TEXT}");
-        assert!(text.ends_with(&all), "{text}");
+        assert!(text.contains(DONATE_OFFER) && has_links(&text), "{text}");
     }
 }
