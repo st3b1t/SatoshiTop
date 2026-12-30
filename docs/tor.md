@@ -6,8 +6,7 @@ services and the streams of the applications that use it. It reads them from the
 
 ## Configuration
 
-The page is off by default. Turn it on in `[pages]` of `~/.satoprc`, after
-the options:
+The page is off by default. Turn it on in the `[pages]` section of `~/.satoprc`, after the options:
 
 ```ini
 [pages]
@@ -15,6 +14,7 @@ tor = on
 ```
 
 For one run, `--pages tor=on` turns it on too (see [Pages](config.md#pages)).
+
 It connects to `127.0.0.1:9051`. Tor needs its control port open, with
 cookie authentication, in `/etc/tor/torrc`:
 

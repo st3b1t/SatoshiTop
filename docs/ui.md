@@ -156,19 +156,19 @@ shortcuts are left out. Below 40x13 characters **SatoshiTop** shows only
 
 ### Mempool
 
-The transactions waiting in the mempool, as they reach the node: off by default (see [Mempool page](mempool.md))
+The transactions waiting in the mempool, as they reach the node. Off by default: turn it on with `mempool = on` in the `[pages]` section of `~/.satoprc` (see [Mempool page](mempool.md#configuration)).
 
 ### Explorer
 
-The search of blocks, transactions and addresses in the chain: off by default (see [Explorer page](explorer.md))
+The search of blocks, transactions and addresses in the chain. Off by default: turn it on with `explorer = on` in the `[pages]` section of `~/.satoprc` (see [Explorer page](explorer.md#configuration)).
 
 ### Electrum
 
-Monitoring of an Electrum Server: off by default (see [Electrum page](electrum.md)))
+Monitoring of an Electrum server. Off by default: turn it on with `electrum = on` in the `[pages]` section of `~/.satoprc` (see [Electrum page](electrum.md#configuration)).
 
 ### Tor
 
-Monitoring of the tor daemon through its control port: off by default (see [Tor page](tor.md))
+Monitoring of the tor daemon through its control port. Off by default: turn it on with `tor = on` in the `[pages]` section of `~/.satoprc` (see [Tor page](tor.md#configuration)).
 
 ### Settings
 

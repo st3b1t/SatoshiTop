@@ -8,6 +8,39 @@ Core, the fee rates from its RPC, and the next blocks from an Electrum server.
 Its panels are reached with the keys of every page (see [Highlighting and zooming a panel](ui.md#highlighting-and-zooming-a-panel)),
 and `--show` starts on one of them (see [Starting on a panel](ui.md#starting-on-a-panel)).
 
+## Configuration
+
+The page is off by default. Turn it on in the `[pages]` section of `~/.satoprc`, after the options:
+
+```ini
+[pages]
+mempool = on
+```
+
+For one run, `--pages mempool=on` turns it on too (see [Pages](config.md#pages)).
+
+With nothing else set, **SatoshiTop** takes the channels from the host of `rpcconnect`
+(see [ZMQ channels of Bitcoin Core](#zmq-channels-of-bitcoin-core)) and asks the Electrum server at
+`127.0.0.1:50001`. For another server, and for the time IncomingTransactions
+shows, in `~/.satoprc`, before the sections:
+
+```ini
+electrumserver = 192.168.1.10:50001
+incomingtxhist = 120
+```
+
+The same values can be given on the command line or in the environment (see [Options](config.md#options)).
+
+To start on the Mempool page, with the page on in `[pages]`:
+
+```sh
+satop --show mempool
+```
+
+With the page off this is an error, and **SatoshiTop** never connects to the ZMQ
+channels. The panel of the dashboard with the memory in use is another one,
+`mempoolinfo`.
+
 ## Requirements
 
 Each panel has its own source; the others work without it:
@@ -86,40 +119,6 @@ tcp = 127.0.0.1:50001
 
 For a server on another machine, `tcp = 0.0.0.0:50001`. Electrs, which speaks
 version 1.4, does not work (see [Electrum server](config.md#electrum-server)).
-
-## Configuration
-
-The page is off by default. Turn it on in `[pages]` of `~/.satoprc`, after
-the options:
-
-```ini
-[pages]
-mempool = on
-```
-
-For one run, `--pages mempool=on` turns it on too (see [Pages](config.md#pages)).
-
-With nothing else set, **SatoshiTop** takes the channels from the host of `rpcconnect`
-(see [ZMQ channels of Bitcoin Core](#zmq-channels-of-bitcoin-core)) and asks the Electrum server at
-`127.0.0.1:50001`. For another server, and for the time IncomingTransactions
-shows, in `~/.satoprc`, before the sections:
-
-```ini
-electrumserver = 192.168.1.10:50001
-incomingtxhist = 120
-```
-
-The same values can be given on the command line or in the environment (see [Options](config.md#options)).
-
-To start on the Mempool page, with the page on in `[pages]`:
-
-```sh
-satop --show mempool
-```
-
-With the page off this is an error, and **SatoshiTop** never connects to the ZMQ
-channels. The panel of the dashboard with the memory in use is another one,
-`mempoolinfo`.
 
 ## Panels
 

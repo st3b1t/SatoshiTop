@@ -99,10 +99,6 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The name the panel of the dashboard called [`MEMPOOL_INFO`] had before the Mempool page took it.
-    pub const OLD_MEMPOOL: &str = "mempool";
-    pub const MEMPOOL_INFO: &str = "mempoolinfo";
-
     /// The default places of the panels of `tab`, every panel on.
     pub fn new(tab: Tab) -> Self {
         Self {

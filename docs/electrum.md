@@ -1,6 +1,6 @@
 # Electrum
 
-The Electrum page shows the state of an Electrum server,  whether it answers and how fast, its chain tip beside the one of Bitcoin Core, its fee estimates and mempool, and the other servers it knows.
+The Electrum page shows the state of an Electrum server, whether it answers and how fast, its chain tip beside the one of Bitcoin Core, its fee estimates and mempool, and the other servers it knows.
 
 **SatoshiTop** speaks **version 1.6** of the Electrum protocol; what changes between
 versions 1.4, 1.6 and 1.7 is in [Electrum protocol](electrum-protocol.md).
@@ -10,17 +10,20 @@ and `--show` starts on one of them (see [Starting on a panel](ui.md#starting-on-
 
 ## Configuration
 
-The page is off by default. In `~/.satoprc`, turn it on in `[pages]` and give
-the address of the server in `electrumserver`, before the sections:
+The page is off by default. Turn it on in the `[pages]` section of `~/.satoprc`, after the options:
 
 ```ini
-electrumserver = 127.0.0.1:50001
-
 [pages]
 electrum = on
 ```
 
 For one run, `--pages electrum=on` turns it on too (see [Pages](config.md#pages)).
+
+The address of the server goes in `electrumserver`, before the sections:
+
+```ini
+electrumserver = 127.0.0.1:50001
+```
 
 NextBlocks of the [Mempool page](mempool.md) and the addresses of the [Explorer page](explorer.md#electrum-server) read the same server, with this page on or off.
 

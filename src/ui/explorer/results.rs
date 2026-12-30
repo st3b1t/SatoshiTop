@@ -123,8 +123,8 @@ pub fn list_rows(inner: Rect, view: &View) -> usize {
         Shown::Found(found) => match **found {
             // With the blank row above the blocks beside it, if any.
             Found::Block { .. } => match view.heads().len() {
-                0 => 6,
-                heads => 7 + heads,
+                0 => 5,
+                heads => 6 + heads,
             },
             // With the blank row above its block.
             Found::Tx { .. } => 5,
@@ -203,23 +203,18 @@ fn rate_cell(value: Option<f64>, width: usize) -> Span<'static> {
 /// `978655   3 confirmations   2026-12-29 18:42 UTC   4 minutes ago`.
 fn place(height: Option<u64>, confirmations: i64, time: i64, now: i64) -> Vec<Span<'static>> {
     let height = height.map_or("—".to_owned(), |h| h.to_string());
-    vec![
-        Span::raw(format!("{height}   ")),
-        confirmed(confirmations, time, now),
-    ]
-}
-
-/// `3 confirmations   2026-12-29 18:42 UTC   4 minutes ago`.
-fn confirmed(confirmations: i64, time: i64, now: i64) -> Span<'static> {
     let depth = match confirmations {
         // The node says -1.
-        ..=0 => return colored("not in the main chain", ERROR_COLOR),
+        ..=0 => {
+            let error = colored("not in the main chain", ERROR_COLOR);
+            return vec![Span::raw(format!("{height}   ")), error];
+        }
         1 => "1 confirmation".to_owned(),
         n => format!("{n} confirmations"),
     };
     let date = human_datetime(time.max(0) as u64);
     let ago = human_ago(now - time);
-    Span::raw(format!("{depth}   {date}   {ago}"))
+    vec![Span::raw(format!("{height}   {depth}   {date}   {ago}"))]
 }
 
 /// `3.99 MWU`, or `561 WU` below a thousandth of a block.
@@ -280,10 +275,9 @@ fn block_lines(
         ))
     });
     let mut lines = vec![
-        field("Block", text(block.height.to_string()), false),
         field(
-            "Confirmed",
-            vec![confirmed(block.confirmations, block.time, now)],
+            "Block",
+            place(Some(block.height), block.confirmations, block.time, now),
             false,
         ),
         field("Hash", text(block.hash.clone()), false),

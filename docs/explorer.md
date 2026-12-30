@@ -2,6 +2,23 @@
 
 The Explorer page looks for the blocks, the transactions and the addresses of the chain, and goes from one to the other. Blocks and transactions come from the RPC of Bitcoin Core, what an address holds from an Electrum server.
 
+## Configuration
+
+The page is off by default. Turn it on in the `[pages]` section of `~/.satoprc`, after the options:
+
+```ini
+[pages]
+explorer = on
+```
+
+For one run, `--pages explorer=on` turns it on too (see [Pages](config.md#pages)).
+
+For the addresses, give the [Electrum server](#electrum-server) in `electrumserver`, before the sections:
+
+```ini
+electrumserver = 127.0.0.1:50001
+```
+
 ## Requirements
 
 | source | needed by |
@@ -31,17 +48,6 @@ Bitcoin Core has no index of the addresses: an Electrum server has. It is needed
 - Who runs the server sees the addresses looked for, and the connection is not encrypted: use your own, on your machine or network.
 
 Without a server an address shows its type and script alone, with the error in red below.
-
-## Configuration
-
-The page is off by default. Turn it on in `~/.satoprc`, with `--pages` or with `PAGES` (see [Pages](config.md#pages)), and for the addresses give the server in `electrumserver`, before the sections:
-
-```ini
-electrumserver = 127.0.0.1:50001
-
-[pages]
-explorer = on
-```
 
 ## Keys
 
