@@ -20,41 +20,58 @@ Each panel has its own source; the others work without it:
 
 ### ZMQ channels of Bitcoin Core
 
-The node publishes its new transactions and blocks only with both these
-lines in its `bitcoin.conf`; restart it after adding them:
+The node publishes its new blocks and transactions on two ports, and `satop`
+connects to them. Each side has its own file, and the same two keys in both:
+
+| machine | file | the address is |
+|---|---|---|
+| Bitcoin node | `bitcoin.conf` | where the node listens: `127.0.0.1` for programs on the node only, `0.0.0.0` for other machines too |
+| `satop` | `~/.satoprc` | where `satop` finds the node: its IP, never `0.0.0.0` |
+
+Both lines are needed in `bitcoin.conf`; restart the node after adding them.
+
+**On the same machine**, in `bitcoin.conf`:
 
 ```ini
 zmqpubrawblock=tcp://127.0.0.1:28332
 zmqpubrawtx=tcp://127.0.0.1:28333
 ```
 
-LND uses the same two lines, so a node with LND, as in the guides of MiniBolt
-and RaspiBolt, often has them already: `satop` can share them. The channels
-`hashblock` and `hashtx`, which MiniBolt sets for Fulcrum, are others and are
-not enough. To check what the node publishes:
+`satop` needs nothing: these are its defaults.
 
-```sh
-bitcoin-cli getzmqnotifications
-```
-
-The answer must have `pubrawblock` and `pubrawtx`, with their addresses.
-
-For a node on another machine, publish on an address `satop` can reach:
+**On two machines**, such as the node at `192.168.1.10` and `satop` on another
+one, in `bitcoin.conf` of the node:
 
 ```ini
 zmqpubrawblock=tcp://0.0.0.0:28332
 zmqpubrawtx=tcp://0.0.0.0:28333
 ```
 
-The channels have no password: open the ports in the firewall only to your
-network.
+In `~/.satoprc` of the other machine, the IP of the node:
 
-### RPC of Bitcoin Core
+```ini
+rpcconnect = 192.168.1.10
+```
 
-The channels do not give the fee of a transaction: `satop` asks it with
-`getmempoolentry`, using the credentials of the dashboard (see [Authentication](config.md#authentication)).
-A user limited with `rpcwhitelist` needs that method too (see [Read-only access](config.md#read-only-access)).
-Without it the transactions show all the same, in gray and with `—` as fee.
+`satop` looks for the channels on the host of `rpcconnect`, at the ports 28332
+and 28333. Only when they are elsewhere, such as on other ports, write them in
+full:
+
+```ini
+zmqpubrawblock = tcp://192.168.1.10:29332
+zmqpubrawtx = tcp://192.168.1.10:29333
+```
+
+The channels have no password: in the firewall of the node, open the two ports
+only to your network.
+
+To check what the node publishes, on the node:
+
+```sh
+bitcoin-cli getzmqnotifications
+```
+
+The answer must have `pubrawblock` and `pubrawtx`, with the addresses of `bitcoin.conf`.
 
 ### Electrum server
 
@@ -82,14 +99,12 @@ mempool = on
 
 For one run, `--pages mempool=on` turns it on too (see [Pages](config.md#pages)).
 
-With nothing else set, `satop` listens to the ports 28332 (`rawblock`) and
-28333 (`rawtx`) of `rpcconnect`, and asks the Electrum server at
-`127.0.0.1:50001`. For other addresses, and for the time IncomingTransactions
+With nothing else set, `satop` takes the channels from the host of `rpcconnect`
+(see [ZMQ channels of Bitcoin Core](#zmq-channels-of-bitcoin-core)) and asks the Electrum server at
+`127.0.0.1:50001`. For another server, and for the time IncomingTransactions
 shows, in `~/.satoprc`, before the sections:
 
 ```ini
-zmqpubrawblock = tcp://192.168.1.10:28332
-zmqpubrawtx = tcp://192.168.1.10:28333
 electrumserver = 192.168.1.10:50001
 incomingtxhist = 120
 ```

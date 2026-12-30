@@ -7,7 +7,7 @@
 pub mod incoming_tx;
 pub mod nextblocks;
 pub mod recent_tx;
-pub mod txs;
+pub mod treemap;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -28,7 +28,7 @@ pub const NOTICE_COLOR: Color = Color::DarkGray;
 /// The titles of the panels of the page, in the order of `[layout.mempool]` and of the names of
 /// `--show`.
 pub const TITLES: [&str; 4] = [
-    txs::TITLE,
+    treemap::TITLE,
     nextblocks::TITLE,
     incoming_tx::TITLE,
     recent_tx::TITLE,
@@ -36,7 +36,7 @@ pub const TITLES: [&str; 4] = [
 
 // `cell(title, row, column, height, width)`, in cells of the 40x40 grid.
 pub const CELLS: [Cell; 4] = [
-    cell(txs::TITLE, 0, 0, 40, 25),
+    cell(treemap::TITLE, 0, 0, 40, 25),
     cell(nextblocks::TITLE, 0, 25, 11, 15),
     cell(incoming_tx::TITLE, 11, 25, 13, 15),
     cell(recent_tx::TITLE, 24, 25, 16, 15),
@@ -77,7 +77,7 @@ fn draw_panel(frame: &mut Frame, title: &'static str, rect: Rect, state: &AppSta
         nextblocks::TITLE => {
             nextblocks::render(frame, rect, state.electrum.as_ref(), state.linux_console)
         }
-        txs::TITLE => txs::render(frame, rect, state),
+        treemap::TITLE => treemap::render(frame, rect, state),
         incoming_tx::TITLE => incoming_tx::render(frame, rect, state),
         recent_tx::TITLE => recent_tx::render(frame, rect, state),
         _ => frame.render_widget(panel_block(title), rect),

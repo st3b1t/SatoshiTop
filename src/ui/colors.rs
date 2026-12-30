@@ -64,7 +64,7 @@ pub const PALETTES: [(&str, Palette); 23] = [
     (nodeaddress::TITLE, nodeaddress::PALETTE),
     ("Electrum", ui::electrum::PALETTE),
     ("MempoolPage", ui::mempool::PALETTE),
-    ("Mempool txs", ui::mempool::txs::PALETTE),
+    ("Treemap", ui::mempool::treemap::PALETTE),
     ("Incoming", ui::mempool::incoming_tx::PALETTE),
     ("Tor", ui::tor::PALETTE),
     ("Circuits", ui::tor::circuits::PALETTE),

@@ -16,7 +16,7 @@ use crate::ui::widgets::treemap::{Group, Item, Treemap};
 use crate::ui::{Palette, Swatch, panel_block};
 use crate::util::human::human_short;
 
-pub const TITLE: &str = "Mempool";
+pub const TITLE: &str = "TreemapTransactions";
 
 /// The color of each band, in the order of [`Band::ALL`]: base ones, which the Linux console has
 /// too. The plain blue is too dark on black for thin lines.

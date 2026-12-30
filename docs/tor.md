@@ -16,7 +16,7 @@ tor = on
 
 For one run, `--pages tor=on` turns it on too (see [Pages](config.md#pages)).
 It connects to `127.0.0.1:9051`. Tor needs its control port open, with
-cookie authentication, in `/etc/tor/torrc`, as on MiniBolt:
+cookie authentication, in `/etc/tor/torrc`:
 
 ```
 ControlPort 9051

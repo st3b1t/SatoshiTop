@@ -9,7 +9,7 @@ use ratatui::widgets::{Row, Table};
 
 use crate::app::AppState;
 use crate::mempool::txs::Waiting;
-use crate::ui::mempool::{notice, txs};
+use crate::ui::mempool::{notice, treemap};
 use crate::ui::panel_block;
 
 pub const TITLE: &str = "RecentTransactions";
@@ -83,7 +83,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
         Row::new(aligned)
     };
     let rows = arrived.latest().take(usize::from(inner.height)).map(|w| {
-        let style = Style::default().fg(txs::rate_color(w.rate));
+        let style = Style::default().fg(treemap::rate_color(w.rate));
         cells(row(w, widths[0].min(TXID_MAX))).style(style)
     });
     let header = cells(HEADERS.map(str::to_owned)).style(Style::default().fg(HEADER_COLOR));
@@ -137,7 +137,7 @@ mod tests {
         let buffer = terminal.backend().buffer();
         // The newest first, under the headers: its fee is not known yet.
         for (y, rate) in [(2, None), (3, Some(12.0)), (4, Some(0.1))] {
-            let color = txs::rate_color(rate);
+            let color = treemap::rate_color(rate);
             // The first cell of the txid and the last of the fee.
             assert_eq!((buffer[(1, y)].fg, buffer[(36, y)].fg), (color, color));
         }
