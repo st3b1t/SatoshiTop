@@ -48,14 +48,18 @@ cd SatoshiTop
 cargo dev
 ```
 
-BitcoinCore and Electrum Server monitor:
+### BitcoinCore and Electrum Server:
 ![Screenshot](docs/images/satoshitop-v3.0.8.gif)
 
-Tor Network monitor:
+### Mempool Treemap:
+![Screenshot](docs/images/satoshitop-v3.1.2-mempool.gif)
+
+### Explorer and Search:
+![Screenshot](docs/images/satoshitop-v3.1.3-explorer.gif)
+
+### Tor Network:
 ![Screenshot](docs/images/satoshitop-v3.1.1-tor.gif)
 
-Mempool Treemap monitor:
-![Screenshot](docs/images/satoshitop-v3.1.2-mempool.gif)
 
 The menu on the first row has one tab per page: move between them with the `←` and `→` keys, and quit with `q` or `Ctrl-C`. The `↑` and `↓` keys highlight a panel of the page and `Enter` zooms it: see [Using the interface](docs/ui.md).
 
@@ -64,7 +68,7 @@ The menu on the first row has one tab per page: move between them with the `←`
 Download and run the precompiled binary, here for x86_64:
 
 ```sh
-curl -fL https://github.com/st3b1t/SatoshiTop/releases/download/v3.1.2/satop-3.1.2-x86_64-linux-gnu.tar.gz | tar xz
+curl -fL https://github.com/st3b1t/SatoshiTop/releases/download/v3.1.3/satop-3.1.3-x86_64-linux-gnu.tar.gz | tar xz
 ./satop
 ```
 
