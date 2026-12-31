@@ -76,6 +76,8 @@ For other systems, the portable static build and building from source, see [docs
 
 ## Usage
 
+### Connecting to Bitcoin Core
+
 Run `satop` on the machine you want to monitor, with the cookie file of
 Bitcoin Core (its path depends on the node's [datadir](https://github.com/bitcoin/bitcoin/blob/master/doc/init.md#configuration)):
 
@@ -84,12 +86,17 @@ satop --rpccookiefile=/home/bitcoin/.bitcoin/.cookie
 ```
 
 For user name and password instead of the cookie, see [Authentication](docs/config.md#authentication).
+
+### Configuration file
+
 To keep the settings in a configuration file:
 
 ```sh
 satop --confgen                  # create a commented ~/.satoprc, readable only by you
 satop --confgen ./satop.ini      # or at the path you give
 ```
+
+### On the console of the machine
 
 To show the dashboard on the screen attached to the machine, from an SSH session, give the console device; **SatoshiTop** takes its size and draws there:
 
@@ -99,13 +106,17 @@ satop --tty /dev/tty1
 
 See [Showing SatoshiTop on the machine's console](docs/console.md) for permissions, starting at boot and small displays.
 
+### Starting on a panel
+
 To start with a single panel filling its page, such as the mempool on a small display, give its name:
 
 ```sh
-satop --show mempoolinfo
+satop --show mempool_treemap
 ```
 
 The names of the panels are in [Starting on a panel](docs/ui.md#starting-on-a-panel). On a screen with no keyboard, `satop --autoplay dashboard,mempoolinfo,blocks` shows them in turn (see [Autoplay](docs/ui.md#autoplay)).
+
+### Capturing the screen
 
 To capture the screen, as with htop, give the number of iterations: `satop` exits after them and leaves the last screen on the terminal, or, with `-c`, writes it to a file as plain text:
 
@@ -114,6 +125,8 @@ satop -c -n 1 > satop.txt     # plain text, for any editor
 ```
 
 See [Capturing the screen](docs/config.md#capturing-the-screen) for the iterations, cron and more examples.
+
+### Following an Electrum server
 
 To follow an Electrum server too, turn on its page and give its address, here in `~/.satoprc` (see [Electrum configuration](docs/electrum.md#configuration)):
 
