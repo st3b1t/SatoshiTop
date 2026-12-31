@@ -10,7 +10,8 @@
 //! Each key turns one page on or off; pages not written keep their default. Tor, Electrum,
 //! Mempool and Explorer are off by default, since they need a server. The dashboard is always on. `--pages` (`PAGES`)
 //! changes them again, with the same keys and values separated by commas ([`parse_list`]).
-//! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is an error.
+//! About is a page apart ([`Tab::FIXED`]): always shown, whatever the configuration says: an `about` line is
+//! ignored.
 
 use serde::{Serialize, Serializer};
 
@@ -31,10 +32,14 @@ impl Default for Pages {
 }
 
 impl Pages {
-    /// The pages of [`Tab::ALL`] for which `on` is true, in menu order.
+    /// The pages of [`Tab::ALL`] for which `on` is true, in menu order; those apart
+    /// ([`Tab::FIXED`]) always.
     fn with(on: impl Fn(Tab) -> bool) -> Self {
         Self {
-            tabs: Tab::ALL.into_iter().filter(|&tab| on(tab)).collect(),
+            tabs: Tab::ALL
+                .into_iter()
+                .filter(|tab| Tab::FIXED.contains(tab) || on(*tab))
+                .collect(),
         }
     }
 
@@ -87,12 +92,14 @@ impl Serialize for Pages {
 }
 
 /// Builds the pages from the `(key, value)` entries of the `[pages]` section, in the order of the
-/// file: a repeated key keeps its last value. `source` says where they come from, such as `in
-/// /home/u/.satoprc`.
+/// file: a repeated key keeps its last value, a page apart ([`Tab::FIXED`]) is ignored, whatever
+/// its value. `source` says where they come from, such as `in /home/u/.satoprc`.
 pub fn parse(entries: &[(String, String)], source: &str) -> Result<Pages, ConfigError> {
     let mut pages = Pages::default();
     for (key, value) in entries {
-        pages.set(&[change(key, value, source)?]);
+        if let Some(change) = change(key, value, source)? {
+            pages.set(&[change]);
+        }
     }
     Ok(pages)
 }
@@ -104,27 +111,31 @@ pub type Change = (Tab, bool);
 pub type Changes = Vec<Change>;
 
 /// The value of `--pages`: `tor=on,electrum=off`, the keys and values of `[pages]` separated by
-/// commas, spaces around them allowed.
+/// commas, spaces around them allowed; `about` is ignored as in `[pages]`.
 pub fn parse_list(value: &str) -> Result<Vec<Change>, String> {
     let mut changes = Vec::new();
     for entry in value.split(',') {
         let Some((key, value)) = entry.split_once('=') else {
             return Err(errors::page_on_or_off(entry.trim()));
         };
-        let change = change(key, value.trim(), "").map_err(|e| {
+        if let Some(change) = change(key, value.trim(), "").map_err(|e| {
             // The message without its key and value, already in the error of clap.
             let text = e.to_string();
             text.split_once(": ")
                 .map_or(text.clone(), |(_, t)| t.to_owned())
-        })?;
-        changes.push(change);
+        })? {
+            changes.push(change);
+        }
     }
     Ok(changes)
 }
 
-/// The page of `key` and whether `value` turns it on.
-fn change(key: &str, value: &str, source: &str) -> Result<Change, ConfigError> {
+/// The page of `key` and whether `value` turns it on; `None` for a page apart.
+fn change(key: &str, value: &str, source: &str) -> Result<Option<Change>, ConfigError> {
     let name = key.trim().to_lowercase();
+    if Tab::FIXED.iter().any(|t| t.name() == name) {
+        return Ok(None);
+    }
     let Some(tab) = Tab::configurable().find(|t| t.name() == name) else {
         let names: Vec<&str> = Tab::configurable().map(|t| t.name()).collect();
         return Err(invalid(
@@ -143,7 +154,7 @@ fn change(key: &str, value: &str, source: &str) -> Result<Change, ConfigError> {
             &errors::always_shown(&name),
         ));
     }
-    Ok((tab, shown))
+    Ok(Some((tab, shown)))
 }
 
 #[cfg(test)]
@@ -198,13 +209,10 @@ mod tests {
     #[test]
     fn invalid_entries_name_the_key_and_the_file() {
         let err = |entries: &[(&str, &str)]| parse(&owned(entries), "in f").unwrap_err();
-        // About is not one of them.
-        for key in ["tors", "about"] {
-            assert_eq!(
-                err(&[(key, "on")]),
-                invalid("[pages] key", key, "in f", &errors::one_of(&NAMES))
-            );
-        }
+        assert_eq!(
+            err(&[("tors", "on")]),
+            invalid("[pages] key", "tors", "in f", &errors::one_of(&NAMES))
+        );
         assert_eq!(
             err(&[("tor", "maybe")]),
             invalid("pages tor", "maybe", "in f", errors::BOOL)
@@ -223,7 +231,7 @@ mod tests {
     #[test]
     fn a_list_of_pages_as_in_the_section() {
         assert_eq!(
-            parse_list("tor=on, Electrum = YES ,settings=0").unwrap(),
+            parse_list("tor=on, Electrum = YES ,settings=0,about=off").unwrap(),
             [
                 (Tab::Tor, true),
                 (Tab::Electrum, true),
@@ -266,12 +274,15 @@ mod tests {
     }
 
     #[test]
-    fn about_is_apart_and_its_line_ignored() {
+    fn no_configuration_changes_about() {
         for value in ["off", "on", "maybe"] {
             let pages = parse_ok(&[("about", value), ("About", value)]);
             assert_eq!(pages, Pages::default(), "{value}");
-            assert!(pages.is_on(Tab::About));
+            assert_eq!(parse_list(&format!("about={value}")), Ok(vec![]));
         }
+        let mut pages = Pages::default();
+        pages.set(&[(Tab::About, false)]);
+        assert_eq!(pages, Pages::default());
         // Last in the menu, also with every other page off.
         let pages = parse_ok(&[("settings", "off")]);
         assert_eq!(pages.tabs(), [Tab::Dashboard, Tab::About]);

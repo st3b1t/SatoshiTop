@@ -174,8 +174,8 @@ password. If the file already exists, **SatoshiTop** asks before overwriting it;
 The `[pages]` section turns the pages of the menu on or off. Tor, Electrum,
 Mempool and Explorer are off by default: Tor needs the [control port of tor](tor.md#configuration),
 Electrum and Mempool an [Electrum server](#electrum-server), Mempool the [ZMQ channels](#zmq-channels) of the node too, Explorer an Electrum server only for the addresses. The dashboard is always on. About
-is a page apart, always shown: it is not part of `[pages]`, and an `about`
-line is an error. Only the pages to change need a line:
+is a page apart, always shown: no setting changes it, and an `about`
+line is ignored. Only the pages to change need a line:
 
 ```ini
 [pages]
