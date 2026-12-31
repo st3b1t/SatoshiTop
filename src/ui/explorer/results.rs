@@ -175,19 +175,29 @@ fn colored(text: impl Into<String>, color: Color) -> Span<'static> {
     Span::styled(text.into(), Style::default().fg(color))
 }
 
-/// The columns of the last blocks: `Height  Time  Tx  Size  Fees(BTC)  Fee(SvB)`.
-fn latest_row(cells: [&str; 5]) -> String {
-    let [height, time, txs, size, fees] = cells;
-    format!("{height:<LABEL$}{time:<20}{txs:>8}{size:>12}{fees:>14}")
+/// The columns of the last blocks: `Height  Time  Confirms  Txs  Size  FeesTotal(BTC)
+/// FeeAverage(SvB)`, with the last one and the mark as wide as the panel on 80 columns.
+fn latest_row(cells: [&str; 6]) -> String {
+    let [height, time, confirmations, txs, size, fees] = cells;
+    format!("{height:<8}{time:<14}{confirmations:>9}{txs:>6}{size:>9}{fees:>15}")
 }
 
 fn latest_lines(blocks: &[BlockStats], now: i64, cursor: usize) -> Vec<Line<'static>> {
-    let headers = latest_row(["Height", "Time", "Tx", "Size", "Fees(BTC)"]);
-    let mut lines = vec![header(format!(" {headers}{:>12}", "Fee(SvB)"))];
+    let headers = latest_row([
+        "Height",
+        "Time",
+        "Confirms",
+        "Txs",
+        "Size",
+        "FeesTotal(BTC)",
+    ]);
+    let mut lines = vec![header(format!(" {headers}{:>16}", "FeeAverage(SvB)"))];
+    let tip = blocks.first().map_or(0, |b| b.height);
     lines.extend(blocks.iter().enumerate().map(|(i, block)| {
         let row = latest_row([
             &block.height.to_string(),
             &human_ago(now - block.time),
+            &(tip.saturating_sub(block.height) + 1).to_string(),
             &block.txs.to_string(),
             &human_bytes(block.total_size as f64),
             &amount(block.totalfee),
@@ -197,7 +207,7 @@ fn latest_lines(blocks: &[BlockStats], now: i64, cursor: usize) -> Vec<Line<'sta
             vec![
                 mark(chosen),
                 Span::raw(row),
-                rate_cell(block.fee_rate(), 12),
+                rate_cell(block.fee_rate(), 16),
             ],
             chosen,
         )
@@ -211,7 +221,7 @@ fn rate_cell(value: Option<f64>, width: usize) -> Span<'static> {
     colored(format!("{text:>width$}"), rate_color(value))
 }
 
-/// `978655   3 confirmations   2026-12-29 18:42 UTC   4 minutes ago`.
+/// `978655   3 confirmations   2026-12-29 18:42 UTC   4 mins ago`.
 fn place(height: Option<u64>, confirmations: i64, time: i64, now: i64) -> Vec<Span<'static>> {
     let height = height.map_or("—".to_owned(), |h| h.to_string());
     let depth = match confirmations {
@@ -681,6 +691,23 @@ mod tests {
         let page = screen(100, 37, &state);
         assert!(page.contains("Results (latest blocks)"), "{page}");
         assert!(page.contains("▶978655"), "{page}");
+        // Every column on 80 columns too.
+        let narrow = screen(80, 24, &state);
+        assert!(narrow.contains("FeeAverage(SvB)│"), "{narrow}");
+        // One confirmation for the last block, one more for each below it.
+        let confirmations = |row: &str| {
+            row.split_once(" ago")?
+                .1
+                .split_whitespace()
+                .next()?
+                .parse()
+                .ok()
+        };
+        let counts: Vec<usize> = page.lines().filter_map(confirmations).collect();
+        assert!(
+            counts.len() > 1 && counts.iter().copied().eq(1..=counts.len()),
+            "{page}"
+        );
         assert!(
             page.contains("height, block hash, txid, txid:output or address"),
             "{page}"

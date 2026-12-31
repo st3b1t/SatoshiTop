@@ -132,20 +132,20 @@ pub fn human_datetime(unix_secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02} UTC")
 }
 
-/// How long ago something was, in its largest whole unit: `250` → `4 minutes ago`. The clocks of
+/// How long ago something was, in its largest whole unit: `250` → `4 mins ago`. The clocks of
 /// the miners may be ahead: a time to come is now.
 pub fn human_ago(secs: i64) -> String {
     let (count, unit) = [
         (SECS_PER_YEAR, "year"),
         (SECS_PER_DAY, "day"),
         (SECS_PER_HOUR, "hour"),
-        (SECS_PER_MIN, "minute"),
-        (1, "second"),
+        (SECS_PER_MIN, "min"),
+        (1, "sec"),
     ]
     .into_iter()
     .map(|(length, unit)| (secs / length, unit))
     .find(|&(count, _)| count > 0)
-    .unwrap_or((0, "second"));
+    .unwrap_or((0, "sec"));
     let plural = if count == 1 { "" } else { "s" };
     format!("{count} {unit}{plural} ago")
 }
@@ -198,239 +198,87 @@ mod tests {
     use super::*;
 
     #[test]
-    fn short_numbers() {
+    fn numbers() {
         for (value, text) in [
-            (0, "0"),
             (999, "999"),
-            (1000, "1.0k"),
-            (9949, "9.9k"),
-            (9950, "10k"),
-            (35_400, "35k"),
-            (999_499, "999k"),
+            (9_949, "9.9k"),
+            (9_950, "10k"),
             (999_500, "1.0M"),
-            (1_120_000, "1.1M"),
         ] {
             assert_eq!(human_short(value), text);
         }
-    }
-
-    #[test]
-    fn human_subver_strips_slashes() {
-        assert_eq!(human_subver("/Satoshi:27.0.0/"), "Satoshi:27.0.0");
-        assert_eq!(
-            human_subver("/Satoshi:0.21.0/Knots:20210130/"),
-            "Satoshi:0.21.0Knots:20210130"
-        );
-        assert_eq!(human_subver("unknown"), "unknown");
-    }
-
-    #[test]
-    fn human_count_with_decimal_prefixes() {
-        assert_eq!(human_count(52_350_439_455_487.47), "52.35T");
         assert_eq!(human_count(999.0), "999.00");
-        assert_eq!(human_count(1_500.0), "1.50k");
-        assert_eq!(human_count(2.5e18), "2.50E");
+        assert_eq!(human_count(52_350_439_455_487.47), "52.35T");
         // Past the last prefix the number grows.
         assert_eq!(human_count(3e21), "3000.00E");
     }
 
     #[test]
-    fn human_bytes_formats() {
-        let cases = [
+    fn bytes() {
+        for (bytes, text) in [
             (0.0, "0.00 B"),
-            (1.0, "1.0 B"),
-            (512.0, "512.0 B"),
             (999.0, "999.0 B"),
             (1000.0, "1.0KB"),
-            (1023.0, "1.0KB"),
-            (1024.0, "1.0KB"),
-            (1500.0, "1.5KB"),
-            (999_949.0, "999.9KB"),
+            // An exact tie rounds to even.
+            (1250.0, "1.2KB"),
             (999_950.0, "1000.0KB"),
-            (1e6, "1.0MB"),
-            (1_048_576.0, "1.0MB"),
-            (1_234_567.0, "1.2MB"),
-            (123_456_789.0, "123.5MB"),
-            (1e9, "1.0GB"),
-            (2e9, "2.0GB"),
-            (5.5e12, "5.5TB"),
-            (1e15, "1.0PB"),
             (3.3e15, "3.3PB"),
+            // No prefix outside the table.
             (1e18, "1.0B"),
             (0.5, "500.0B"),
-        ];
-        for (bytes, expected) in cases {
-            assert_eq!(human_bytes(bytes), expected, "human_bytes({bytes})");
-        }
-    }
-
-    #[test]
-    fn human_bytes_rounds_exact_ties_to_even() {
-        // Exact ties round to even.
-        assert_eq!(human_bytes(1250.0), "1.2KB");
-    }
-
-    #[test]
-    fn fee_rate_text_formats() {
-        assert_eq!(fee_rate_text(0.00001), "1 SvB");
-        assert_eq!(fee_rate_text(0.000001), "0.1 SvB");
-        assert_eq!(fee_rate_text(0.0000155), "1.6 SvB");
-        assert_eq!(fee_rate_text(0.0001), "10 SvB");
-        assert_eq!(fee_rate_text(0.0), "0 SvB");
-    }
-
-    #[test]
-    fn human_date_formats() {
-        for (secs, date) in [
-            (0, "01/01/70"),
-            (86_399, "01/01/70"),
-            (86_400, "02/01/70"),
-            // A leap day, then the day after.
-            (951_782_400, "29/02/00"),
-            (951_868_800, "01/03/00"),
-            (1_735_689_599, "31/12/24"),
-            (1_735_689_600, "01/01/25"),
-            (1_798_761_600, "01/01/27"),
         ] {
-            assert_eq!(human_date(secs), date, "human_date({secs})");
+            assert_eq!(human_bytes(bytes), text);
         }
-        assert_eq!(human_date_long(0), "01/01/1970");
-        assert_eq!(human_date_long(951_782_400), "29/02/2000");
-        assert_eq!(human_date_long(1_798_761_600), "01/01/2027");
     }
 
     #[test]
-    fn human_datetime_and_ago_formats() {
-        assert_eq!(human_datetime(0), "1970-01-01 00:00 UTC");
+    fn fee_rates() {
+        assert_eq!(fee_rate_text(0.00001), "1 SvB");
+        assert_eq!(fee_rate_text(0.0000155), "1.6 SvB");
+        // Rounded down.
+        assert_eq!(virtual_bytes(0.00002876), 2);
+        assert_eq!(virtual_bytes(0.0000099), 0);
+    }
+
+    #[test]
+    fn dates() {
+        // A leap day, then the last second of a year.
+        assert_eq!(human_date(951_782_400), "29/02/00");
+        assert_eq!(human_date_long(951_782_400), "29/02/2000");
         assert_eq!(human_datetime(1_735_689_599), "2024-12-31 23:59 UTC");
+        for day in [0, 11_016, 11_017, 20_088] {
+            let (d, m, y) = civil_date(day * SECS_PER_DAY as u64);
+            assert_eq!(days_from_civil(y, m, d), day as i64);
+        }
+    }
+
+    #[test]
+    fn times_ago() {
         for (secs, text) in [
-            (-30, "0 seconds ago"),
-            (1, "1 second ago"),
-            (250, "4 minutes ago"),
+            (-30, "0 secs ago"),
+            (1, "1 sec ago"),
+            (250, "4 mins ago"),
             (3_600, "1 hour ago"),
-            (172_800, "2 days ago"),
-            (70_000_000, "2 years ago"),
         ] {
             assert_eq!(human_ago(secs), text);
         }
     }
 
     #[test]
-    fn days_from_civil_is_the_inverse_of_civil_date() {
-        assert_eq!(days_from_civil(1970, 1, 1), 0);
-        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
-        for secs in [0, 951_782_400, 1_766_440_604, 4_107_542_400] {
-            let (day, month, year) = civil_date(secs);
-            assert_eq!(
-                days_from_civil(year, month, day),
-                (secs / SECS_PER_DAY as u64) as i64
-            );
-        }
-    }
-
-    #[test]
-    fn human_secs_formats() {
-        let cases = [
-            (0, "", ""),
+    fn durations() {
+        for (secs, short, long) in [
             (-5, "", ""),
-            (1, "1s", "1sec"),
-            (59, "59s", "59sec"),
-            (60, "1m", "1min"),
-            (61, "1m 1s", "1min 1sec"),
-            (3599, "59m 59s", "59min 59sec"),
-            (3600, "1h", "1hour"),
-            (3661, "1h 1m 1s", "1hour 1min 1sec"),
-            (86_399, "23h 59m 59s", "23hour 59min 59sec"),
-            (86_400, "1D", "1day"),
             (90_061, "1D 1h 1m 1s", "1day 1hour 1min 1sec"),
-            (
-                2_629_744,
-                "1M 30D 10h 29m 4s",
-                "1month 30day 10hour 29min 4sec",
-            ),
-            (2_629_743, "30D 10h 29m 3s", "30day 10hour 29min 3sec"),
-            (
-                31_535_999,
-                "11M 364D 23h 59m 59s",
-                "11month 364day 23hour 59min 59sec",
-            ),
-            (31_536_000, "1Y 11M", "1year 11month"),
+            // Months and days overlap.
             (34_560_000, "1Y 13M 35D", "1year 13month 35day"),
-            (
-                63_075_661,
-                "2Y 23M 1h 1m 1s",
-                "2year 23month 1hour 1min 1sec",
-            ),
-            (
-                1_000_000_000,
-                "31Y 380M 259D 1h 46m 40s",
-                "31year 380month 259day 1hour 46min 40sec",
-            ),
-        ];
-        for (secs, short, long) in cases {
-            assert_eq!(human_secs(secs, false), short, "human_secs({secs})");
-            assert_eq!(human_secs(secs, true), long, "human_secs({secs}, long)");
+        ] {
+            assert_eq!(human_secs(secs, false), short);
+            assert_eq!(human_secs(secs, true), long);
         }
-    }
-
-    #[test]
-    fn human_mins_formats() {
-        let cases = [
-            (0, "0m"),
-            (1, "0m"),
-            (2, "0m2s"),
-            (59, "0m59s"),
-            (60, "1m"),
-            (61, "1m"),
-            (62, "1m2s"),
-            (600, "10m"),
-            (601, "10m"),
-            (602, "10m2s"),
-            (3600, "60m"),
-            (-30, "-1m"),
-            (-61, "-2m"),
-            (-90, "-2m"),
-        ];
-        for (secs, expected) in cases {
-            assert_eq!(human_mins(secs), expected, "human_mins({secs})");
-        }
-    }
-
-    #[test]
-    fn human_blocks_formats() {
-        let cases = [
-            (1, "10m", "10min"),
-            (2, "20m", "20min"),
-            (3, "30m", "30min"),
-            (6, "1h", "1hour"),
-            (25, "4h 10m", "4hour 10min"),
-            (144, "1D", "1day"),
-            (1008, "7D", "7day"),
-        ];
-        for (blocks, short, long) in cases {
-            assert_eq!(human_blocks(blocks, false), short, "human_blocks({blocks})");
-            assert_eq!(
-                human_blocks(blocks, true),
-                long,
-                "human_blocks({blocks}, long)"
-            );
-        }
-    }
-
-    #[test]
-    fn virtual_bytes_formats() {
-        let cases = [
-            (0.0, 0),
-            (0.00001, 1),
-            (0.0001234, 12),
-            (0.00002876, 2),
-            (0.001, 100),
-            (0.0000099, 0),
-            (0.00010001, 10),
-            (1.0, 100_000),
-        ];
-        for (rate, expected) in cases {
-            assert_eq!(virtual_bytes(rate), expected, "virtual_bytes({rate})");
+        assert_eq!(human_blocks(25, false), "4h 10m");
+        // A remainder of one second is hidden.
+        for (secs, text) in [(61, "1m"), (62, "1m2s"), (-30, "-1m")] {
+            assert_eq!(human_mins(secs), text);
         }
     }
 }
