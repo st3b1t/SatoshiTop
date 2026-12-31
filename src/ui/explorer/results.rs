@@ -18,7 +18,7 @@ use crate::ui::{BORDER_COLOR, error_text, panel_block};
 
 pub const TITLE: &str = "Results";
 /// The keys of the panel.
-const SHORTCUTS: &str = "↑↓ rows  enter +";
+const SHORTCUTS: &str = "↑↓ rows  pg↑ pg↓  enter +";
 
 fn title(state: &AppState) -> String {
     let explorer = &state.explorer;
@@ -168,7 +168,7 @@ mod tests {
             page.contains("height, block hash, txid, txid:output or address"),
             "{page}"
         );
-        assert!(page.contains("↑↓ rows  enter +┐"), "{page}");
+        assert!(page.contains("↑↓ rows  pg↑ pg↓  enter +┐"), "{page}");
 
         open(&mut state, "").await;
         let page = screen(100, 37, &state);
@@ -210,7 +210,14 @@ mod tests {
         let script = crate::tests::explorer_fake::script(1);
         open(&mut state, script["address"].as_str().unwrap()).await;
         let page = screen(100, 37, &state);
-        for text in ["Results (address)", "P2WPKH", "Balance", "Amount(BTC)", "▀"] {
+        for text in [
+            "Results (address)",
+            "P2WPKH",
+            "Balance",
+            "  Date  ",
+            "Amount(BTC)",
+            "▀",
+        ] {
             assert!(page.contains(text), "{text}:\n{page}");
         }
         state.linux_console = true;

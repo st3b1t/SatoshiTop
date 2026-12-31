@@ -2,7 +2,7 @@
 
 use ratatui::text::{Line, Span};
 
-use super::{btc, colored, field, header, mark, place, select, weight};
+use super::{LABEL_COLOR, btc, colored, field, header, mark, place, select, weight};
 use crate::explorer::lookup::{Tx, TxInput, TxOutput};
 use crate::explorer::state::{View, page_of};
 use crate::ui::mempool::recent_tx::{TXID_COLOR, rate};
@@ -11,6 +11,8 @@ use crate::util::shorten;
 
 /// Columns of the id of a transaction below the input that spends it.
 const SPENT: usize = 17;
+/// What an input spends, after it on the chosen row: the first that fits.
+const PREVIOUS: [&str; 2] = ["← previous output", "previous output"];
 
 pub fn lines(tx: &Tx, now: i64, view: &View, rows: usize, width: usize) -> Vec<Line<'static>> {
     let text = |text: String| vec![Span::raw(text)];
@@ -75,22 +77,23 @@ pub fn lines(tx: &Tx, now: i64, view: &View, rows: usize, width: usize) -> Vec<L
     );
     lines.push(header(format!(" {left} {right}")));
     // The spans of half a row, each with its whole style.
-    let cell = |chosen: bool, cells: Option<Span<'static>>| {
-        let cells = cells.unwrap_or_else(|| Span::raw(half("", "", side)));
-        let line = select(vec![mark(chosen), cells], chosen);
+    let cell = |chosen: bool, cells: Option<Vec<Span<'static>>>| {
+        let mut spans = vec![mark(chosen)];
+        spans.extend(cells.unwrap_or_else(|| vec![Span::raw(half("", "", side))]));
+        let line = select(spans, chosen);
         let style = line.style;
         line.spans
             .into_iter()
             .map(move |span| span.patch_style(style))
     };
-    let amounts = |(name, value): (String, String)| Span::raw(half(&name, &value, side));
+    let amounts = |(name, value): (String, String)| vec![Span::raw(half(&name, &value, side))];
     let input_rows = tx.input_rows().min(2 * inputs.end) - 2 * inputs.start;
     for row in 0..rows.min(input_rows.max(outputs.len())) {
         let (i, o) = (2 * inputs.start + row, outputs.start + row);
         let shown = tx.inputs.get(i / 2).filter(|_| row < input_rows);
         let left = shown.map(|shown| match i % 2 {
             0 => amounts(input_cells(shown)),
-            _ => colored(spent_output(shown, side), TXID_COLOR),
+            _ => spent_output(shown, side, input == Some(i)),
         });
         let right = tx.outputs.get(o).map(output_cells).map(amounts);
         let left = cell(input == Some(i), left);
@@ -109,14 +112,23 @@ fn half(name: &str, value: &str, side: usize) -> String {
     format!("{name}{value:>gap$} ")
 }
 
-/// `  c4447403…b62b512e:2`, in the columns of [`half`]: the transaction an input spends and which of
-/// its outputs.
-fn spent_output(input: &TxInput, side: usize) -> String {
+/// `└ c4447403…b62b512e:2`, in the columns of [`half`]: the transaction an input spends and which of
+/// its outputs. The chosen one says what it is, where there is room beside it.
+fn spent_output(input: &TxInput, side: usize, chosen: bool) -> Vec<Span<'static>> {
     let index = input.vout.map_or(String::new(), |n| format!(":{n}"));
-    let width = side.saturating_sub(1);
-    let room = width.saturating_sub(2 + index.len());
+    let width = side.saturating_sub(3);
+    let room = width.saturating_sub(index.len());
     let txid = shorten(input.txid.as_deref().unwrap_or("—"), room.min(SPENT));
-    format!("{:<width$}", format!("  {txid}{index}"))
+    let output = format!("{txid}{index} ");
+    let rest = width.saturating_sub(output.chars().count());
+    let mut labels = PREVIOUS.into_iter().filter(|_| chosen);
+    let label = labels.find(|label| label.chars().count() <= rest);
+    let label = label.unwrap_or_default();
+    vec![
+        colored("└ ", LABEL_COLOR),
+        colored(output, TXID_COLOR),
+        colored(format!("{label:<rest$}"), LABEL_COLOR),
+    ]
 }
 
 /// The address an input spends from and the amount.
@@ -174,11 +186,19 @@ mod tests {
             let at = at.unwrap_or_else(|| panic!("{header}: {lines:?}"));
             let spent = &lines[at + 2];
             let txid = shorten(input.txid.as_ref().unwrap(), SPENT);
-            let text = format!("  {txid}:{} ", input.vout.unwrap());
+            let text = format!("└ {txid}:{} ", input.vout.unwrap());
             assert!(spent.to_string().contains(&text), "{spent}");
-            assert_eq!(spent.spans[1].style.fg, Some(TXID_COLOR));
+            assert_eq!(spent.spans[2].style.fg, Some(TXID_COLOR));
+            // Only the row of the chosen one says what it is.
+            let told = lines.iter().map(Line::to_string);
+            let told = told.filter(|line| line.contains(PREVIOUS[0]));
+            assert_eq!(told.count(), usize::from(cursor == 3), "{lines:?}");
+            assert_eq!(cursor == 3, lines[at + 4].to_string().contains(PREVIOUS[0]));
             // The outputs start at the same column beside every row, a blank one too.
-            let columns = |line: &Line| line.spans[..2].iter().map(Span::width).sum::<usize>();
+            let columns = |line: &Line| {
+                let left = &line.spans[..line.spans.len() - 2];
+                left.iter().map(Span::width).sum::<usize>()
+            };
             let rows: Vec<_> = lines[at + 1..].iter().map(columns).collect();
             assert!(rows.iter().all(|&width| width == rows[0]), "{rows:?}");
         }

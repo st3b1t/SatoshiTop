@@ -13,10 +13,14 @@ use crate::explorer::state::page_of;
 use crate::ui::ERROR_COLOR;
 use crate::ui::mempool::recent_tx::{AMOUNT_COLOR, TXID_COLOR};
 use crate::ui::widgets::qr::{MARGIN, Matrix, Qr};
+use crate::util::human::human_datetime;
 use crate::util::shorten;
 
 /// Columns of what a transaction adds to an address, to the last satoshi.
 const CHANGE: usize = 18;
+/// Columns of the day of its block, with the two before it, and of its time too.
+const DATE: usize = 12;
+const DATE_TIME: usize = 18;
 
 /// Draws `address` in `inner`, with `rows` transactions of its history.
 pub fn render(frame: &mut Frame, inner: Rect, address: &Address, state: &AppState, rows: usize) {
@@ -104,18 +108,26 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
         return lines;
     }
     let page = page_of(view.cursor, rows, count);
-    // Without room for the ids beside them, no amounts.
+    // Without room for the ids beside them, no dates, then no amounts either.
     let narrow = width < 2 + LABEL + TXID_MIN + CHANGE;
     let change_width = if narrow { 0 } else { CHANGE };
+    // The time only beside whole ids.
+    let date_width = match width.saturating_sub(2 + LABEL + CHANGE) {
+        room if room >= TXID_MAX + DATE_TIME => DATE_TIME,
+        room if room >= TXID_MIN + DATE => DATE,
+        _ => 0,
+    };
     let txid_width = width
-        .saturating_sub(2 + LABEL + change_width)
+        .saturating_sub(2 + LABEL + date_width + change_width)
         .clamp(TXID_MIN, TXID_MAX);
-    let row = |height: &str, txid: &str, change: &str| {
+    let row = |height: &str, txid: &str, date: &str, change: &str| {
         let txid = shorten(txid, txid_width);
+        let date = format!("  {date}");
         let change = if narrow { "" } else { change };
         [
             format!("{height:<LABEL$}"),
             format!("{txid:<txid_width$}"),
+            format!("{date:<date_width$.date_width$}"),
             format!("{change:>change_width$}"),
         ]
     };
@@ -126,7 +138,7 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
     };
     lines.push(header(format!(
         " {}",
-        row("Height", &ids, "Amount(BTC)").concat()
+        row("Height", &ids, "Date", "Amount(BTC)").concat()
     )));
     if rows == 0 {
         return lines;
@@ -134,15 +146,19 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
     lines.extend(page.map(|i| {
         let tx: &HistoryTx = &history[i];
         let height = tx.height().map_or("mempool".into(), |h| h.to_string());
-        let change = view.changes.get(&tx.txid).copied().flatten();
-        let change = change.map_or("—".into(), signed_btc);
+        let known = view.changes.get(&tx.txid).copied().unwrap_or_default();
+        let date = known
+            .time
+            .map_or("—".into(), |time| human_datetime(time.max(0) as u64));
+        let change = known.change.map_or("—".into(), signed_btc);
         let chosen = i == view.cursor;
-        let [height, txid, change] = row(&height, &tx.txid, &change);
+        let [height, txid, date, change] = row(&height, &tx.txid, &date, &change);
         select(
             vec![
                 mark(chosen),
                 Span::raw(height),
                 colored(txid, TXID_COLOR),
+                Span::raw(date),
                 colored(change, AMOUNT_COLOR),
             ],
             chosen,

@@ -106,6 +106,15 @@ pub struct TxRow {
     pub coinbase: bool,
 }
 
+/// What the history of an address says of each transaction; `None` where the node does not know it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HistoryRow {
+    /// What it adds to the address, in satoshis, or takes if negative.
+    pub change: Option<i64>,
+    /// The time of its block; none in the mempool either.
+    pub time: Option<i64>,
+}
+
 /// What the event loop asks to the task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
@@ -146,11 +155,10 @@ pub enum Answer {
         txid: String,
         row: Option<TxRow>,
     },
-    /// What a transaction adds to an address, in satoshis, or takes if negative.
     Change {
         script: String,
         txid: String,
-        change: Option<i64>,
+        row: HistoryRow,
     },
 }
 
@@ -473,29 +481,38 @@ async fn detail(rpc: &impl RpcBackend, detail: Detail) -> Answer {
             txid,
             height,
         } => {
-            let change = change(rpc, &txid, height, &script).await;
-            Answer::Change {
-                script,
-                txid,
-                change,
-            }
+            let row = history_row(rpc, &txid, height, &script).await;
+            Answer::Change { script, txid, row }
         }
     }
 }
 
-/// What a transaction, of the block at `height` or in the mempool, adds to the address with
-/// `script`; `None` if the node does not know all of it.
-async fn change(
+/// The row of a transaction, of the block at `height` or in the mempool, in the history of the
+/// address with `script`.
+async fn history_row(
     rpc: &impl RpcBackend,
     txid: &str,
     height: Option<u64>,
     script: &str,
-) -> Option<i64> {
-    let hash = match height {
-        Some(height) => Some(block_hash(rpc, height).await.ok()?),
-        None => None,
+) -> HistoryRow {
+    let tx = async {
+        let hash = match height {
+            Some(height) => Some(block_hash(rpc, height).await?),
+            None => None,
+        };
+        raw_tx(rpc, txid, hash.as_deref()).await
     };
-    let tx = raw_tx(rpc, txid, hash.as_deref()).await.ok()?;
+    match tx.await {
+        Ok(tx) => HistoryRow {
+            change: change(rpc, &tx, script).await,
+            time: tx.blocktime,
+        },
+        Err(_) => HistoryRow::default(),
+    }
+}
+
+/// What `tx` adds to the address with `script`; `None` if the node does not know all of it.
+async fn change(rpc: &impl RpcBackend, tx: &RawTransaction, script: &str) -> Option<i64> {
     let mut change = 0;
     for output in tx.vout.iter().filter(|output| output.script.hex == script) {
         change += satoshis(output.value) as i64;
@@ -503,7 +520,7 @@ async fn change(
     if tx.is_coinbase() {
         return Some(change);
     }
-    for prevout in prevouts(rpc, &tx).await {
+    for prevout in prevouts(rpc, tx).await {
         let prevout = prevout?;
         if prevout.script.hex == script {
             change -= satoshis(prevout.value) as i64;
@@ -552,11 +569,13 @@ mod tests {
             };
             let (mut confirmed, mut unconfirmed) = (0, 0);
             for tx in address.history.unwrap() {
-                let change = change(&node(), &tx.txid, tx.height(), &address.script).await;
+                let row = history_row(&node(), &tx.txid, tx.height(), &address.script).await;
                 match tx.height() {
-                    Some(_) => confirmed += change.unwrap(),
-                    None => unconfirmed += change.unwrap(),
+                    Some(_) => confirmed += row.change.unwrap(),
+                    None => unconfirmed += row.change.unwrap(),
                 }
+                let time = tx.height().map(crate::tests::rpc_fake::block_timestamp);
+                assert_eq!(row.time, time, "{}", tx.txid);
             }
             let balance = address.balance.unwrap();
             assert_eq!(balance.confirmed as i64, confirmed, "{wallet}");

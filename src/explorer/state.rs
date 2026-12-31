@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use super::Failure;
-use super::lookup::{Answer, Found, Request, TxRow};
+use super::lookup::{Answer, Found, HistoryRow, Request, TxRow};
 use super::query::{BlockRef, Query, parse};
 use crate::bitcoin::types::BlockStats;
 use crate::config::errors;
@@ -30,8 +30,8 @@ pub struct View {
     pub cursor: usize,
     /// The transactions of a block answered so far, `None` for one the node could not give.
     pub rows: HashMap<String, Option<TxRow>>,
-    /// What each transaction of an address adds to it, answered so far.
-    pub changes: HashMap<String, Option<i64>>,
+    /// The transactions of an address answered so far.
+    pub changes: HashMap<String, HistoryRow>,
 }
 
 #[derive(Debug, Default)]
@@ -284,16 +284,12 @@ impl ExplorerState {
                     self.view.rows.insert(txid, row);
                 }
             }
-            Answer::Change {
-                script,
-                txid,
-                change,
-            } => {
+            Answer::Change { script, txid, row } => {
                 if let Shown::Found(found) = &self.view.shown
                     && let Found::Address(shown) = &**found
                     && shown.script == script
                 {
-                    self.view.changes.insert(txid, change);
+                    self.view.changes.insert(txid, row);
                 }
             }
         }
@@ -404,12 +400,15 @@ mod tests {
         let answer = |script: &str, change| Answer::Change {
             script: script.into(),
             txid: txid.clone(),
-            change: Some(change),
+            row: HistoryRow {
+                change: Some(change),
+                time: None,
+            },
         };
         state.answer(answer("another address", 1));
         assert!(state.view.changes.is_empty());
         state.answer(answer(&script, 2));
-        assert_eq!(state.view.changes[&txid], Some(2));
+        assert_eq!(state.view.changes[&txid].change, Some(2));
     }
 
     #[tokio::test]
