@@ -11,8 +11,10 @@ use ratatui::widgets::Paragraph;
 
 use super::{address, block, failure_text, latest, tx};
 use crate::app::AppState;
+use crate::bitcoin::types::BlockStats;
 use crate::explorer::Failure;
 use crate::explorer::lookup::Found;
+use crate::explorer::query::Query;
 use crate::explorer::state::{Shown, View};
 use crate::ui::{BORDER_COLOR, error_text, panel_block};
 
@@ -23,16 +25,36 @@ const SHORTCUTS: &str = "↑↓ rows  pg↑ pg↓  enter +";
 fn title(state: &AppState) -> String {
     let explorer = &state.explorer;
     let what = match &explorer.view.shown {
-        _ if explorer.searching => "searching…",
-        Shown::Latest => "latest blocks",
+        _ if explorer.searching => "Searching…",
+        Shown::Latest => "Latest blocks",
         Shown::Failed(_) => return TITLE.to_owned(),
         Shown::Found(found) => match **found {
-            Found::Block { .. } => "block",
-            Found::Tx { .. } => "transaction",
-            Found::Address(_) => "address",
+            Found::Block { .. } => "Block",
+            Found::Tx { .. } => "Transaction",
+            Found::Address(_) => "Address",
         },
     };
     format!("{TITLE} ({what})")
+}
+
+/// What the chosen row opens and its name, whole for the lower border, since the list shortens it. Of
+/// the latest blocks it is the hash: their height is in the list.
+fn chosen(view: &View, latest: &[BlockStats]) -> Option<(&'static str, String)> {
+    if view.shown == Shown::Latest {
+        let block = latest.get(view.cursor)?;
+        return Some(("BlockHash", block.blockhash.clone()));
+    }
+    let query = view.selected(latest)?;
+    let label = match query {
+        Query::Height(_) => "Block",
+        Query::Block(_) | Query::Hash(_) => "BlockHash",
+        Query::Tx {
+            output: Some(_), ..
+        } => "Outpoint",
+        Query::Tx { .. } => "TxID",
+        Query::Address(_) => "Address",
+    };
+    Some((label, query.text()))
 }
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
@@ -44,12 +66,20 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     if fits && !state.hideshortcuts {
         block = block.title_top(keys.right_aligned());
     }
+    let view = &state.explorer.view;
+    if let Some((label, whole)) = chosen(view, state.latest_blocks()) {
+        let mut lines = [format!("{label}: {whole}"), whole]
+            .into_iter()
+            .map(|text| Line::styled(text, Style::default().fg(BORDER_COLOR)));
+        if let Some(line) = lines.find(|line| line.width() + 2 <= usize::from(area.width)) {
+            block = block.title_bottom(line);
+        }
+    }
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.is_empty() {
         return;
     }
-    let view = &state.explorer.view;
     let width = usize::from(inner.width);
     let lines = match &view.shown {
         Shown::Latest => match state.node.as_ref().map(|node| (&node.blocks, node.time)) {
@@ -152,11 +182,15 @@ mod tests {
     async fn the_latest_blocks_then_a_block_and_a_transaction() {
         let mut state = state().await;
         let page = screen(100, 37, &state);
-        assert!(page.contains("Results (latest blocks)"), "{page}");
+        assert!(page.contains("Results (Latest blocks)"), "{page}");
         assert!(page.contains("▶978655"), "{page}");
         // Every column on 80 columns too.
         let narrow = screen(80, 24, &state);
         assert!(narrow.contains("FeeAvg(SvB)│"), "{narrow}");
+        // The hash of the chosen block on the border below.
+        let hash = &state.latest_blocks()[0].blockhash;
+        assert_eq!(hash.len(), 64);
+        assert!(narrow.contains(&format!("└BlockHash: {hash}─")), "{narrow}");
         // One confirmation for the last block, one more for each below it.
         let rows: Vec<_> = page.split(" ago").skip(1).collect();
         assert_eq!(rows.len(), state.latest_blocks().len(), "{page}");
@@ -172,7 +206,7 @@ mod tests {
 
         open(&mut state, "").await;
         let page = screen(100, 37, &state);
-        for text in ["Results (block)", "> 978655█", "1 confirmation ", "TxID 1-"] {
+        for text in ["Results (Block)", "> 978655█", "1 confirmation ", "TxID 1-"] {
             assert!(page.contains(text), "{text}:\n{page}");
         }
         // The list goes to the last row of the panel.
@@ -182,9 +216,16 @@ mod tests {
         assert!(!page.lines().nth(35).unwrap().contains("   │"), "{page}");
 
         state.move_row(1);
+        // The chosen transaction, whole on the border below.
+        let query = state.explorer.view.selected(&[]).unwrap();
+        let page = screen(80, 24, &state);
+        assert!(
+            page.contains(&format!("└TxID: {}─", query.text())),
+            "{page}"
+        );
         open(&mut state, "").await;
         let page = screen(100, 37, &state);
-        for text in ["Results (transaction)", "Inputs (", "Outputs (", " SvB"] {
+        for text in ["Results (Transaction)", "Inputs (", "Outputs (", " SvB"] {
             assert!(page.contains(text), "{text}:\n{page}");
         }
     }
@@ -211,7 +252,7 @@ mod tests {
         open(&mut state, script["address"].as_str().unwrap()).await;
         let page = screen(100, 37, &state);
         for text in [
-            "Results (address)",
+            "Results (Address)",
             "P2WPKH",
             "Balance",
             "  Date  ",
@@ -228,6 +269,6 @@ mod tests {
         );
         // A row opens its transaction.
         open(&mut state, "").await;
-        assert!(screen(100, 37, &state).contains("Results (transaction)"));
+        assert!(screen(100, 37, &state).contains("Results (Transaction)"));
     }
 }

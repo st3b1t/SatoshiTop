@@ -80,7 +80,7 @@ After opening a row it shows the height, hash, txid or address that is open; the
 
 ### Results
 
-The main keys are on the right of its title, where there is room, unless `hideshortcuts` hides them (see [Options](config.md#options)). At the start, the last 5 blocks. A result stays as it was when it was opened: look for it again to update it.
+The main keys are on the right of its title, where there is room, unless `hideshortcuts` hides them (see [Options](config.md#options)); on its lower border, the hash, txid or address of the chosen row, whole, where it fits. At the start, the last 5 blocks. A result stays as it was when it was opened: look for it again to update it.
 
 - **Block:** its place in the chain, size, reward and fee rates, average and by percentage of its weight; the node gives the latter in whole sat/vB. Below, the blocks before and after it, which can be opened, the one after already chosen so that `Enter` goes on along the chain, and its transactions, the fee rate in the colors of the [Treemap](mempool.md#panels). Their amounts and fees are asked as they come on the screen, and show `—` until then.
 - **Transaction:** its fee and size, then its block, which can be opened. Below, its inputs on the left and its outputs on the right: each row opens what it shows. An input has the address it spends from and, below it, after `└`, the output it spends (`txid:index`), the one that paid that address, which opens that transaction with the output already chosen; an output has its address. In the mempool, only the first 100 inputs have their amounts.

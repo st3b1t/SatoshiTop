@@ -118,6 +118,8 @@ pub struct SmartFee {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct BlockStats {
     pub height: u64,
+    #[serde(default)]
+    pub blockhash: String,
     pub time: i64,
     pub total_size: u64,
     #[serde(default)]

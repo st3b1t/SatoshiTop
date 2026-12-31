@@ -95,7 +95,7 @@ impl View {
     }
 
     /// What the chosen row opens, if anything.
-    fn selected(&self, latest: &[BlockStats]) -> Option<Query> {
+    pub fn selected(&self, latest: &[BlockStats]) -> Option<Query> {
         let found = match &self.shown {
             Shown::Latest => return latest.get(self.cursor).map(|b| Query::Height(b.height)),
             Shown::Failed(_) => return None,
