@@ -59,9 +59,8 @@ When `rpccookiefile` is set, it takes precedence over `rpcuser` and
 `rpcpassword`:
 
 - if the cookie file exists, it must contain `user:password` (the password may
-  contain `:`); otherwise **SatoshiTop** reports `Cookie file … in unexpected format`
-- if it does not exist and there is nothing to fall back to, **SatoshiTop** reports
-  `Cookie file … not found`. The node may simply not be running yet: the cookie
+  contain `:`)
+- if it does not exist, the node may simply not be running yet: the cookie
   is read again at every connection attempt, so a node restart (which writes a
   new cookie) does not require restarting `satop`.
 
@@ -94,7 +93,7 @@ as Fulcrum, with the Electrum protocol:
   Fulcrum. SSL ports (`50002`) and onion addresses are not supported.
 - The server must speak version 1.6 of the protocol, as Fulcrum does.
   Electrs speaks only version 1.4 and does not work: an older server closes
-  the connection, and the page shows the error.
+  the connection.
 - For Electrum and Mempool the connection stays open: the server announces each new block at once,
   the other values are read again every `intervalrpc`. Each request waits up
   to `rpcclienttimeout`. When the connection drops, **SatoshiTop** opens it again
@@ -176,7 +175,7 @@ The `[pages]` section turns the pages of the menu on or off. Tor, Electrum,
 Mempool and Explorer are off by default: Tor needs the [control port of tor](tor.md#configuration),
 Electrum and Mempool an [Electrum server](#electrum-server), Mempool the [ZMQ channels](#zmq-channels) of the node too, Explorer an Electrum server only for the addresses. The dashboard is always on. About
 is a page apart, always shown: it is not part of `[pages]`, and an `about`
-line is ignored. Only the pages to change need a line:
+line is an error. Only the pages to change need a line:
 
 ```ini
 [pages]

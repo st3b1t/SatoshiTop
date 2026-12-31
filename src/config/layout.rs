@@ -22,7 +22,7 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use super::show::panel_name;
-use super::{ConfigError, invalid, parse_bool};
+use super::{ConfigError, errors, invalid, parse_bool};
 use crate::ui::dashboard::PANELS;
 use crate::ui::gridset::{self, Cell, GRID_COLS, GRID_ROWS};
 use crate::ui::menu::Tab;
@@ -36,10 +36,6 @@ pub const GRID_PAGES: [Tab; 5] = [
     Tab::Mempool,
     Tab::Explorer,
 ];
-
-/// The name the panel of the dashboard called [`MEMPOOL_INFO`] had before the Mempool page took it.
-pub const OLD_MEMPOOL: &str = "mempool";
-pub const MEMPOOL_INFO: &str = "mempoolinfo";
 
 /// The default places of the panels of `tab`, in the order of its section; none for a page not on
 /// the grid.
@@ -242,16 +238,12 @@ pub fn parse(tab: Tab, entries: &[(String, String)], source: &str) -> Result<Lay
             .iter_mut()
             .find(|s| panel_name(s.cell.title) == name)
         else {
-            if tab == Tab::Dashboard && name == OLD_MEMPOOL {
-                let renamed = format!("{name} is now called {MEMPOOL_INFO}");
-                return Err(invalid(&format!("[{section}] key"), key, source, &renamed));
-            }
             let names: Vec<String> = defaults(tab).iter().map(|c| panel_name(c.title)).collect();
             return Err(invalid(
                 &format!("[{section}] key"),
                 key,
                 source,
-                &format!("expected one of {}", names.join(", ")),
+                &errors::one_of(&names),
             ));
         };
         *slot = parse_slot(&section, slot.cell.title, &name, value, source)?;
@@ -290,25 +282,20 @@ fn parse_slot(
         parts.first(),
         numbers.and_then(|n| <[u16; 4]>::try_from(n).ok()),
     ) else {
-        return Err(error("expected on|off row column height width"));
+        return Err(error(errors::SLOT));
     };
-    let on = parse_bool(&key, state, source)
-        .map_err(|_| error("expected on|off row column height width"))?;
+    let on = parse_bool(&key, state, source).map_err(|_| error(errors::SLOT))?;
     if rows == 0 || cols == 0 {
-        return Err(error("height and width must be at least 1"));
+        return Err(error(errors::EMPTY_SLOT));
     }
     if u32::from(col) + u32::from(cols) > u32::from(GRID_COLS) {
-        return Err(error(&format!(
-            "past column {}: the grid has {GRID_COLS} columns, 0 to {}",
+        return Err(error(&errors::past_column(
             u32::from(col) + u32::from(cols) - 1,
-            GRID_COLS - 1
         )));
     }
     if u32::from(row) + u32::from(rows) > u32::from(GRID_ROWS) {
-        return Err(error(&format!(
-            "past row {}: the grid has {GRID_ROWS} rows, 0 to {}",
+        return Err(error(&errors::past_row(
             u32::from(row) + u32::from(rows) - 1,
-            GRID_ROWS - 1
         )));
     }
     Ok(Slot {
@@ -323,11 +310,8 @@ fn check_overlaps(section: &str, layout: &Layout, source: &str) -> Result<(), Co
     for (i, a) in cells.iter().enumerate() {
         for b in &cells[i + 1..] {
             if let Some((row, col)) = overlap(a, b) {
-                return Err(ConfigError::new(format!(
-                    "invalid {section} {source}: {} and {} overlap at row {row} column {col}",
-                    panel_name(a.title),
-                    panel_name(b.title)
-                )));
+                let names = (&*panel_name(a.title), &*panel_name(b.title));
+                return Err(errors::overlap(section, source, names, (row, col)));
             }
         }
     }
@@ -357,10 +341,8 @@ mod tests {
         parse(Tab::Dashboard, &owned(entries), "in f").expect("valid [layout]")
     }
 
-    fn err(entries: &[(&str, &str)]) -> String {
-        parse(Tab::Dashboard, &owned(entries), "in f")
-            .unwrap_err()
-            .to_string()
+    fn err(entries: &[(&str, &str)]) -> ConfigError {
+        parse(Tab::Dashboard, &owned(entries), "in f").unwrap_err()
     }
 
     fn names(layout: &Layout) -> Vec<String> {
@@ -443,67 +425,58 @@ mod tests {
 
     #[test]
     fn values_need_on_or_off_and_four_numbers() {
-        let expected = "expected on|off row column height width";
-        assert_eq!(
-            err(&[("cpu", "0 0 8 16")]),
-            format!("invalid layout cpu '0 0 8 16' in f: {expected}")
-        );
         for value in [
+            "0 0 8 16",
             "on 0 0 8",
             "on 0 0 8 16 1",
             "maybe 0 0 8 16",
             "on 0 0 -8 16",
             "",
         ] {
-            assert!(err(&[("cpu", value)]).ends_with(expected), "{value:?}");
+            assert_eq!(
+                err(&[("cpu", value)]),
+                invalid("layout cpu", value, "in f", errors::SLOT)
+            );
         }
     }
 
     #[test]
     fn unknown_panels_are_errors() {
+        let names = PANELS.map(|c| panel_name(c.title));
         assert_eq!(
             err(&[("cpuu", "on 0 0 12 16")]),
-            "invalid [layout] key 'cpuu' in f: expected one of cpu, network, ram, disks, \
-             processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks, peers, \
-             nodeaddress"
+            invalid("[layout] key", "cpuu", "in f", &errors::one_of(&names))
         );
     }
 
     #[test]
     fn panels_stay_inside_the_grid() {
-        assert_eq!(
-            err(&[("cpu", "on 0 0 0 16")]),
-            "invalid layout cpu 'on 0 0 0 16' in f: height and width must be at least 1"
-        );
-        assert_eq!(
-            err(&[("cpu", "on 0 30 12 16")]),
-            "invalid layout cpu 'on 0 30 12 16' in f: past column 45: the grid has 40 \
-             columns, 0 to 39"
-        );
-        assert_eq!(
-            err(&[("mempoolinfo", "on 28 0 14 12")]),
-            "invalid layout mempoolinfo 'on 28 0 14 12' in f: past row 41: the grid has 40 \
-             rows, 0 to 39"
-        );
-        // NodeAddress is on the grid as any other panel.
-        assert_eq!(
-            err(&[("nodeaddress", "on 40 12 2 28")]),
-            "invalid layout nodeaddress 'on 40 12 2 28' in f: past row 41: the grid has 40 \
-             rows, 0 to 39"
-        );
-        // Off, the place is checked all the same.
-        assert!(err(&[("ram", "off 0 16 60 7")]).contains("past row"));
+        for (name, value, expected) in [
+            ("cpu", "on 0 0 0 16", errors::EMPTY_SLOT.to_owned()),
+            ("cpu", "on 0 30 12 16", errors::past_column(45)),
+            ("mempoolinfo", "on 28 0 14 12", errors::past_row(41)),
+            // NodeAddress is on the grid as any other panel.
+            ("nodeaddress", "on 40 12 2 28", errors::past_row(41)),
+            // Off, the place is checked all the same.
+            ("ram", "off 0 16 60 7", errors::past_row(59)),
+        ] {
+            let key = format!("layout {name}");
+            assert_eq!(
+                err(&[(name, value)]),
+                invalid(&key, value, "in f", &expected)
+            );
+        }
     }
 
     #[test]
     fn panels_that_are_on_must_not_overlap() {
         assert_eq!(
             err(&[("cpu", "on 0 0 14 16"), ("network", "on 12 0 8 16")]),
-            "invalid layout in f: cpu and network overlap at row 12 column 0"
+            errors::overlap("layout", "in f", ("cpu", "network"), (12, 0))
         );
         assert_eq!(
             err(&[("cpu", "on 0 0 8 18"), ("ram", "on 0 16 10 7")]),
-            "invalid layout in f: cpu and ram overlap at row 0 column 16"
+            errors::overlap("layout", "in f", ("cpu", "ram"), (0, 16))
         );
     }
 
@@ -549,22 +522,6 @@ mod tests {
     }
 
     #[test]
-    fn the_old_name_of_mempoolinfo_gives_the_new_one() {
-        let parse = |tab| {
-            let entries = owned(&[("Mempool", "on 24 0 11 12")]);
-            parse(tab, &entries, "in f").map_err(|e| e.to_string())
-        };
-        assert_eq!(
-            parse(Tab::Dashboard).unwrap_err(),
-            "invalid [layout] key 'Mempool' in f: mempool is now called mempoolinfo"
-        );
-        // The Mempool page never had it.
-        let error = parse(Tab::Mempool).unwrap_err();
-        assert!(error.contains("expected one of treemap, "), "{error}");
-        assert!(PANELS.iter().any(|c| panel_name(c.title) == MEMPOOL_INFO));
-    }
-
-    #[test]
     fn the_electrum_page_has_its_own_layout() {
         let electrum = |entries: &[(&str, &str)]| {
             parse(Tab::Electrum, &owned(entries), "in f").map(|l| {
@@ -585,21 +542,23 @@ mod tests {
             ["chaintip", "fees", "server", "electrumaddress"]
         );
         // The names and the errors are those of the page and of its section.
+        let names = ["chaintip", "server", "fees", "peers", "electrumaddress"];
         assert_eq!(
-            electrum(&[("cpu", "on 0 0 8 16")]).unwrap_err().to_string(),
-            "invalid [layout.electrum] key 'cpu' in f: expected one of chaintip, server, \
-             fees, peers, electrumaddress"
+            electrum(&[("cpu", "on 0 0 8 16")]).unwrap_err(),
+            invalid(
+                "[layout.electrum] key",
+                "cpu",
+                "in f",
+                &errors::one_of(&names)
+            )
         );
         assert_eq!(
-            electrum(&[("fees", "on 0 16 37")]).unwrap_err().to_string(),
-            "invalid layout.electrum fees 'on 0 16 37' in f: expected on|off row column \
-             height width"
+            electrum(&[("fees", "on 0 16 37")]).unwrap_err(),
+            invalid("layout.electrum fees", "on 0 16 37", "in f", errors::SLOT)
         );
         assert_eq!(
-            electrum(&[("fees", "on 0 16 37 24"), ("peers", "on 18 16 19 24")])
-                .unwrap_err()
-                .to_string(),
-            "invalid layout.electrum in f: fees and peers overlap at row 18 column 16"
+            electrum(&[("fees", "on 0 16 37 24"), ("peers", "on 18 16 19 24")]).unwrap_err(),
+            errors::overlap("layout.electrum", "in f", ("fees", "peers"), (18, 16))
         );
     }
 

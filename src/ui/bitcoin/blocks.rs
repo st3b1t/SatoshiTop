@@ -11,7 +11,7 @@ use ratatui::widgets::Paragraph;
 use crate::bitcoin::blocks::{BlockColumn, BlockSlide, blocks_frame, y_max};
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, shifted_column_plot};
-use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
+use crate::ui::{Palette, Swatch, error_text, panel_block};
 use crate::util::human::{human_bytes, human_count};
 
 pub const TITLE: &str = "Blocks";
@@ -128,9 +128,7 @@ pub fn render(
     let blocks = match &snapshot.blocks {
         Ok(blocks) => blocks,
         Err(e) => {
-            let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(ERROR_COLOR))
-                .block(panel_block(title(size_on_disk)));
+            let error = error_text(e.to_string()).block(panel_block(title(size_on_disk)));
             frame.render_widget(error, area);
             return;
         }

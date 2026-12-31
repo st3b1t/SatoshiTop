@@ -16,7 +16,7 @@ use tokio::net::TcpStream;
 
 use super::types::ServerVersion;
 use crate::bitcoin::rpc::RpcError;
-use crate::config::Config;
+use crate::config::{Config, errors};
 use crate::tests::electrum_fake::FakeElectrum;
 
 /// The only protocol version `satop` speaks.
@@ -25,8 +25,6 @@ pub const PROTOCOL_VERSION: &str = "1.6";
 pub const CLIENT_NAME: &str = concat!("satop/", env!("CARGO_PKG_VERSION"));
 /// Longest message accepted from the server: a longer one closes the connection.
 pub const MAX_MESSAGE: usize = 1 << 20;
-/// How the error of such a message starts.
-pub const TOO_LONG: &str = "message longer than";
 
 /// A method and its positional parameters.
 pub type Call = (&'static str, Vec<Value>);
@@ -68,13 +66,13 @@ pub async fn call_as<T: DeserializeOwned>(
         .call_many(&[(method, params)])
         .await?
         .pop()
-        .unwrap_or_else(|| Err(RpcError::InvalidResponse(format!("{method}: no answer"))))?;
+        .unwrap_or_else(|| Err(errors::no_answer(method)))?;
     parse(method, result)
 }
 
 /// Deserializes the result of `method` into `T`.
 pub fn parse<T: DeserializeOwned>(method: &str, value: Value) -> Result<T, RpcError> {
-    serde_json::from_value(value).map_err(|e| RpcError::InvalidResponse(format!("{method}: {e}")))
+    serde_json::from_value(value).map_err(|e| errors::unexpected(method, e))
 }
 
 /// Something that opens connections to an Electrum server.
@@ -123,16 +121,16 @@ impl TcpElectrum {
             .await
             .map_err(|e| match e {
                 // A server without a version in common closes the connection.
-                RpcError::Connection(message) => RpcError::Connection(format!(
-                    "{message}: the server may not speak protocol {PROTOCOL_VERSION}"
-                )),
+                RpcError::Connection(reason) => {
+                    errors::maybe_another_protocol(&reason, PROTOCOL_VERSION)
+                }
                 e => e,
             })?;
         if version.protocol != PROTOCOL_VERSION {
-            return Err(RpcError::InvalidResponse(format!(
-                "the server chose protocol {}, satop speaks {PROTOCOL_VERSION}",
-                version.protocol
-            )));
+            return Err(errors::another_protocol(
+                &version.protocol,
+                PROTOCOL_VERSION,
+            ));
         }
         Ok((connection, version))
     }
@@ -150,16 +148,12 @@ impl TcpElectrum {
                     .map_err(|e| RpcError::InvalidResponse(e.to_string()));
             }
             if self.buffer.len() > MAX_MESSAGE {
-                return Err(RpcError::InvalidResponse(format!(
-                    "{TOO_LONG} {MAX_MESSAGE} bytes"
-                )));
+                return Err(errors::message_too_long(MAX_MESSAGE));
             }
             let mut chunk = [0u8; 16 * 1024];
             let read = self.stream.read(&mut chunk).await.map_err(io_error)?;
             if read == 0 {
-                return Err(RpcError::Connection(
-                    "connection closed by the server".into(),
-                ));
+                return Err(errors::closed_by("the server"));
             }
             self.buffer.extend_from_slice(&chunk[..read]);
         }
@@ -235,9 +229,7 @@ enum Message {
 /// Tells a response from a notification.
 fn classify(message: Value) -> Result<Message, RpcError> {
     let Value::Object(mut object) = message else {
-        return Err(RpcError::InvalidResponse(
-            "expected a JSON-RPC object".into(),
-        ));
+        return Err(errors::not_an_object());
     };
     if let Some(id) = object.get("id").and_then(Value::as_u64) {
         let result = match object.remove("error") {
@@ -251,9 +243,7 @@ fn classify(message: Value) -> Result<Message, RpcError> {
             method,
             params: object.remove("params").unwrap_or(Value::Null),
         })),
-        _ => Err(RpcError::InvalidResponse(
-            "a message with neither an id nor a method".into(),
-        )),
+        _ => Err(errors::neither_id_nor_method()),
     }
 }
 
@@ -558,9 +548,12 @@ mod tests {
             .await
             .err()
             .unwrap();
-        assert!(
-            matches!(&err, RpcError::Connection(m) if m.contains("protocol 1.6")),
-            "{err:?}"
+        let RpcError::Connection(reason) = errors::closed_by("the server") else {
+            unreachable!()
+        };
+        assert_eq!(
+            err,
+            errors::maybe_another_protocol(&reason, PROTOCOL_VERSION)
         );
         assert!(err.is_connection_level());
     }
@@ -575,10 +568,7 @@ mod tests {
             .await
             .err()
             .unwrap();
-        assert!(
-            matches!(&err, RpcError::InvalidResponse(m) if m.contains("protocol 1.4")),
-            "{err:?}"
-        );
+        assert_eq!(err, errors::another_protocol("1.4", PROTOCOL_VERSION));
     }
 
     #[tokio::test]
@@ -597,7 +587,7 @@ mod tests {
         let (addr, _) = serve(server(|_| vec!["x".repeat(MAX_MESSAGE + 1)])).await;
         let mut electrum = connect(addr).await;
         let err = electrum.call_many(&[("x", vec![])]).await.unwrap_err();
-        assert!(matches!(err, RpcError::InvalidResponse(_)), "{err:?}");
+        assert!(err.is_message_too_long(), "{err:?}");
     }
 
     #[tokio::test]

@@ -14,6 +14,7 @@ use std::fmt;
 
 use serde::{Serialize, Serializer};
 
+use super::errors;
 use crate::ui::menu::Tab;
 use crate::ui::{dashboard, electrum, explorer, mempool, settings, tor};
 
@@ -125,7 +126,7 @@ pub fn parse(value: &str) -> Result<Show, String> {
         .find(|show| show.to_string() == name)
         .ok_or_else(|| {
             let names: Vec<String> = all().iter().map(ToString::to_string).collect();
-            format!("expected a panel or a page: {}", names.join(", "))
+            errors::panel_or_page(&names)
         })
 }
 
@@ -207,11 +208,8 @@ mod tests {
     fn wrong_names_are_errors() {
         let err = parse("mempol").unwrap_err();
         assert!(
-            err.starts_with("expected a panel or a page: dashboard, cpu, "),
-            "{err}"
-        );
-        assert!(
-            err.contains("electrum, electrum_chaintip, electrum_server, ")
+            err.contains(": dashboard, cpu, ")
+                && err.contains("electrum, electrum_chaintip, electrum_server, ")
                 && err.contains("tor, tor_status, tor_bandwidth, ")
                 && err.ends_with(
                     "settings, options, pages, layout, layout.tor, layout.electrum, \

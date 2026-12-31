@@ -3,6 +3,7 @@
 pub mod about;
 pub mod bitcoin;
 pub mod colors;
+pub mod connection;
 pub mod console;
 pub mod dashboard;
 pub mod device;
@@ -22,9 +23,10 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
-use ratatui::widgets::{Block, Paragraph};
+use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use crate::app::AppState;
+use crate::config::errors;
 use crate::config::layout::Layouts;
 use menu::Tab;
 
@@ -66,6 +68,13 @@ pub fn panel_block<'a>(title: impl Into<Line<'a>>) -> Block<'a> {
         // Titles sit on the border line and would take its color.
         .title_style(Style::default().fg(Color::Reset))
         .title(title)
+}
+
+/// An error in place of the data of a panel: in [`ERROR_COLOR`], on as many rows as it needs.
+pub fn error_text(error: impl Into<String>) -> Paragraph<'static> {
+    Paragraph::new(error.into())
+        .style(Style::default().fg(ERROR_COLOR))
+        .wrap(Wrap { trim: true })
 }
 
 /// The box around a whole page (Settings, About): the panel border without a title, since the menu
@@ -119,17 +128,6 @@ pub fn draw_cropped(
 
 pub fn fits(area: Rect) -> bool {
     area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
-}
-
-/// Two short lines, to fit narrow terminals: `Terminal too small` and `35x10 (min 40x13)`.
-pub fn too_small_message(area: Rect) -> [String; 2] {
-    [
-        "Terminal too small".to_owned(),
-        format!(
-            "{}x{} (min {MIN_WIDTH}x{MIN_HEIGHT})",
-            area.width, area.height
-        ),
-    ]
 }
 
 /// Draws the whole screen: the menu on the first row, the selected page below. On the Linux
@@ -266,8 +264,10 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
         let height = area.height.min(2);
         let y = area.y + (area.height - height) / 2;
         let lines = Rect::new(area.x, y, area.width, height);
-        let message =
-            Paragraph::new(too_small_message(area).join("\n")).alignment(Alignment::Center);
+        let message = Paragraph::new(
+            errors::too_small((area.width, area.height), (MIN_WIDTH, MIN_HEIGHT)).join("\n"),
+        )
+        .alignment(Alignment::Center);
         frame.render_widget(message, lines);
         return;
     }
@@ -329,6 +329,75 @@ mod tests {
         (0..height)
             .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
             .collect()
+    }
+
+    /// The service of a page cannot be reached: its first panel says why and what to check, the
+    /// others are empty, but each says it too when it is alone on the page.
+    #[test]
+    fn the_connection_error_in_one_panel_of_each_page() {
+        use crate::bitcoin::snapshot::NodeSnapshot;
+        use crate::config::errors::{RpcError, Service, message};
+        use crate::electrum::snapshot::ElectrumSnapshot;
+        use crate::tor::snapshot::TorSnapshot;
+
+        let mut state = AppState::for_tests();
+        let e = RpcError::Connection("refused".into());
+        state.set_node(NodeSnapshot::failed(e.clone()));
+        state.set_electrum(ElectrumSnapshot::failed(e.clone()));
+        state.set_tor(TorSnapshot::failed(e.clone()), 1.0);
+        for (tab, main, text) in [
+            (
+                Tab::Dashboard,
+                "NodeInfo",
+                message(Service::Bitcoin, &e, &state.node_address),
+            ),
+            (
+                Tab::Electrum,
+                "Server",
+                message(Service::Electrum, &e, &state.electrum_address),
+            ),
+            (
+                Tab::Tor,
+                "Status",
+                message(Service::Tor, &e, &state.tor_address),
+            ),
+        ] {
+            let error = text.lines().next().unwrap();
+            state.tab = tab;
+            state.zoomed = false;
+            state.focus = None;
+            let page = screen(100, 37, &state);
+            assert_eq!(page.join("\n").matches(error).count(), 1, "{tab:?}");
+            let titles: Vec<&str> = state
+                .layouts
+                .of(tab)
+                .unwrap()
+                .on_cells()
+                .iter()
+                .map(|c| c.title)
+                .collect();
+            let rects = panel_rects(tab, Rect::new(0, 1, 100, 36), &state);
+            let row = page.iter().position(|row| row.contains(error)).unwrap() as u16;
+            let col = page[usize::from(row)]
+                .chars()
+                .collect::<String>()
+                .find(error)
+                .unwrap();
+            let col = page[usize::from(row)][..col].chars().count() as u16;
+            for (i, title) in titles.iter().enumerate() {
+                let inside = rects[i].contains((col, row).into());
+                assert_eq!(inside, *title == main, "{tab:?} {title}");
+                if tab == Tab::Dashboard && !dashboard::NODE_PANELS.contains(title) {
+                    continue;
+                }
+                state.focus = Some(i);
+                state.zoomed = true;
+                let alone = screen(100, 37, &state).join("\n");
+                for line in text.lines() {
+                    assert!(alone.contains(line), "{tab:?} {title}: {alone}");
+                }
+            }
+        }
     }
 
     fn state_on(tab: Tab) -> AppState {

@@ -9,8 +9,10 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use super::Failure;
 use crate::bitcoin::rpc::{RpcBackend, RpcError, call_as};
-use crate::electrum::client::{self, Connect, TOO_LONG};
+use crate::config::errors;
+use crate::electrum::client::{self, Connect};
 
 /// An address and what the Electrum server says of it, or why it does not.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,9 +20,9 @@ pub struct Address {
     pub address: String,
     /// Its output script, in hexadecimal.
     pub script: String,
-    pub balance: Result<Balance, String>,
+    pub balance: Result<Balance, Failure>,
     /// Its transactions, the newest first.
-    pub history: Result<Vec<HistoryTx>, String>,
+    pub history: Result<Vec<HistoryTx>, Failure>,
 }
 
 /// `blockchain.scripthash.get_balance`, in satoshis.
@@ -152,17 +154,16 @@ async fn ask<T: serde::de::DeserializeOwned>(
     let mut answers = connection.call_many(&[(method, vec![json!(hash)])]).await?;
     Ok(match answers.pop() {
         Some(answer) => answer.and_then(|value| client::parse(method, value)),
-        None => Err(RpcError::InvalidResponse(format!("{method}: no answer"))),
+        None => Err(errors::no_answer(method)),
     })
 }
 
 /// What to show for an error of the Electrum server.
-fn server_error(error: &RpcError) -> String {
-    match error {
-        RpcError::InvalidResponse(message) if message.starts_with(TOO_LONG) => {
-            "too many transactions to list them".into()
-        }
-        e => format!("Electrum server: {e}"),
+fn server_error(error: RpcError) -> Failure {
+    if error.is_message_too_long() {
+        errors::HISTORY_TOO_LONG.into()
+    } else {
+        Failure::Electrum(error)
     }
 }
 
@@ -171,26 +172,25 @@ pub async fn find<C: Connect + Sync>(
     rpc: &impl RpcBackend,
     server: &Server<C>,
     address: &str,
-) -> Result<Address, String> {
+) -> Result<Address, Failure> {
     let valid: Validated = call_as(rpc, "validateaddress", vec![json!(address)])
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(Failure::Node)?;
     let (true, Some(script)) = (valid.isvalid, valid.script) else {
-        let reason = valid.error.map(|e| format!(": {e}")).unwrap_or_default();
-        return Err(format!("not an address of the chain of this node{reason}"));
+        return Err(errors::not_an_address(valid.error.as_deref()).into());
     };
-    let hash = script_hash(&script).ok_or("the node gave an invalid script")?;
+    let hash = script_hash(&script).ok_or(errors::INVALID_SCRIPT)?;
     let (balance, history) = server.funds(&hash).await;
     Ok(Address {
         address: valid.address.unwrap_or_else(|| address.to_owned()),
         script,
-        balance: balance.map_err(|e| server_error(&e)),
+        balance: balance.map_err(server_error),
         history: history
             .map(|mut history| {
                 history.reverse();
                 history
             })
-            .map_err(|e| server_error(&e)),
+            .map_err(server_error),
     })
 }
 
@@ -297,12 +297,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_history_too_long_leaves_the_balance() {
-        let error = RpcError::InvalidResponse(format!("{TOO_LONG} 5 bytes"));
+        let error = errors::message_too_long(5);
         let found = search(&server(Err(error), 9)).await;
         assert_eq!(found.balance.unwrap().confirmed, 5);
-        assert_eq!(
-            found.history.unwrap_err(),
-            "too many transactions to list them"
-        );
+        assert_eq!(found.history.unwrap_err(), errors::HISTORY_TOO_LONG.into());
     }
 }

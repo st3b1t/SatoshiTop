@@ -5,9 +5,11 @@
 //! reconnecting: it only reads one small file.
 
 use std::fmt;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use super::Config;
+use super::errors::{self, AuthFailure};
 
 /// User and password for HTTP Basic authentication.
 #[derive(Clone, PartialEq, Eq)]
@@ -35,49 +37,9 @@ pub enum AuthSource {
     UserPassword { missing_cookie: Option<PathBuf> },
 }
 
-/// Why no credentials could be loaded.
-#[derive(Debug)]
-pub enum AuthError {
-    /// The cookie file is configured but does not exist, and there is no user and password to fall
-    /// back to. The node may not be running yet.
-    CookieNotFound(PathBuf),
-    /// The cookie file exists but cannot be read.
-    CookieUnreadable(PathBuf, std::io::Error),
-    /// The cookie file is not `user:password`.
-    CookieMalformed(PathBuf),
-    /// Neither a cookie file nor a user and password are configured.
-    NoCredentials,
-}
-
-impl fmt::Display for AuthError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::CookieNotFound(path) => write!(f, "Cookie file {} not found", path.display()),
-            Self::CookieUnreadable(path, e) => {
-                write!(f, "Cannot read cookie file {}: {e}", path.display())
-            }
-            Self::CookieMalformed(path) => {
-                write!(f, "Cookie file {} in unexpected format", path.display())
-            }
-            Self::NoCredentials => {
-                f.write_str("no RPC credentials: set rpccookiefile or rpcuser/rpcpassword")
-            }
-        }
-    }
-}
-
-impl std::error::Error for AuthError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CookieUnreadable(_, e) => Some(e),
-            _ => None,
-        }
-    }
-}
-
 /// Loads the credentials for `config`: the cookie file if it exists, otherwise `rpcuser` and
 /// `rpcpassword`.
-pub fn load_auth(config: &Config) -> Result<(Credentials, AuthSource), AuthError> {
+pub fn load_auth(config: &Config) -> Result<(Credentials, AuthSource), AuthFailure> {
     load(
         config.rpccookiefile.as_deref(),
         config.rpcuser.as_deref(),
@@ -89,19 +51,18 @@ fn load(
     cookiefile: Option<&Path>,
     user: Option<&str>,
     password: Option<&str>,
-) -> Result<(Credentials, AuthSource), AuthError> {
+) -> Result<(Credentials, AuthSource), AuthFailure> {
     let mut missing_cookie = None;
     if let Some(path) = cookiefile {
         match std::fs::read_to_string(path) {
             Ok(text) => {
-                let credentials =
-                    parse_cookie(&text).ok_or_else(|| AuthError::CookieMalformed(path.into()))?;
+                let credentials = parse_cookie(&text).ok_or_else(|| errors::bad_cookie(path))?;
                 return Ok((credentials, AuthSource::Cookie(path.into())));
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if e.kind() == ErrorKind::NotFound => {
                 missing_cookie = Some(path.to_path_buf());
             }
-            Err(e) => return Err(AuthError::CookieUnreadable(path.into(), e)),
+            Err(e) => return Err(errors::node_cookie_unreadable(path, &e)),
         }
     }
 
@@ -118,8 +79,10 @@ fn load(
             AuthSource::UserPassword { missing_cookie },
         )),
         _ => Err(match missing_cookie {
-            Some(path) => AuthError::CookieNotFound(path),
-            None => AuthError::NoCredentials,
+            Some(path) => {
+                errors::node_cookie_unreadable(&path, &io::Error::from(ErrorKind::NotFound))
+            }
+            None => errors::no_credentials(),
         }),
     }
 }
@@ -179,14 +142,7 @@ mod tests {
         {
             let path = dir.file(&format!("cookie{i}"), text);
             let err = load(Some(&path), Some("u"), Some("p")).unwrap_err();
-            assert!(
-                matches!(err, AuthError::CookieMalformed(_)),
-                "{text:?}: {err}"
-            );
-            assert_eq!(
-                err.to_string(),
-                format!("Cookie file {} in unexpected format", path.display())
-            );
+            assert_eq!(err, errors::bad_cookie(&path), "{text:?}");
         }
     }
 
@@ -209,11 +165,8 @@ mod tests {
         let dir = TempDir::new("notfound");
         let path = dir.path().join(".cookie");
         let err = load(Some(&path), Some("u"), None).unwrap_err();
-        assert!(matches!(err, AuthError::CookieNotFound(_)));
-        assert_eq!(
-            err.to_string(),
-            format!("Cookie file {} not found", path.display())
-        );
+        let missing = io::Error::from(ErrorKind::NotFound);
+        assert_eq!(err, errors::node_cookie_unreadable(&path, &missing));
     }
 
     #[test]
@@ -221,7 +174,8 @@ mod tests {
         let dir = TempDir::new("unreadable");
         // A directory exists but cannot be read as a file.
         let err = load(Some(dir.path()), Some("u"), Some("p")).unwrap_err();
-        assert!(matches!(err, AuthError::CookieUnreadable(..)), "{err}");
+        assert_eq!(err.path.as_deref(), Some(dir.path()));
+        assert_ne!(err, errors::bad_cookie(dir.path()));
     }
 
     #[test]
@@ -245,15 +199,8 @@ mod tests {
             (Some(""), Some("p")),
         ] {
             let err = load(None, user, password).unwrap_err();
-            assert!(
-                matches!(err, AuthError::NoCredentials),
-                "{user:?} {password:?}"
-            );
+            assert_eq!(err, errors::no_credentials(), "{user:?} {password:?}");
         }
-        assert_eq!(
-            AuthError::NoCredentials.to_string(),
-            "no RPC credentials: set rpccookiefile or rpcuser/rpcpassword"
-        );
     }
 
     #[test]

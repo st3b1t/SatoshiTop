@@ -10,6 +10,8 @@ use ratatui::widgets::{Paragraph, Wrap};
 use super::LABEL_COLOR;
 use crate::app::AppState;
 use crate::bitcoin::types::BlockStats;
+use crate::config::errors::{NOT_IN_CHAIN, Service, message};
+use crate::explorer::Failure;
 use crate::explorer::address::{Address, Balance, HistoryTx, kind};
 use crate::explorer::lookup::{Found, Tx, TxInput, TxOutput};
 use crate::explorer::state::{Shown, View, page_of};
@@ -17,7 +19,7 @@ use crate::explorer::types::Block;
 use crate::ui::mempool::recent_tx::{AMOUNT_COLOR, TXID_COLOR, VSIZE_COLOR, amount, rate};
 use crate::ui::mempool::treemap::rate_color;
 use crate::ui::widgets::qr::{MARGIN, Matrix, Qr};
-use crate::ui::{BORDER_COLOR, ERROR_COLOR, panel_block};
+use crate::ui::{BORDER_COLOR, ERROR_COLOR, error_text, panel_block};
 use crate::util::human::{human_ago, human_bytes, human_datetime};
 use crate::util::shorten;
 
@@ -57,6 +59,15 @@ fn title(state: &AppState) -> String {
     format!("{TITLE} ({what})")
 }
 
+/// The words for `failure`: for a server, where it is and the options to check.
+fn failure_text(failure: &Failure, state: &AppState) -> String {
+    match failure {
+        Failure::Answer(message) => message.clone(),
+        Failure::Node(e) => message(Service::Bitcoin, e, &state.node_address),
+        Failure::Electrum(e) => message(Service::Electrum, e, &state.electrum_address),
+    }
+}
+
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     let title = title(state);
     let keys = Line::styled(SHORTCUTS, Style::default().fg(BORDER_COLOR));
@@ -73,18 +84,18 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     }
     let view = &state.explorer.view;
     let width = usize::from(inner.width);
-    let error = |message: String| {
-        Paragraph::new(message)
-            .style(Style::default().fg(ERROR_COLOR))
-            .wrap(Wrap { trim: true })
-    };
     let lines = match &view.shown {
         Shown::Latest => match state.node.as_ref().map(|node| (&node.blocks, node.time)) {
             None => return,
-            Some((Err(e), _)) => return frame.render_widget(error(e.to_string()), inner),
+            Some((Err(e), _)) => {
+                let text = failure_text(&Failure::Node(e.clone()), state);
+                return frame.render_widget(error_text(text), inner);
+            }
             Some((Ok(blocks), now)) => latest_lines(blocks, now as i64, view.cursor),
         },
-        Shown::Failed(message) => return frame.render_widget(error(message.clone()), inner),
+        Shown::Failed(failure) => {
+            return frame.render_widget(error_text(failure_text(failure, state)), inner);
+        }
         Shown::Found(found) => {
             let rows = list_rows(inner, view);
             match &**found {
@@ -104,7 +115,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
                         frame.render_widget(qr, right);
                         place.width = right.x - inner.x - 1;
                     }
-                    let lines = address_lines(address, view, rows, usize::from(place.width));
+                    let lines = address_lines(address, state, rows, usize::from(place.width));
                     // Only a long error wraps.
                     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
                     return frame.render_widget(text, place);
@@ -206,7 +217,7 @@ fn place(height: Option<u64>, confirmations: i64, time: i64, now: i64) -> Vec<Sp
     let depth = match confirmations {
         // The node says -1.
         ..=0 => {
-            let error = colored("not in the main chain", ERROR_COLOR);
+            let error = colored(NOT_IN_CHAIN, ERROR_COLOR);
             return vec![Span::raw(format!("{height}   ")), error];
         }
         1 => "1 confirmation".to_owned(),
@@ -476,7 +487,13 @@ fn signed_btc(satoshis: i64) -> String {
     format!("{sign}{}", btc(satoshis.unsigned_abs()))
 }
 
-fn address_lines(address: &Address, view: &View, rows: usize, width: usize) -> Vec<Line<'static>> {
+fn address_lines(
+    address: &Address,
+    state: &AppState,
+    rows: usize,
+    width: usize,
+) -> Vec<Line<'static>> {
+    let view = &state.explorer.view;
     let text = |text: String| vec![Span::raw(text)];
     let history = address.history.as_deref().unwrap_or_default();
     let count = history.len();
@@ -505,7 +522,9 @@ fn address_lines(address: &Address, view: &View, rows: usize, width: usize) -> V
     // Most often both have the same one: the server does not answer.
     let error = address.history.as_ref().err();
     if let Some(e) = error.or(address.balance.as_ref().err()) {
-        lines.push(Line::styled(e.clone(), Style::default().fg(ERROR_COLOR)));
+        let style = Style::default().fg(ERROR_COLOR);
+        let text = failure_text(e, state);
+        lines.extend(text.lines().map(|l| Line::styled(l.to_owned(), style)));
         return lines;
     }
     if count == 0 {

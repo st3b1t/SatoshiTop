@@ -8,6 +8,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::bitcoin::nodeinfo::{FULLRBF, NodeLine, node_lines, pruning};
 use crate::bitcoin::snapshot::NodeSnapshot;
+use crate::config::errors::{Service, message};
 use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
 
 pub const TITLE: &str = "NodeInfo";
@@ -25,13 +26,6 @@ pub const PALETTE: Palette = &[
     ("behind", Swatch::Text(BEHIND_COLOR)),
     ("unknown", Swatch::Text(UNKNOWN_COLOR)),
 ];
-
-/// `Connection error: host:port message`.
-pub fn connection_error(snapshot: &NodeSnapshot, address: &str) -> Option<String> {
-    snapshot
-        .connection_error()
-        .map(|e| format!("Connection error: {address} {e}"))
-}
 
 /// Colors: yellow labels, green values, white `unknown`, red while syncing or behind.
 fn styled(line: &NodeLine) -> Line<'static> {
@@ -85,8 +79,11 @@ pub fn text(snapshot: Option<&NodeSnapshot>, address: &str, width: u16) -> Vec<L
     let Some(snapshot) = snapshot else {
         return Vec::new();
     };
-    if let Some(error) = connection_error(snapshot, address) {
-        return vec![Line::styled(error, Style::default().fg(ERROR_COLOR))];
+    if let Some(e) = snapshot.connection_error() {
+        return message(Service::Bitcoin, e, address)
+            .lines()
+            .map(|line| Line::styled(line.to_owned(), Style::default().fg(ERROR_COLOR)))
+            .collect();
     }
     node_lines(snapshot)
         .iter()
@@ -138,17 +135,6 @@ mod tests {
         );
         let snapshot = fetcher.fetch().await;
         assert_eq!(title(Some(&snapshot)), "NodeInfo (chain: main)");
-    }
-
-    #[test]
-    fn connection_error_message() {
-        let snapshot = NodeSnapshot::failed(RpcError::Connection(
-            "Connection refused (os error 111)".into(),
-        ));
-        assert_eq!(
-            plain(&text(Some(&snapshot), "127.0.0.1:8332", 28)),
-            ["Connection error: 127.0.0.1:8332 Connection refused (os error 111)"]
-        );
     }
 
     #[test]

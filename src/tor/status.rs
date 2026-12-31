@@ -2,6 +2,7 @@
 
 use super::client::pairs;
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors;
 
 /// The last bootstrap phase of tor, from `status/bootstrap-phase`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +24,7 @@ pub fn parse_bootstrap(text: &str) -> Result<Bootstrap, RpcError> {
     let get = |key: &str| pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     let progress = get("PROGRESS")
         .and_then(|p| p.parse::<u8>().ok())
-        .ok_or_else(|| RpcError::InvalidResponse(format!("bootstrap phase: {text}")))?;
+        .ok_or_else(|| errors::unexpected("bootstrap phase", text))?;
     let warning = match (get("WARNING"), get("REASON")) {
         (Some(warning), Some(reason)) => Some(format!("{warning} ({reason})")),
         (Some(text), None) | (None, Some(text)) => Some(text),
@@ -83,7 +84,7 @@ pub fn parse_flag(key: &str, value: &str) -> Result<bool, RpcError> {
     match value.trim() {
         "1" => Ok(true),
         "0" => Ok(false),
-        other => Err(RpcError::InvalidResponse(format!("{key}: {other}"))),
+        other => Err(errors::unexpected(key, other)),
     }
 }
 
@@ -101,7 +102,7 @@ pub fn parse_number(key: &str, value: &str) -> Result<u64, RpcError> {
     value
         .trim()
         .parse()
-        .map_err(|_| RpcError::InvalidResponse(format!("{key}: {value}")))
+        .map_err(|_| errors::unexpected(key, value))
 }
 
 #[cfg(test)]

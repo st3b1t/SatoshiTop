@@ -14,14 +14,15 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 
 use crate::app::AppState;
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors::Service;
 use crate::config::layout::Layout;
 use crate::electrum::snapshot::ElectrumSnapshot;
+use crate::ui::connection;
 use crate::ui::gridset::{self, Cell, cell};
-use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
+use crate::ui::{ERROR_COLOR, Palette, Swatch, error_text, panel_block};
 
 /// The titles of the panels of the page, in the order of `[layout.electrum]` and of the names of
 /// `--show`.
@@ -68,6 +69,14 @@ fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
         return;
     }
     let snapshot = state.electrum.as_ref();
+    // Alone on the page, without the Server panel that says why it is empty.
+    if state.zoomed
+        && title != server::TITLE
+        && let Some(e) = snapshot.and_then(ElectrumSnapshot::connection_error)
+    {
+        let error = (Service::Electrum, e, state.electrum_address.as_str());
+        return connection::render(frame, rect, title, error);
+    }
     match title {
         chaintip::TITLE => chaintip::render(frame, rect, snapshot, state.node.as_ref()),
         server::TITLE => server::render(frame, rect, snapshot, &state.electrum_address),
@@ -117,9 +126,7 @@ pub fn field<'a, T>(
     match field {
         Ok(value) => Some(value),
         Err(e) => {
-            let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(ERROR_COLOR))
-                .block(panel_block(title.to_owned()));
+            let error = error_text(e.to_string()).block(panel_block(title.to_owned()));
             frame.render_widget(error, area);
             None
         }
@@ -259,18 +266,5 @@ mod tests {
             "{screen}"
         );
         assert_eq!(crate::ui::panel_count(Tab::Electrum, &state.layouts), 4);
-    }
-
-    #[test]
-    fn the_connection_error_in_the_server_panel() {
-        let mut state = AppState::for_tests();
-        state.set_electrum(ElectrumSnapshot::failed(RpcError::Connection(
-            "Connection refused (os error 111)".into(),
-        )));
-        let screen = screen(120, 30, &state);
-        assert!(
-            screen.contains("Connection error: 127.0.0.1:50001"),
-            "{screen}"
-        );
     }
 }

@@ -38,12 +38,12 @@ const BLOCK_SPACING: i64 = 600;
 const BLOCK_JITTER: u64 = 240;
 
 /// Real time between two states of the simulated mempool.
-const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
+pub const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
 /// Time the simulated node takes to load the mempool it saved on disk.
 const MEMPOOL_LOAD_TIME: Duration = Duration::from_secs(5);
 /// Range of the simulated mempool, as a multiple of the fixture: from 30% of the fixture to the
 /// fixture, whose memory is about 98% of the limit.
-const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
+pub const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
 /// Range of the simulated minimum fee rate, in sat/vB.
 const MEMPOOL_MIN_FEE: (f64, f64) = (1.0, 20.0);
 

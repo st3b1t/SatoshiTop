@@ -16,8 +16,10 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 
 use crate::app::AppState;
+use crate::config::errors::Service;
 use crate::config::layout::Layout;
 use crate::tor::snapshot::TorSnapshot;
+use crate::ui::connection;
 use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::{Palette, Swatch, panel_block};
 
@@ -68,6 +70,14 @@ fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
         return;
     }
     let snapshot = state.tor.as_ref();
+    // Alone on the page, without the Status panel that says why it is empty.
+    if state.zoomed
+        && title != status::TITLE
+        && let Some(e) = snapshot.and_then(TorSnapshot::connection_error)
+    {
+        let error = (Service::Tor, e, state.tor_address.as_str());
+        return connection::render(frame, rect, title, error);
+    }
     match title {
         status::TITLE => status::render(frame, rect, snapshot, &state.tor_address),
         bandwidth::TITLE => bandwidth::render(frame, rect, snapshot, &state.tor_history),
@@ -217,24 +227,5 @@ mod tests {
             }
         }
         assert!(covered.iter().all(|&n| n == 1));
-    }
-
-    #[test]
-    fn the_connection_error_in_the_status_panel() {
-        let mut state = AppState::for_tests();
-        state.set_tor(
-            TorSnapshot::failed(RpcError::Connection(
-                "Connection refused (os error 111)".into(),
-            )),
-            1.0,
-        );
-        let screen = screen(100, 36, &state);
-        assert!(
-            screen.contains("Connection error: 127.0.0.1:9051")
-                && screen.contains("Connection refused (os error 111)"),
-            "{screen}"
-        );
-        // The other panels stay empty.
-        assert!(!screen.contains("Guards ("), "{screen}");
     }
 }

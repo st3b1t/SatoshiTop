@@ -3,11 +3,11 @@
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::widgets::{Paragraph, Row, Table};
+use ratatui::widgets::{Row, Table};
 
 use crate::bitcoin::peers::{PeerType, TYPE_LEN, connections, peer_rows};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
+use crate::ui::{Palette, Swatch, error_text, panel_block};
 
 pub const TITLE: &str = "Peers";
 pub const HEADERS: [&str; 3] = ["Type", "UserAgent", "Address"];
@@ -47,9 +47,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let peers = match peers {
         Ok(peers) => peers,
         Err(e) => {
-            let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(ERROR_COLOR))
-                .block(panel_block(TITLE));
+            let error = error_text(e.to_string()).block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;
         }

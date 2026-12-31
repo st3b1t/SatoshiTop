@@ -57,7 +57,7 @@ impl NodeSnapshot {
     }
 
     /// The error that made the whole node unusable (connection, timeout, authentication), if any:
-    /// shown as "Connection error" by the UI.
+    /// the UI shows it with the options to check.
     pub fn connection_error(&self) -> Option<&RpcError> {
         self.blockchain
             .as_ref()

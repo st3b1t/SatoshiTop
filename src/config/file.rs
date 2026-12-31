@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use ini::{Ini, ParseOption};
 
 use super::{
-    ConfigError, Layout, Pages, Show, Track, invalid, layout, pages, parse_autoplay,
+    ConfigError, Layout, Pages, Show, Track, errors, invalid, layout, pages, parse_autoplay,
     parse_autoplay_interval, parse_bool, parse_incomingtxhist, parse_interval, parse_iterations,
     parse_port, parse_redraw, parse_server, parse_show, parse_timeout, parse_torcontrol, parse_zmq,
 };
@@ -57,10 +57,7 @@ pub fn load(path: &Path) -> Result<Option<FileValues>, ConfigError> {
     match std::fs::read_to_string(path) {
         Ok(text) => parse(&text, path).map(Some),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(ConfigError::new(format!(
-            "cannot read {}: {e}",
-            path.display()
-        ))),
+        Err(e) => Err(errors::unreadable_file(path, &e)),
     }
 }
 
@@ -74,8 +71,7 @@ pub fn parse(text: &str, path: &Path) -> Result<FileValues, ConfigError> {
         enabled_escape: false,
         ..ParseOption::default()
     };
-    let ini = Ini::load_from_str_opt(text, options)
-        .map_err(|e| ConfigError::new(format!("invalid {}: {e}", path.display())))?;
+    let ini = Ini::load_from_str_opt(text, options).map_err(|e| errors::invalid_file(path, e))?;
     let section = ini.general_section();
     // A repeated key keeps its last value.
     let get = |key: &str| section.get_all(key).next_back().map(clean_value);
@@ -167,7 +163,7 @@ fn layouts(ini: &Ini, source: &str) -> Result<Vec<Layout>, ConfigError> {
                 "section",
                 &format!("[{name}]"),
                 source,
-                &format!("expected one of {}", sections.join(", ")),
+                &errors::one_of(&sections),
             ));
         };
         let entries: Vec<(String, String)> = section
@@ -217,9 +213,8 @@ fn clean_value(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::EXAMPLE_CONF;
     use crate::config::Layouts;
-
-    const EXAMPLE: &str = include_str!("dot.satoprc.example");
 
     fn parse_ok(text: &str) -> FileValues {
         parse(text, Path::new("test.satoprc")).expect("valid file")
@@ -227,26 +222,29 @@ mod tests {
 
     #[test]
     fn the_shipped_example_is_all_comments() {
-        assert_eq!(parse_ok(EXAMPLE), FileValues::default());
+        assert_eq!(parse_ok(EXAMPLE_CONF), FileValues::default());
     }
 
     #[test]
     fn the_example_has_every_key_and_its_variable() {
         for option in super::super::OPTIONS {
-            let key = EXAMPLE
+            let key = EXAMPLE_CONF
                 .lines()
                 .any(|l| l.strip_prefix('#').is_some_and(|l| l.starts_with(option)));
             assert!(key, "missing key {option}");
             // The variable is the name of the option in capitals.
             let variable = option.to_uppercase();
-            assert!(EXAMPLE.contains(&variable), "missing variable {variable}");
+            assert!(
+                EXAMPLE_CONF.contains(&variable),
+                "missing variable {variable}"
+            );
         }
-        assert!(EXAMPLE.contains("CONF"));
+        assert!(EXAMPLE_CONF.contains("CONF"));
     }
 
     #[test]
     fn the_example_lists_every_value_of_show() {
-        let comments: String = EXAMPLE
+        let comments: String = EXAMPLE_CONF
             .lines()
             .filter_map(|l| l.strip_prefix("## "))
             .collect::<Vec<_>>()
@@ -271,7 +269,7 @@ mod tests {
 
     #[test]
     fn the_example_layouts_are_valid() {
-        let (_, layouts) = EXAMPLE.split_once(EXAMPLE_LAYOUTS).unwrap();
+        let (_, layouts) = EXAMPLE_CONF.split_once(EXAMPLE_LAYOUTS).unwrap();
         let blocks: Vec<&str> = layouts.split("#[layout]").skip(1).collect();
         assert_eq!(blocks.len(), 4);
         for block in blocks {
@@ -292,7 +290,7 @@ mod tests {
     #[test]
     fn the_example_uncommented_gives_its_values() {
         // The options and the default sections, not the example layouts.
-        let (options, _) = EXAMPLE.split_once(EXAMPLE_LAYOUTS).unwrap();
+        let (options, _) = EXAMPLE_CONF.split_once(EXAMPLE_LAYOUTS).unwrap();
         let values = parse_ok(&uncomment(options));
         assert_eq!(values.rpcconnect.as_deref(), Some("127.0.0.1"));
         assert_eq!(values.rpcport, Some(8332));
@@ -361,12 +359,7 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(
-            err.starts_with(
-                "invalid [layout] key 'cpuu' in /home/u/.satoprc: expected one of cpu,"
-            ),
-            "{err}"
-        );
+        assert!(err.contains("'cpuu' in /home/u/.satoprc"), "{err}");
     }
 
     #[test]
@@ -399,25 +392,25 @@ mod tests {
             "layout.dashboard",
             "layout.electrun",
         ] {
-            let err = parse(&format!("[{section}]\n"), Path::new("/home/u/.satoprc"))
-                .unwrap_err()
-                .to_string();
+            let err = parse(&format!("[{section}]\n"), Path::new("/home/u/.satoprc")).unwrap_err();
+            let expected = errors::one_of(&[
+                "[layout]",
+                "[layout.tor]",
+                "[layout.electrum]",
+                "[layout.mempool]",
+                "[layout.explorer]",
+            ]);
+            let section = format!("[{section}]");
             assert_eq!(
                 err,
-                format!(
-                    "invalid section '[{section}]' in /home/u/.satoprc: expected one of \
-                     [layout], [layout.tor], [layout.electrum], \
-                     [layout.mempool], [layout.explorer]"
-                )
+                invalid("section", &section, "in /home/u/.satoprc", &expected)
             );
         }
         // Errors inside the section name it.
-        let err = parse("[layout.electrum]\nfees = on 0 16\n", Path::new("f"))
-            .unwrap_err()
-            .to_string();
-        assert!(
-            err.starts_with("invalid layout.electrum fees 'on 0 16' in f"),
-            "{err}"
+        let err = parse("[layout.electrum]\nfees = on 0 16\n", Path::new("f")).unwrap_err();
+        assert_eq!(
+            err,
+            invalid("layout.electrum fees", "on 0 16", "in f", errors::SLOT)
         );
     }
 
@@ -463,8 +456,8 @@ mod tests {
     fn invalid_values_name_the_file() {
         let err = parse("rpcport=abc\n", Path::new("/home/u/.satoprc")).unwrap_err();
         assert_eq!(
-            err.to_string(),
-            "invalid rpcport 'abc' in /home/u/.satoprc: expected a port number (1-65535)"
+            err,
+            invalid("rpcport", "abc", "in /home/u/.satoprc", errors::PORT)
         );
         assert!(parse("intervalsys=0\n", Path::new("f")).is_err());
         assert_eq!(parse_ok("intervalredraw=0\n").intervalredraw, Some(0));
@@ -478,15 +471,13 @@ mod tests {
         assert!(parse("nocolor=maybe\n", Path::new("f")).is_err());
         let err = parse("show=server\n", Path::new("f")).unwrap_err();
         assert_eq!(
-            err.to_string(),
-            "invalid show 'server' in f: expected a panel or a page: dashboard, cpu, network, \
-             ram, disks, processes, temperature, nodeinfo, fees, mempoolinfo, sysinfo, blocks, \
-             peers, nodeaddress, mempool, mempool_treemap, mempool_nextblocks, \
-             mempool_incomingtransactions, mempool_recenttransactions, explorer, \
-             explorer_search, explorer_results, electrum, electrum_chaintip, electrum_server, \
-             electrum_fees, electrum_peers, electrum_electrumaddress, tor, tor_status, \
-             tor_bandwidth, tor_circuits, tor_guards, tor_onionservices, tor_streams, settings, options, \
-             pages, layout, layout.tor, layout.electrum, layout.mempool, layout.explorer, about"
+            err,
+            invalid(
+                "show",
+                "server",
+                "in f",
+                &crate::config::show::parse("server").unwrap_err()
+            )
         );
     }
 

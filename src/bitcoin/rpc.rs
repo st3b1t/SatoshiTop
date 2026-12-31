@@ -3,7 +3,6 @@
 //! [`RpcBackend`] is the single entry point used by the rest of the program; [`HttpRpc`] talks to a
 //! real node and [`FakeRpc`] simulates one. [`AnyRpc`] picks one at runtime (`FAKERPC`).
 
-use std::fmt;
 use std::future::Future;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -13,7 +12,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::config::Config;
-use crate::config::auth::{self, Credentials};
+use crate::config::auth::{self, AuthSource, Credentials};
+use crate::config::errors;
+pub use crate::config::errors::RpcError;
 use crate::tests::rpc_fake::FakeRpc;
 
 /// Something that answers JSON-RPC calls.
@@ -33,53 +34,8 @@ pub async fn call_as<T: DeserializeOwned>(
     params: Vec<Value>,
 ) -> Result<T, RpcError> {
     let value = backend.call(method, params).await?;
-    serde_json::from_value(value).map_err(|e| RpcError::InvalidResponse(format!("{method}: {e}")))
+    serde_json::from_value(value).map_err(|e| errors::unexpected(method, e))
 }
-
-/// Why a call failed. Cloneable so that the UI can keep and show it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RpcError {
-    /// The node could not be reached (refused, unreachable, reset...).
-    Connection(String),
-    /// No answer within `rpcclienttimeout`.
-    Timeout,
-    /// HTTP 401: wrong user or password, or an outdated cookie.
-    Unauthorized,
-    /// No usable credentials (see [`auth::AuthError`]).
-    Auth(String),
-    /// The node answered with a JSON-RPC error.
-    Rpc { code: i64, message: String },
-    /// Unexpected HTTP status without a JSON-RPC error.
-    Http(u16),
-    /// The answer is not the expected JSON.
-    InvalidResponse(String),
-}
-
-impl RpcError {
-    /// True when the node itself could not be used: every other call would fail the same way.
-    pub fn is_connection_level(&self) -> bool {
-        matches!(
-            self,
-            Self::Connection(_) | Self::Timeout | Self::Unauthorized | Self::Auth(_)
-        )
-    }
-}
-
-impl fmt::Display for RpcError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Connection(message) => f.write_str(message),
-            Self::Timeout => f.write_str("timeout"),
-            Self::Unauthorized => f.write_str("Incorrect rpcuser or rpcpassword"),
-            Self::Auth(message) => f.write_str(message),
-            Self::Rpc { code, message } => write!(f, "{message} (code {code})"),
-            Self::Http(status) => write!(f, "unexpected HTTP status {status}"),
-            Self::InvalidResponse(message) => write!(f, "invalid response: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for RpcError {}
 
 /// JSON-RPC client over HTTP for a real node.
 ///
@@ -132,10 +88,18 @@ impl HttpRpc {
         if let Some(credentials) = cached.as_ref() {
             return Ok(credentials.clone());
         }
-        let (credentials, _) =
-            auth::load_auth(&self.config).map_err(|e| RpcError::Auth(e.to_string()))?;
+        let (credentials, _) = auth::load_auth(&self.config).map_err(RpcError::Auth)?;
         *cached = Some(credentials.clone());
         Ok(credentials)
+    }
+
+    /// The error for credentials the node refused, with the options they come from.
+    fn refused(&self) -> RpcError {
+        let cookie = match auth::load_auth(&self.config) {
+            Ok((_, AuthSource::Cookie(path))) => Some(path),
+            _ => None,
+        };
+        errors::credentials_refused(cookie)
     }
 
     fn forget_credentials(&self) {
@@ -193,9 +157,12 @@ impl RpcBackend for HttpRpc {
                 self.forget_credentials();
                 let fresh = self.credentials()?;
                 if fresh == credentials {
-                    return Err(RpcError::Unauthorized);
+                    return Err(self.refused());
                 }
-                self.send(&fresh, method, &params).await
+                match self.send(&fresh, method, &params).await {
+                    Err(RpcError::Unauthorized) => Err(self.refused()),
+                    result => result,
+                }
             }
             Err(e @ RpcError::Connection(_)) => {
                 self.forget_credentials();
@@ -412,8 +379,7 @@ mod tests {
         let (addr, seen) = serve(Arc::new(|_: &Request| (401, String::new()))).await;
         let rpc = HttpRpc::new(&config(addr)).unwrap();
         let err = rpc.call("uptime", vec![]).await.unwrap_err();
-        assert_eq!(err, RpcError::Unauthorized);
-        assert_eq!(err.to_string(), "Incorrect rpcuser or rpcpassword");
+        assert_eq!(err, errors::credentials_refused(None));
         // Same credentials after reloading: no pointless retry.
         assert_eq!(seen.lock().unwrap().len(), 1);
     }

@@ -8,12 +8,14 @@ use futures::stream::FuturesUnordered;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use super::Failure;
 use super::address::{self, Address, Server};
 use super::query::{BlockRef, Query, is_block_like};
 use super::types::{Block, BlockHeader, Input, Prevout, RawTransaction, Script, Unspent, satoshis};
 use crate::bitcoin::rpc::{RpcBackend, RpcError, call_as};
 use crate::bitcoin::snapshot::unix_now;
 use crate::bitcoin::types::{BlockStats, BlockchainInfo};
+use crate::config::errors;
 use crate::electrum::client::Connect;
 use crate::mempool::types::MempoolEntry;
 
@@ -137,7 +139,7 @@ enum Detail {
 pub enum Answer {
     Found {
         id: u64,
-        result: Result<Box<Found>, String>,
+        result: Result<Box<Found>, Failure>,
     },
     Row {
         block: String,
@@ -180,7 +182,7 @@ pub async fn run(
                         search.push(async move {
                             let result = match rpc {
                                 Ok(rpc) => find(rpc, server, &query).await.map(Box::new),
-                                Err(e) => Err(e.to_string()),
+                                Err(e) => Err(Failure::Node(e.clone())),
                             };
                             Answer::Found { id, result }
                         });
@@ -213,27 +215,27 @@ pub async fn find<C: Connect + Sync>(
     rpc: &impl RpcBackend,
     server: &Server<C>,
     query: &Query,
-) -> Result<Found, String> {
+) -> Result<Found, Failure> {
     match query {
         Query::Height(height) => match block_hash(rpc, *height).await {
-            Ok(hash) => find_block(rpc, &hash).await.map_err(|e| block_error(&e)),
+            Ok(hash) => find_block(rpc, &hash).await.map_err(block_error),
             Err(RpcError::Rpc {
                 code: NO_HEIGHT, ..
-            }) => Err(format!("no block at height {height}")),
-            Err(e) => Err(e.to_string()),
+            }) => Err(errors::no_block_at(*height).into()),
+            Err(e) => Err(Failure::Node(e)),
         },
-        Query::Block(hash) => find_block(rpc, hash).await.map_err(|e| block_error(&e)),
+        Query::Block(hash) => find_block(rpc, hash).await.map_err(block_error),
         Query::Tx {
             txid,
             block,
             output,
         } => {
             let found = find_tx(rpc, txid, block.as_ref()).await;
-            let found = found.map_err(|e| tx_error(&e))?;
+            let found = found.map_err(tx_error)?;
             match (&found, output) {
                 (Found::Tx { tx, .. }, Some(n)) if *n as usize >= tx.outputs.len() => {
                     let count = tx.outputs.len();
-                    Err(format!("no output {n}: the transaction has {count}"))
+                    Err(errors::no_output(*n, count).into())
                 }
                 _ => Ok(found),
             }
@@ -246,19 +248,19 @@ pub async fn find<C: Connect + Sync>(
 }
 
 /// A block or a transaction, the likely one first.
-async fn find_hash(rpc: &impl RpcBackend, hash: &str) -> Result<Found, String> {
+async fn find_hash(rpc: &impl RpcBackend, hash: &str) -> Result<Found, Failure> {
     if is_block_like(hash) {
         return match find_block(rpc, hash).await {
-            Err(e) if is_not_found(&e) => find_tx(rpc, hash, None).await.map_err(|e| tx_error(&e)),
-            found => found.map_err(|e| block_error(&e)),
+            Err(e) if is_not_found(&e) => find_tx(rpc, hash, None).await.map_err(tx_error),
+            found => found.map_err(block_error),
         };
     }
     match find_tx(rpc, hash, None).await {
         Err(missing) if is_not_found(&missing) => match find_block(rpc, hash).await {
-            Err(e) if is_not_found(&e) => Err(tx_error(&missing)),
-            found => found.map_err(|e| block_error(&e)),
+            Err(e) if is_not_found(&e) => Err(tx_error(missing)),
+            found => found.map_err(block_error),
         },
-        found => found.map_err(|e| tx_error(&e)),
+        found => found.map_err(tx_error),
     }
 }
 
@@ -273,23 +275,21 @@ fn is_not_found(error: &RpcError) -> bool {
 }
 
 /// What to show for the error of a block: the words of the node, without its code.
-fn block_error(error: &RpcError) -> String {
+fn block_error(error: RpcError) -> Failure {
     match error {
-        RpcError::Rpc { message, .. } => message.clone(),
-        e => e.to_string(),
+        RpcError::Rpc { message, .. } => message.into(),
+        e => Failure::Node(e),
     }
 }
 
 /// What to show for the error of a transaction: the node says whether it has an index of them all.
-fn tx_error(error: &RpcError) -> String {
+fn tx_error(error: RpcError) -> Failure {
     match error {
         RpcError::Rpc { message, .. } if message.contains("-txindex") => {
-            "not a block nor a transaction in the mempool: to find the confirmed ones by their id \
-             the node needs txindex=1 in bitcoin.conf"
-                .into()
+            errors::NEEDS_TXINDEX.into()
         }
-        e if is_not_found(e) => "no block or transaction with this hash".into(),
-        e => e.to_string(),
+        e if is_not_found(&e) => errors::HASH_NOT_FOUND.into(),
+        e => Failure::Node(e),
     }
 }
 
@@ -309,7 +309,7 @@ async fn find_block(rpc: &impl RpcBackend, hash: &str) -> Result<Found, RpcError
         }),
         Err(RpcError::Rpc { code, message }) if message.contains("pruned") => {
             let message = match pruned_below(rpc).await {
-                Some(first) => format!("the node deleted this block: its first one is {first}"),
+                Some(first) => errors::pruned_block(first),
                 None => message,
             };
             Err(RpcError::Rpc { code, message })
@@ -633,20 +633,29 @@ mod tests {
     #[tokio::test]
     async fn what_is_not_there() {
         for (query, message) in [
-            (Query::Height(START_TIP + 1), "no block at height 978656"),
+            (
+                Query::Height(START_TIP + 1),
+                errors::no_block_at(START_TIP + 1),
+            ),
             (
                 Query::Hash("0".repeat(64)),
-                "no block or transaction with this hash",
+                errors::HASH_NOT_FOUND.to_owned(),
             ),
         ] {
-            assert_eq!(find(&node(), &server(), &query).await.unwrap_err(), message);
+            assert_eq!(
+                find(&node(), &server(), &query).await.unwrap_err(),
+                message.into()
+            );
         }
         let without_index = RpcError::Rpc {
             code: NOT_FOUND,
             message: "No such mempool transaction. Use -txindex or provide a block hash".into(),
         };
-        assert!(tx_error(&without_index).contains("txindex=1"));
-        assert_eq!(tx_error(&RpcError::Timeout), "timeout");
+        assert_eq!(tx_error(without_index), errors::NEEDS_TXINDEX.into());
+        assert_eq!(
+            tx_error(RpcError::Timeout),
+            Failure::Node(RpcError::Timeout)
+        );
     }
 
     #[tokio::test]

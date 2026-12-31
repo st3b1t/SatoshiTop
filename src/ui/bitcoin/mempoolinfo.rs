@@ -9,7 +9,8 @@ use ratatui::widgets::Paragraph;
 
 use crate::bitcoin::mempoolinfo::{axis, is_loading, lines, memory, usage_percent};
 use crate::bitcoin::snapshot::NodeSnapshot;
-use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
+use crate::config::errors::LOADING_FEES;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, error_text, panel_block};
 
 pub const TITLE: &str = "MempoolInfo";
 
@@ -82,14 +83,11 @@ pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
 ];
 
-/// In place of the fees, in red, while the node loads the mempool it saved on disk.
-pub const LOADING: &str = "Loading from disk...";
-
-/// The lines above the bar: cyan label, then the value; [`LOADING`] last while the node loads its
+/// The lines above the bar: cyan label, then the value; [`LOADING_FEES`] last while the node loads its
 /// mempool.
 fn styled_lines(mempool: &crate::bitcoin::types::MempoolInfo) -> Vec<Line<'static>> {
     let loading =
-        is_loading(mempool).then(|| Line::styled(LOADING, Style::default().fg(ERROR_COLOR)));
+        is_loading(mempool).then(|| Line::styled(LOADING_FEES, Style::default().fg(ERROR_COLOR)));
     lines(mempool)
         .into_iter()
         .map(|parts| {
@@ -128,9 +126,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>, li
     let mempool = match &snapshot.mempool {
         Ok(mempool) => mempool,
         Err(e) => {
-            let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(ERROR_COLOR))
-                .block(panel_block(TITLE));
+            let error = error_text(e.to_string()).block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;
         }
@@ -207,7 +203,7 @@ mod tests {
         });
         assert_eq!(loading.len(), 2);
         assert_eq!(loading[0].to_string(), "Unconfirmed: 70853 TXs");
-        assert_eq!(loading[1].to_string(), LOADING);
+        assert_eq!(loading[1].to_string(), LOADING_FEES);
         assert_eq!(loading[1].style.fg, Some(ERROR_COLOR));
     }
 

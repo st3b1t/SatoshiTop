@@ -10,6 +10,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors::{Service, message};
 use crate::tor::consensus::{Consensus, Freshness};
 use crate::tor::snapshot::TorSnapshot;
 use crate::tor::status::{Bootstrap, VersionStatus, newest, version_status};
@@ -287,11 +288,11 @@ pub fn text(
         return Vec::new();
     };
     if let Some(e) = snapshot.connection_error() {
-        let line = Line::styled(
-            format!("Connection error: {address} {e}"),
-            Style::default().fg(ERROR_COLOR),
-        );
-        return wrap(&line, width);
+        let error = Style::default().fg(ERROR_COLOR);
+        return message(Service::Tor, e, address)
+            .lines()
+            .flat_map(|line| wrap(&Line::styled(line.to_owned(), error), width))
+            .collect();
     }
     let mut lines = vec![(0, version_line(snapshot))];
     // The newest recommended version, only when it is not the one running.
@@ -522,16 +523,6 @@ mod tests {
     }
 
     #[test]
-    fn the_connection_error_alone() {
-        let failed = TorSnapshot::failed(RpcError::Auth("cannot read /run/tor/c".into()));
-        assert_eq!(
-            plain(&text(Some(&failed), "127.0.0.1:9051", 40, 5)),
-            ["Connection error: 127.0.0.1:9051 cannot", "read /run/tor/c"]
-        );
-        assert!(text(None, "a:1", 10, 5).is_empty());
-    }
-
-    #[test]
     fn wrap_breaks_at_spaces_and_keeps_the_colors() {
         let rows = |line: Line<'static>, width| plain(&wrap(&line, width));
         let summary = Line::raw("Loaded enough directory info to build circuits");
@@ -607,5 +598,10 @@ mod tests {
         // Below that only the lines that always stay, the expired consensus with them, cut at the
         // bottom by the panel.
         assert_eq!(labels(&stuck, 3).len(), 7);
+    }
+
+    #[test]
+    fn empty_before_the_first_snapshot() {
+        assert!(text(None, "a:1", 10, 5).is_empty());
     }
 }

@@ -10,11 +10,11 @@
 //! Each key turns one page on or off; pages not written keep their default. Tor, Electrum,
 //! Mempool and Explorer are off by default, since they need a server. The dashboard is always on. `--pages` (`PAGES`)
 //! changes them again, with the same keys and values separated by commas ([`parse_list`]).
-//! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is ignored.
+//! About is a page apart ([`Tab::FIXED`]): always shown, and an `about` line is an error.
 
 use serde::{Serialize, Serializer};
 
-use super::{ConfigError, invalid, parse_bool};
+use super::{ConfigError, errors, invalid, parse_bool};
 use crate::ui::menu::Tab;
 
 /// The pages that are on, in menu order.
@@ -87,14 +87,12 @@ impl Serialize for Pages {
 }
 
 /// Builds the pages from the `(key, value)` entries of the `[pages]` section, in the order of the
-/// file: a repeated key keeps its last value, a page apart ([`Tab::FIXED`]) is ignored, whatever
-/// its value. `source` says where they come from, such as `in /home/u/.satoprc`.
+/// file: a repeated key keeps its last value. `source` says where they come from, such as `in
+/// /home/u/.satoprc`.
 pub fn parse(entries: &[(String, String)], source: &str) -> Result<Pages, ConfigError> {
     let mut pages = Pages::default();
     for (key, value) in entries {
-        if let Some(change) = change(key, value, source)? {
-            pages.set(&[change]);
-        }
+        pages.set(&[change(key, value, source)?]);
     }
     Ok(pages)
 }
@@ -106,41 +104,34 @@ pub type Change = (Tab, bool);
 pub type Changes = Vec<Change>;
 
 /// The value of `--pages`: `tor=on,electrum=off`, the keys and values of `[pages]` separated by
-/// commas, spaces around them allowed; `about` is ignored as in `[pages]`.
+/// commas, spaces around them allowed.
 pub fn parse_list(value: &str) -> Result<Vec<Change>, String> {
     let mut changes = Vec::new();
     for entry in value.split(',') {
         let Some((key, value)) = entry.split_once('=') else {
-            return Err(format!(
-                "expected page=on or page=off, such as tor=on, not '{}'",
-                entry.trim()
-            ));
+            return Err(errors::page_on_or_off(entry.trim()));
         };
-        if let Some(change) = change(key, value.trim(), "").map_err(|e| {
+        let change = change(key, value.trim(), "").map_err(|e| {
             // The message without its key and value, already in the error of clap.
             let text = e.to_string();
             text.split_once(": ")
                 .map_or(text.clone(), |(_, t)| t.to_owned())
-        })? {
-            changes.push(change);
-        }
+        })?;
+        changes.push(change);
     }
     Ok(changes)
 }
 
-/// The page of `key` and whether `value` turns it on; `None` for a page apart.
-fn change(key: &str, value: &str, source: &str) -> Result<Option<Change>, ConfigError> {
+/// The page of `key` and whether `value` turns it on.
+fn change(key: &str, value: &str, source: &str) -> Result<Change, ConfigError> {
     let name = key.trim().to_lowercase();
-    if Tab::FIXED.iter().any(|t| t.name() == name) {
-        return Ok(None);
-    }
-    let Some(tab) = Tab::ALL.into_iter().find(|t| t.name() == name) else {
+    let Some(tab) = Tab::configurable().find(|t| t.name() == name) else {
         let names: Vec<&str> = Tab::configurable().map(|t| t.name()).collect();
         return Err(invalid(
             "[pages] key",
             key.trim(),
             source,
-            &format!("expected one of {}", names.join(", ")),
+            &errors::one_of(&names),
         ));
     };
     let shown = parse_bool(&format!("pages {name}"), value, source)?;
@@ -149,10 +140,10 @@ fn change(key: &str, value: &str, source: &str) -> Result<Option<Change>, Config
             &format!("pages {name}"),
             value,
             source,
-            &format!("{name} is always shown"),
+            &errors::always_shown(&name),
         ));
     }
-    Ok(Some((tab, shown)))
+    Ok((tab, shown))
 }
 
 #[cfg(test)]
@@ -194,29 +185,45 @@ mod tests {
         assert_eq!(pages, Pages::default());
     }
 
+    /// The pages that can be turned on or off, in menu order.
+    const NAMES: [&str; 6] = [
+        "dashboard",
+        "mempool",
+        "explorer",
+        "electrum",
+        "tor",
+        "settings",
+    ];
+
     #[test]
     fn invalid_entries_name_the_key_and_the_file() {
-        let err =
-            |entries: &[(&str, &str)]| parse(&owned(entries), "in f").unwrap_err().to_string();
-        assert_eq!(
-            err(&[("tors", "on")]),
-            "invalid [pages] key 'tors' in f: expected one of dashboard, mempool, explorer, \
-             electrum, tor, settings"
-        );
+        let err = |entries: &[(&str, &str)]| parse(&owned(entries), "in f").unwrap_err();
+        // About is not one of them.
+        for key in ["tors", "about"] {
+            assert_eq!(
+                err(&[(key, "on")]),
+                invalid("[pages] key", key, "in f", &errors::one_of(&NAMES))
+            );
+        }
         assert_eq!(
             err(&[("tor", "maybe")]),
-            "invalid pages tor 'maybe' in f: expected true or false"
+            invalid("pages tor", "maybe", "in f", errors::BOOL)
         );
         assert_eq!(
             err(&[("dashboard", "no")]),
-            "invalid pages dashboard 'no' in f: dashboard is always shown"
+            invalid(
+                "pages dashboard",
+                "no",
+                "in f",
+                &errors::always_shown("dashboard")
+            )
         );
     }
 
     #[test]
     fn a_list_of_pages_as_in_the_section() {
         assert_eq!(
-            parse_list("tor=on, Electrum = YES ,settings=0,about=off").unwrap(),
+            parse_list("tor=on, Electrum = YES ,settings=0").unwrap(),
             [
                 (Tab::Tor, true),
                 (Tab::Electrum, true),
@@ -229,23 +236,17 @@ mod tests {
         );
         assert_eq!(
             parse_list("tor").unwrap_err(),
-            "expected page=on or page=off, such as tor=on, not 'tor'"
+            errors::page_on_or_off("tor")
         );
         assert_eq!(
             parse_list("tor=on,").unwrap_err(),
-            "expected page=on or page=off, such as tor=on, not ''"
+            errors::page_on_or_off("")
         );
-        assert_eq!(
-            parse_list("tors=on").unwrap_err(),
-            "expected one of dashboard, mempool, explorer, electrum, tor, settings"
-        );
-        assert_eq!(
-            parse_list("tor=maybe").unwrap_err(),
-            "expected true or false"
-        );
+        assert_eq!(parse_list("tors=on").unwrap_err(), errors::one_of(&NAMES));
+        assert_eq!(parse_list("tor=maybe").unwrap_err(), errors::BOOL);
         assert_eq!(
             parse_list("dashboard=off").unwrap_err(),
-            "dashboard is always shown"
+            errors::always_shown("dashboard")
         );
     }
 

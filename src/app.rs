@@ -25,6 +25,7 @@ use crate::bitcoin::rpc::{AnyRpc, RpcError};
 use crate::bitcoin::snapshot::{NodeSnapshot, SnapshotFetcher};
 use crate::bitcoin::types::BlockStats;
 use crate::bitcoin::zmq::AnyFeed;
+use crate::config::errors;
 use crate::config::layout::{GRID_PAGES, Layouts};
 use crate::config::pages::Pages;
 use crate::config::{Config, Setting, Show, Source};
@@ -643,8 +644,7 @@ fn restore_on_panic() {
 /// Raw mode, with the alternate screen when `alternate`, the terminal restored on a panic.
 fn enter(alternate: bool) -> io::Result<()> {
     restore_on_panic();
-    crossterm::terminal::enable_raw_mode()
-        .map_err(|e| io::Error::new(e.kind(), format!("cannot open the terminal: {e}")))?;
+    crossterm::terminal::enable_raw_mode().map_err(|e| errors::cannot_open("the terminal", &e))?;
     if alternate {
         crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
     }

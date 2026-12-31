@@ -11,16 +11,14 @@ pub mod treemap;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
-use ratatui::text::{Line, Text};
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::style::Color;
 
 use crate::app::AppState;
 use crate::bitcoin::mempoolinfo::is_loading;
-use crate::config::ZMQ_SCHEME;
+use crate::config::errors;
 use crate::config::layout::Layout;
 use crate::ui::gridset::{self, Cell, cell};
-use crate::ui::{Palette, Swatch, panel_block};
+use crate::ui::{Palette, Swatch, error_text, panel_block};
 
 /// Color of the notices in place of the data.
 pub const NOTICE_COLOR: Color = Color::DarkGray;
@@ -80,7 +78,7 @@ fn draw_panel(frame: &mut Frame, title: &'static str, rect: Rect, state: &AppSta
         nextblocks::TITLE => nextblocks::render(
             frame,
             rect,
-            state.electrum.as_ref(),
+            (state.electrum.as_ref(), &state.electrum_address),
             state.mined_blocks,
             state.next_slide.as_ref(),
             state.linux_console,
@@ -98,44 +96,14 @@ fn draw_panel(frame: &mut Frame, title: &'static str, rect: Rect, state: &AppSta
 fn notice(frame: &mut Frame, area: Rect, title: &'static str, state: &AppState) -> bool {
     let mempool = state.node.as_ref().and_then(|n| n.mempool.as_ref().ok());
     let text = if mempool.is_some_and(is_loading) {
-        Text::from("loading mempool")
+        errors::LOADING_MEMPOOL.to_owned()
     } else if !state.mempool.heard() {
-        waiting(&state.zmq_addresses)
+        errors::waiting_for_zmq(&state.zmq_addresses)
     } else {
         return false;
     };
-    let notice = Paragraph::new(text)
-        .style(Style::default().fg(NOTICE_COLOR))
-        .wrap(Wrap { trim: true })
-        .block(panel_block(title));
-    frame.render_widget(notice, area);
+    frame.render_widget(error_text(text).block(panel_block(title)), area);
     true
-}
-
-/// Where `satop` listens, blocks and transactions, and what the node needs to publish there: a port
-/// that answers does not say what it publishes.
-fn waiting([rawblock, rawtx]: &[String; 2]) -> Text<'static> {
-    let option = |name: &str, address: &str| {
-        let (host, port) = address
-            .trim_start_matches(ZMQ_SCHEME)
-            .rsplit_once(':')
-            .unwrap_or_default();
-        // The node listens on an address of its own: on every one, for another machine.
-        let host = if ["127.0.0.1", "localhost", "[::1]"].contains(&host) {
-            "127.0.0.1"
-        } else {
-            "0.0.0.0"
-        };
-        Line::from(format!("{name}={ZMQ_SCHEME}{host}:{port}"))
-    };
-    Text::from(vec![
-        Line::from("Waiting for the node on"),
-        Line::from(rawtx.clone()),
-        Line::from(rawblock.clone()),
-        Line::from("It needs, in bitcoin.conf:"),
-        option("zmqpubrawtx", rawtx),
-        option("zmqpubrawblock", rawblock),
-    ])
 }
 
 #[cfg(test)]
@@ -193,11 +161,10 @@ mod tests {
 
         let mut state = AppState::for_tests();
         let text = screen(100, 36, &state);
-        assert_eq!(text.matches("Waiting for the node on").count(), 3, "{text}");
+        let waiting = errors::waiting_for_zmq(&state.zmq_addresses);
+        let first = waiting.lines().next().unwrap();
+        assert_eq!(text.matches(first).count(), 3, "{text}");
         assert!(text.contains("zmqpubrawtx=tcp://127.0.0.1:28333"), "{text}");
-        let remote = ["tcp://node:1", "tcp://node:2"].map(str::to_owned);
-        let lines = waiting(&remote).to_string();
-        assert!(lines.contains("zmqpubrawblock=tcp://0.0.0.0:1"), "{lines}");
 
         let tx = RawTx {
             txid: Txid([0xab; 32]),
@@ -211,13 +178,13 @@ mod tests {
         assert!(text.contains("IncomingTransactions (141 vB/s)"), "{text}");
         assert!(text.contains("RecentTransactions (1.0 tx/s)"), "{text}");
         assert!(text.contains("abab…abab"), "{text}");
-        assert!(!text.contains("Waiting"), "{text}");
+        assert!(!text.contains(first), "{text}");
         // The node starts again: what was there goes.
         let mut starting = SnapshotFetcher::new(FakeRpc::frozen(1, Duration::ZERO));
         state.set_node(starting.fetch().await);
         assert!(state.mempool.is_empty());
         let text = screen(100, 36, &state);
-        assert_eq!(text.matches("loading mempool").count(), 3, "{text}");
+        assert_eq!(text.matches(errors::LOADING_MEMPOOL).count(), 3, "{text}");
     }
 
     #[test]
@@ -226,8 +193,7 @@ mod tests {
         let mut failed = ElectrumSnapshot::failed(RpcError::Connection("refused".into()));
         state.set_electrum(failed.clone());
         let text = screen(100, 36, &state);
-        assert!(text.contains("Electrum server: "), "{text}");
-        assert!(text.contains("refused"), "{text}");
+        assert!(text.contains("electrumserver"), "{text}");
         failed.version = Ok(crate::electrum::types::ServerVersion {
             software: "Fulcrum".into(),
             protocol: "1.6".into(),

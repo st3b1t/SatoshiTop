@@ -12,6 +12,7 @@ use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches, Parser, ValueH
 
 use super::autoplay::Tracks;
 use super::completion::{AutoplayValues, BoolValues, PagesValues, ShowValues};
+use super::errors;
 use super::pages::Changes;
 use super::show::Show;
 use super::{INCOMINGTXHIST_RANGE, OPTIONS};
@@ -232,19 +233,17 @@ pub struct Cli {
 
 /// Checks `--electrumserver` as the file does, with clap's error.
 fn parse_server_arg(value: &str) -> Result<String, String> {
-    super::parse_server(value, "")
-        .map_err(|_| "expected host:port, such as 127.0.0.1:50001".to_owned())
+    super::parse_server(value, "").map_err(|_| errors::host_port(super::DEFAULT_ELECTRUMSERVER))
 }
 
 /// Checks `--zmqpubrawblock` and `--zmqpubrawtx` as the file does, with clap's error.
 fn parse_zmq_arg(value: &str) -> Result<String, String> {
-    super::parse_zmq("", value, "").map_err(|_| super::ZMQ_EXPECTED.to_owned())
+    super::parse_zmq("", value, "").map_err(|_| errors::ZMQ_ADDRESS.to_owned())
 }
 
 /// Checks `--torcontrol` as the file does, with clap's error.
 fn parse_torcontrol_arg(value: &str) -> Result<String, String> {
-    super::parse_torcontrol(value, "")
-        .map_err(|_| "expected host:port, such as 127.0.0.1:9051".to_owned())
+    super::parse_torcontrol(value, "").map_err(|_| errors::host_port(super::DEFAULT_TORCONTROL))
 }
 
 impl Cli {
@@ -324,7 +323,7 @@ mod tests {
         assert_eq!(err.kind(), ErrorKind::ValueValidation);
         assert!(
             err.to_string()
-                .contains("expected a panel or a page: dashboard, cpu, "),
+                .contains(&crate::config::show::parse("guards").unwrap_err()),
             "{err}"
         );
     }
@@ -603,5 +602,15 @@ mod tests {
                 "missing default {default}"
             );
         }
+    }
+
+    #[test]
+    fn the_commit_is_a_short_hash_or_unknown() {
+        let commit = env!("SATOP_COMMIT");
+        assert!(
+            commit == "unknown"
+                || (commit.len() == 7 && commit.bytes().all(|b| b.is_ascii_hexdigit())),
+            "{commit}"
+        );
     }
 }

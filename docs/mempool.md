@@ -37,7 +37,7 @@ To start on the Mempool page, with the page on in `[pages]`:
 satop --show mempool
 ```
 
-With the page off this is an error, and **SatoshiTop** never connects to the ZMQ
+With the page off, **SatoshiTop** never connects to the ZMQ
 channels. The panel of the dashboard with the memory in use is another one,
 `mempoolinfo`.
 
@@ -144,8 +144,7 @@ below are the defaults: the `[layout.mempool]` section turns the panels on or of
   goes out, then a new one appears on the left. The server refreshes its data
   only every few seconds: until then the mined block is left out.
   The title gives how many are shown out of all, such as `(3 of 45)`: a wider
-  panel shows more, up to 6. When the server cannot be reached, its error in
-  red.
+  panel shows more, up to 6.
 - **IncomingTransactions**, below it: the vB per second that entered the
   mempool in the last hour, or in the minutes of `incomingtxhist`: one point a
   minute, each the average of 150 seconds, growing from the right; in the

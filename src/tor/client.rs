@@ -16,7 +16,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::bitcoin::rpc::RpcError;
-use crate::config::Config;
+use crate::config::{Config, errors};
 use crate::tests::tor_fake::FakeTor;
 
 /// Longest reply accepted from tor: a longer one closes the connection.
@@ -56,7 +56,7 @@ impl Reply {
             .into_iter()
             .find(|(k, _)| *k == key)
             .map(|(_, v)| v.strip_prefix('\n').unwrap_or(v))
-            .ok_or_else(|| RpcError::InvalidResponse(format!("{key}: missing from the reply")))
+            .ok_or_else(|| errors::missing_key(key))
     }
 }
 
@@ -106,7 +106,7 @@ impl ReplyReader {
             }
             return Ok(None);
         }
-        let invalid = || RpcError::InvalidResponse(format!("not a reply of tor: {line:?}"));
+        let invalid = || errors::not_of_tor(line);
         let code: u16 = line
             .get(..3)
             .and_then(|c| c.parse().ok())
@@ -136,7 +136,7 @@ impl ReplyReader {
 /// The error of a reply with `code` other than 2xx.
 fn reply_error(code: u16, text: &str) -> RpcError {
     match code {
-        515 => RpcError::Auth(format!("tor refused the cookie: {text}")),
+        515 => errors::tor_refused_the_cookie(text),
         _ => RpcError::Rpc {
             code: i64::from(code),
             message: text.to_owned(),
@@ -186,7 +186,7 @@ pub fn auth_command(protocolinfo: &Reply, cookie: Option<&Path>) -> Result<AuthM
         .lines
         .iter()
         .find_map(|l| l.strip_prefix("AUTH "))
-        .ok_or_else(|| RpcError::InvalidResponse("PROTOCOLINFO without AUTH".into()))?;
+        .ok_or_else(errors::no_auth_line)?;
     let pairs = pairs(auth);
     let get = |key: &str| {
         pairs
@@ -199,19 +199,14 @@ pub fn auth_command(protocolinfo: &Reply, cookie: Option<&Path>) -> Result<AuthM
         return Ok(AuthMethod::Null);
     }
     if !methods.contains(&"COOKIE") {
-        return Err(RpcError::Auth(format!(
-            "tor asks for {}: satop authenticates with the cookie only (CookieAuthentication 1)",
-            methods.join(", ")
-        )));
+        return Err(errors::tor_without_cookie(&methods.join(", ")));
     }
     match cookie
         .map(Path::to_path_buf)
         .or_else(|| get("COOKIEFILE").map(PathBuf::from))
     {
         Some(path) => Ok(AuthMethod::Cookie(path)),
-        None => Err(RpcError::Auth(
-            "tor gives no cookie file: set torcookiefile".into(),
-        )),
+        None => Err(errors::tor_cookie_unknown()),
     }
 }
 
@@ -228,14 +223,8 @@ impl AuthMethod {
         match self {
             Self::Null => Ok("AUTHENTICATE".to_owned()),
             Self::Cookie(path) => {
-                let cookie = std::fs::read(path).map_err(|e| {
-                    let hint = if e.kind() == std::io::ErrorKind::PermissionDenied {
-                        " (add your user to the group of tor: sudo usermod -aG debian-tor $USER)"
-                    } else {
-                        ""
-                    };
-                    RpcError::Auth(format!("cannot read {}: {e}{hint}", path.display()))
-                })?;
+                let cookie = std::fs::read(path)
+                    .map_err(|e| RpcError::Auth(errors::tor_cookie_unreadable(path, &e)))?;
                 Ok(format!("AUTHENTICATE {}", hex(&cookie)))
             }
         }
@@ -286,7 +275,7 @@ impl TcpTor {
         self.send(&[command.to_owned()])
             .await?
             .pop()
-            .unwrap_or_else(|| Err(RpcError::InvalidResponse(format!("{command}: no reply"))))
+            .unwrap_or_else(|| Err(errors::no_reply(command)))
     }
 
     /// The next line from tor, without its `\r\n`.
@@ -298,14 +287,12 @@ impl TcpTor {
                 return Ok(line.trim_end_matches(['\r', '\n']).to_owned());
             }
             if self.buffer.len() > MAX_REPLY {
-                return Err(RpcError::InvalidResponse(format!(
-                    "reply longer than {MAX_REPLY} bytes"
-                )));
+                return Err(errors::tor_too_long("reply", MAX_REPLY));
             }
             let mut chunk = [0u8; 16 * 1024];
             let read = self.stream.read(&mut chunk).await.map_err(io_error)?;
             if read == 0 {
-                return Err(RpcError::Connection("connection closed by tor".into()));
+                return Err(errors::closed_by("tor"));
             }
             self.buffer.extend_from_slice(&chunk[..read]);
         }
@@ -324,9 +311,7 @@ impl TcpTor {
             let line = self.read_line().await?;
             read += line.len();
             if read > MAX_REPLY {
-                return Err(RpcError::InvalidResponse(format!(
-                    "replies longer than {MAX_REPLY} bytes"
-                )));
+                return Err(errors::tor_too_long("replies", MAX_REPLY));
             }
             if let Some(answer) = reader.line(&line)? {
                 answers.push(answer);
@@ -489,8 +474,10 @@ mod tests {
             })
         );
         assert_eq!(
-            replies[1].as_ref().unwrap_err().to_string(),
-            "tor refused the cookie: Authentication failed: Wrong length on authentication cookie."
+            replies[1],
+            Err(errors::tor_refused_the_cookie(
+                "Authentication failed: Wrong length on authentication cookie."
+            ))
         );
         let mut reader = ReplyReader::default();
         assert!(reader.line("HTTP/1.0 501").is_err());
@@ -543,12 +530,7 @@ mod tests {
             Ok(AuthMethod::Null)
         );
         let refused = auth_command(&info("AUTH METHODS=HASHEDPASSWORD"), None).unwrap_err();
-        assert!(
-            refused
-                .to_string()
-                .starts_with("tor asks for HASHEDPASSWORD"),
-            "{refused}"
-        );
+        assert_eq!(refused, errors::tor_without_cookie("HASHEDPASSWORD"));
         assert!(auth_command(&info("AUTH METHODS=COOKIE"), None).is_err());
         assert!(auth_command(&Reply::new(&["OK"]), None).is_err());
     }
@@ -566,7 +548,7 @@ mod tests {
         let missing = AuthMethod::Cookie(dir.path().join("none"))
             .command()
             .unwrap_err();
-        assert!(missing.to_string().starts_with("cannot read "), "{missing}");
+        assert!(matches!(missing, RpcError::Auth(_)), "{missing:?}");
         assert!(missing.is_connection_level());
     }
 

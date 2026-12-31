@@ -102,8 +102,7 @@ named by its title in lowercase without spaces; on the Electrum page, after
 Names are not case sensitive. Any other value stops `satop`
 with an error that lists the valid ones (see [Options](config.md#options)).
 So does a page that is off, a panel of a page that is off, or a panel that is
-off in the layout section of its page. `mempool` is the page: up to version 3.1
-it was the panel of the dashboard, now `mempoolinfo`.
+off in the layout section of its page.
 
 ## Autoplay
 
@@ -260,9 +259,8 @@ characters) and command. A row turns yellow above 20% of CPU and red above
 
 The state of the node: sync status, red while syncing or behind; uptime and
 the day it started; user agent; the relay policy, `minrelaytxfee` and
-`mempoolfullrbf`; on the right, whether the node is pruned. If the node cannot
-be reached, the connection error in red. The title names the chain,
-`NodeInfo (chain: main)`.
+`mempoolfullrbf`; on the right, whether the node is pruned. The title
+names the chain, `NodeInfo (chain: main)`.
 
 ### fees
 

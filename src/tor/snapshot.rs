@@ -20,6 +20,7 @@ use super::status::{
 };
 use super::streams::{Stream, parse_streams};
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors;
 
 /// Everything the Tor panels show. Each field fails on its own, so one failing command only
 /// affects its panel.
@@ -139,7 +140,7 @@ fn numbers(answer: &Answer, a: &str, b: &str) -> Result<(u64, u64), RpcError> {
 
 /// The snapshot from the replies to [`COMMANDS`], in their order; a missing reply fails its field.
 pub fn snapshot(answers: Vec<Answer>) -> TorSnapshot {
-    let missing: Answer = Err(RpcError::InvalidResponse("no reply".into()));
+    let missing: Answer = Err(errors::missing_reply());
     let a = |i: usize| answers.get(i).unwrap_or(&missing);
     let text = |value: &str| Ok(value.to_owned());
     let now = parse_now(a(13));

@@ -17,25 +17,3 @@ pub mod util;
 
 #[cfg(test)]
 mod test_util;
-
-pub const NAME: &str = "SatoshiTop";
-
-/// Crate version, from `Cargo.toml`.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Short hash of the commit `satop` was built from, or `unknown`.
-pub const COMMIT: &str = env!("SATOP_COMMIT");
-
-#[cfg(test)]
-mod version_tests {
-    use super::*;
-
-    #[test]
-    fn commit_is_a_short_hash_or_unknown() {
-        assert!(
-            COMMIT == "unknown"
-                || (COMMIT.len() == 7 && COMMIT.bytes().all(|b| b.is_ascii_hexdigit())),
-            "{COMMIT}"
-        );
-    }
-}

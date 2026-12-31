@@ -8,12 +8,12 @@ pub mod auth;
 pub mod autoplay;
 pub mod cli;
 pub mod completion;
+pub mod errors;
 pub mod file;
 pub mod layout;
 pub mod pages;
 pub mod show;
 
-use std::fmt;
 use std::io::{BufRead, Write};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -22,9 +22,11 @@ use std::time::Duration;
 use serde::{Serialize, Serializer};
 
 use crate::ui::menu::Tab;
+use errors::invalid;
 
 pub use autoplay::Track;
 pub use cli::Cli;
+pub use errors::ConfigError;
 pub use file::FileValues;
 pub use layout::{Layout, Layouts};
 pub use pages::Pages;
@@ -363,7 +365,7 @@ impl Config {
         let conf = if self.file.is_some() {
             self.conf.display().to_string()
         } else {
-            format!("{} (not found)", self.conf.display())
+            errors::conf_not_found(&self.conf)
         };
         let file = Setting {
             option: "conf",
@@ -427,22 +429,14 @@ impl Config {
         let source = self.sources[OPTIONS.iter().position(|&o| o == "show").unwrap_or(0)];
         let from = format!("from {}", source.name());
         if !self.pages.is_on(show.tab) {
-            let mut expected = format!(
-                "the {} page is off in {}",
-                show.tab.name(),
-                self.pages_origin(show.tab)
-            );
-            // The name of the page was the one of a panel of the dashboard.
-            if show.to_string() == layout::OLD_MEMPOOL {
-                expected += &format!("; the panel of the dashboard is {}", layout::MEMPOOL_INFO);
-            }
+            let expected = errors::page_off(show.tab.name(), self.pages_origin(show.tab));
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
         let layout = self.layouts.of(show.tab);
         if let (Some(panel), Some(layout)) = (show.panel, layout)
             && !layout.is_on(panel)
         {
-            let expected = format!("{show} is off in [{}]", layout::section(show.tab));
+            let expected = errors::panel_off(show, &layout::section(show.tab));
             return Err(invalid("show", &show.to_string(), &from, &expected));
         }
         Ok(())
@@ -461,16 +455,6 @@ impl Config {
     /// HTTP timeout, `None` when disabled.
     pub fn rpc_timeout(&self) -> Option<Duration> {
         (self.rpcclienttimeout > 0).then(|| Duration::from_millis(self.rpcclienttimeout))
-    }
-
-    /// Refresh interval of the system panels.
-    pub fn sys_interval(&self) -> Duration {
-        Duration::from_millis(self.intervalsys)
-    }
-
-    /// Refresh interval of the Bitcoin panels.
-    pub fn rpc_interval(&self) -> Duration {
-        Duration::from_millis(self.intervalrpc)
     }
 
     /// Interval between two full redraws of the screen, `None` when disabled.
@@ -548,7 +532,7 @@ pub fn home_dir() -> Result<PathBuf, ConfigError> {
     std::env::var_os("HOME")
         .filter(|h| !h.is_empty())
         .map(PathBuf::from)
-        .ok_or_else(|| ConfigError::new("cannot find the home directory: $HOME is not set"))
+        .ok_or_else(errors::no_home)
 }
 
 /// Reads a boolean flag from an environment variable value: unset, empty, `0`, `false`, `no` and
@@ -583,49 +567,26 @@ pub fn confgen(
     use std::os::unix::fs::PermissionsExt;
 
     let shown = path.display();
-    let io_error =
-        |what: &str, e: std::io::Error| ConfigError::new(format!("{what} '{shown}': {e}"));
 
     if path.exists() {
-        let _ = writeln!(err, "File '{shown}' just exists!");
+        let _ = writeln!(err, "{}", errors::file_exists(path));
         let _ = writeln!(out, "Do you want to overwrite it? [y/n]");
         let _ = out.flush();
         let mut answer = String::new();
         input
             .read_line(&mut answer)
-            .map_err(|e| io_error("Error reading the answer for", e))?;
+            .map_err(|e| errors::confgen(errors::CONFGEN_ANSWER, path, &e))?;
         if answer.trim_end_matches(['\r', '\n']) != "y" {
             return Ok(false);
         }
     }
 
-    std::fs::write(path, EXAMPLE_CONF).map_err(|e| io_error("Error in config generation", e))?;
+    std::fs::write(path, EXAMPLE_CONF)
+        .map_err(|e| errors::confgen(errors::CONFGEN_WRITE, path, &e))?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-        .map_err(|e| io_error("Error in chmod config", e))?;
+        .map_err(|e| errors::confgen(errors::CONFGEN_CHMOD, path, &e))?;
     let _ = writeln!(out, "Config file generated in '{shown}'");
     Ok(true)
-}
-
-/// A configuration problem: unreadable file or invalid value.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigError(String);
-
-impl ConfigError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
-    }
-}
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ConfigError {}
-
-fn invalid(key: &str, value: &str, source: &str, expected: &str) -> ConfigError {
-    ConfigError::new(format!("invalid {key} '{value}' {source}: {expected}"))
 }
 
 /// Parses a port number (1-65535); `source` says where the value comes from.
@@ -634,7 +595,7 @@ pub(crate) fn parse_port(value: &str, source: &str) -> Result<u16, ConfigError> 
         .parse::<u16>()
         .ok()
         .filter(|&p| p > 0)
-        .ok_or_else(|| invalid("rpcport", value, source, "expected a port number (1-65535)"))
+        .ok_or_else(|| invalid("rpcport", value, source, errors::PORT))
 }
 
 /// Parses the address of the Electrum server: see [`parse_address`].
@@ -654,11 +615,8 @@ pub fn parse_zmq(key: &str, value: &str, source: &str) -> Result<String, ConfigE
         .strip_prefix(ZMQ_SCHEME)
         .filter(|address| parse_address(key, address, source, "").is_ok())
         .map(|_| value.to_owned())
-        .ok_or_else(|| invalid(key, value, source, ZMQ_EXPECTED))
+        .ok_or_else(|| invalid(key, value, source, errors::ZMQ_ADDRESS))
 }
-
-/// What the address of a ZMQ channel must be, for the errors.
-pub const ZMQ_EXPECTED: &str = "expected tcp://host:port, such as tcp://127.0.0.1:28332";
 
 /// Parses the address of option `key`: `host:port`, with an IPv6 address between brackets
 /// (`[::1]:50001`) and a port from 1 to 65535; the error shows `example`.
@@ -668,14 +626,7 @@ fn parse_address(
     source: &str,
     example: &str,
 ) -> Result<String, ConfigError> {
-    let error = || {
-        invalid(
-            key,
-            value,
-            source,
-            &format!("expected host:port, such as {example}"),
-        )
-    };
+    let error = || invalid(key, value, source, &errors::host_port(example));
     let (host, port) = value.rsplit_once(':').ok_or_else(error)?;
     let bare = match host.strip_prefix('[') {
         Some(inner) => inner.strip_suffix(']').ok_or_else(error)?,
@@ -695,14 +646,9 @@ fn parse_address(
 
 /// Parses a timeout in milliseconds (0 disables it).
 pub(crate) fn parse_timeout(value: &str, source: &str) -> Result<u64, ConfigError> {
-    value.parse::<u64>().map_err(|_| {
-        invalid(
-            "rpcclienttimeout",
-            value,
-            source,
-            "expected milliseconds (0 for no timeout)",
-        )
-    })
+    value
+        .parse::<u64>()
+        .map_err(|_| invalid("rpcclienttimeout", value, source, errors::TIMEOUT))
 }
 
 /// Parses the minutes the IncomingTransactions panel shows (see [`INCOMINGTXHIST_RANGE`]).
@@ -713,32 +659,22 @@ pub(crate) fn parse_incomingtxhist(value: &str, source: &str) -> Result<u64, Con
         .filter(|n| INCOMINGTXHIST_RANGE.contains(n))
         .ok_or_else(|| {
             let (min, max) = INCOMINGTXHIST_RANGE.into_inner();
-            invalid(
-                "incomingtxhist",
-                value,
-                source,
-                &format!("expected minutes, from {min} to {max}"),
-            )
+            invalid("incomingtxhist", value, source, &errors::minutes(min, max))
         })
 }
 
 /// Parses the interval between two full redraws, in milliseconds (0 for never).
 pub(crate) fn parse_redraw(value: &str, source: &str) -> Result<u64, ConfigError> {
-    value.parse::<u64>().map_err(|_| {
-        invalid(
-            "intervalredraw",
-            value,
-            source,
-            "expected milliseconds (0 to never redraw)",
-        )
-    })
+    value
+        .parse::<u64>()
+        .map_err(|_| invalid("intervalredraw", value, source, errors::REDRAW))
 }
 
 /// Parses the seconds between two tracks of `autoplay` (0 for none chosen).
 pub(crate) fn parse_autoplay_interval(value: &str, source: &str) -> Result<u64, ConfigError> {
     value
         .parse::<u64>()
-        .map_err(|_| invalid("intervalautoplay", value, source, "expected seconds"))
+        .map_err(|_| invalid("intervalautoplay", value, source, errors::SECONDS))
 }
 
 /// Parses the value of `autoplay` (see [`autoplay::parse`]).
@@ -748,14 +684,11 @@ pub(crate) fn parse_autoplay(value: &str, source: &str) -> Result<Vec<Track>, Co
 
 /// Parses the number of iterations before `satop` exits (at least 1).
 pub(crate) fn parse_iterations(value: &str, source: &str) -> Result<u64, ConfigError> {
-    value.parse::<u64>().ok().filter(|&n| n > 0).ok_or_else(|| {
-        invalid(
-            "maxiterations",
-            value,
-            source,
-            "expected a number greater than 0",
-        )
-    })
+    value
+        .parse::<u64>()
+        .ok()
+        .filter(|&n| n > 0)
+        .ok_or_else(|| invalid("maxiterations", value, source, errors::ITERATIONS))
 }
 
 /// Parses a refresh interval in milliseconds (at least 1).
@@ -764,7 +697,7 @@ pub(crate) fn parse_interval(key: &str, value: &str, source: &str) -> Result<u64
         .parse::<u64>()
         .ok()
         .filter(|&ms| ms > 0)
-        .ok_or_else(|| invalid(key, value, source, "expected milliseconds greater than 0"))
+        .ok_or_else(|| invalid(key, value, source, errors::INTERVAL))
 }
 
 /// Parses the value of `show` (see [`show::parse`]).
@@ -777,7 +710,7 @@ pub(crate) fn parse_bool(key: &str, value: &str, source: &str) -> Result<bool, C
     match value.to_ascii_lowercase().as_str() {
         "y" | "yes" | "t" | "true" | "on" | "1" => Ok(true),
         "n" | "no" | "f" | "false" | "off" | "0" => Ok(false),
-        _ => Err(invalid(key, value, source, "expected true or false")),
+        _ => Err(invalid(key, value, source, errors::BOOL)),
     }
 }
 
@@ -951,9 +884,8 @@ mod tests {
         }
         let err = file::parse("zmqpubrawblock = nope\n", Path::new("f")).unwrap_err();
         assert_eq!(
-            err.to_string(),
-            "invalid zmqpubrawblock 'nope' in f: expected tcp://host:port, such as \
-             tcp://127.0.0.1:28332"
+            err,
+            invalid("zmqpubrawblock", "nope", "in f", errors::ZMQ_ADDRESS)
         );
     }
 
@@ -982,8 +914,13 @@ mod tests {
             assert!(parse_server(bad, "x").is_err(), "{bad:?}");
         }
         assert_eq!(
-            parse_server("nope", "in f").unwrap_err().to_string(),
-            "invalid electrumserver 'nope' in f: expected host:port, such as 127.0.0.1:50001"
+            parse_server("nope", "in f"),
+            Err(invalid(
+                "electrumserver",
+                "nope",
+                "in f",
+                &errors::host_port(DEFAULT_ELECTRUMSERVER)
+            ))
         );
     }
 
@@ -1008,8 +945,13 @@ mod tests {
             "[::1]:9151"
         );
         assert_eq!(
-            parse_torcontrol("9051", "in f").unwrap_err().to_string(),
-            "invalid torcontrol '9051' in f: expected host:port, such as 127.0.0.1:9051"
+            parse_torcontrol("9051", "in f"),
+            Err(invalid(
+                "torcontrol",
+                "9051",
+                "in f",
+                &errors::host_port(DEFAULT_TORCONTROL)
+            ))
         );
     }
 
@@ -1112,33 +1054,23 @@ mod tests {
             };
             Config::merge(&cli, Some(&file), home()).check_show()
         };
+        let error =
+            |name: &str, expected: &str| Err(invalid("show", name, "from command line", expected));
+        let off = |page| errors::page_off(page, "[pages]");
+        assert_eq!(check("options", false), error("options", &off("settings")));
         assert_eq!(
-            check("options", false).unwrap_err().to_string(),
-            "invalid show 'options' from command line: the settings page is off in [pages]"
+            check("settings", false),
+            error("settings", &off("settings"))
         );
+        let expected = errors::panel_off("ram", "layout");
         assert_eq!(
-            check("ram", true).unwrap_err().to_string(),
-            "invalid show 'ram' from environment: ram is off in [layout]"
-        );
-        assert_eq!(
-            check("settings", false).unwrap_err().to_string(),
-            "invalid show 'settings' from command line: the settings page is off in [pages]"
+            check("ram", true),
+            Err(invalid("show", "ram", "from environment", &expected))
         );
         // Electrum is off by default, its page and its panels alike.
         for name in ["electrum", "electrum_fees"] {
-            assert_eq!(
-                check(name, false).unwrap_err().to_string(),
-                format!(
-                    "invalid show '{name}' from command line: the electrum page is off in [pages]"
-                )
-            );
+            assert_eq!(check(name, false), error(name, &off("electrum")));
         }
-        // The name a panel of the dashboard had: the error gives the new one.
-        assert_eq!(
-            check("mempool", false).unwrap_err().to_string(),
-            "invalid show 'mempool' from command line: the mempool page is off in [pages]; the \
-             panel of the dashboard is mempoolinfo"
-        );
         for name in ["cpu", "mempoolinfo", "dashboard", "about"] {
             assert!(check(name, false).is_ok(), "{name}");
         }
@@ -1153,11 +1085,8 @@ mod tests {
             };
             Config::merge(&cli, Some(&file), home()).check_show()
         };
-        assert_eq!(
-            check("electrum_peers").unwrap_err().to_string(),
-            "invalid show 'electrum_peers' from command line: electrum_peers is off in \
-             [layout.electrum]"
-        );
+        let expected = errors::panel_off("electrum_peers", "layout.electrum");
+        assert_eq!(check("electrum_peers"), error("electrum_peers", &expected));
         for name in ["electrum", "electrum_fees", "peers"] {
             assert!(check(name).is_ok(), "{name}");
         }
@@ -1262,19 +1191,27 @@ mod tests {
                 show: Some(show::parse(name).unwrap()),
                 ..merged(pages, from_env)
             };
-            config.check_show().unwrap_err().to_string()
+            config.check_show()
+        };
+        let off = |name: &str, page: &str, origin: &str| {
+            Err(invalid(
+                "show",
+                name,
+                "from default",
+                &errors::page_off(page, origin),
+            ))
         };
         assert_eq!(
             show("tor=off", false, "tor_guards"),
-            "invalid show 'tor_guards' from default: the tor page is off in --pages"
+            off("tor_guards", "tor", "--pages")
         );
         assert_eq!(
             show("electrum=off", true, "electrum"),
-            "invalid show 'electrum' from default: the electrum page is off in PAGES"
+            off("electrum", "electrum", "PAGES")
         );
         assert_eq!(
             show("electrum=on", false, "tor"),
-            "invalid show 'tor' from default: the tor page is off in [pages]"
+            off("tor", "tor", "[pages]")
         );
         // Autoplay goes through the pages so turned on.
         let cli = Cli {
@@ -1388,8 +1325,6 @@ mod tests {
     fn durations() {
         let mut config = defaults();
         assert_eq!(config.rpc_timeout(), Some(Duration::from_secs(5)));
-        assert_eq!(config.sys_interval(), Duration::from_secs(3));
-        assert_eq!(config.rpc_interval(), Duration::from_secs(5));
         assert_eq!(config.redraw_interval(), Some(Duration::from_secs(60)));
         config.rpcclienttimeout = 0;
         assert_eq!(config.rpc_timeout(), None);
@@ -1462,7 +1397,7 @@ mod tests {
         assert!(!confgen(&path, &mut &b"n\n"[..], &mut out, &mut err).unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "rpcport=1\n");
         let err = String::from_utf8(err).unwrap();
-        assert_eq!(err, format!("File '{}' just exists!\n", path.display()));
+        assert_eq!(err, errors::file_exists(&path) + "\n");
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "Do you want to overwrite it? [y/n]\n"

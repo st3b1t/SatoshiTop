@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 
 use super::Rng;
 use super::explorer_fake::{self, WalletTx, wallet_tx};
-use super::rpc_fake::{BLOCK_INTERVAL, Clock, START_TIP, block_timestamp, transaction};
+use super::rpc_fake::{
+    BLOCK_INTERVAL, Clock, MEMPOOL_INTERVAL, MEMPOOL_SCALE, START_TIP, block_timestamp, transaction,
+};
 use crate::bitcoin::rpc::RpcError;
 use crate::electrum::client::{Call, Connect, ElectrumBackend, Notification, PROTOCOL_VERSION};
 use crate::electrum::snapshot::HEADERS;
@@ -35,11 +37,6 @@ const FIRST_BLOCK_AGE: u64 = 7 * 60;
 
 /// How long after the simulated Bitcoin node the server gets a new block.
 pub const LAG: Duration = Duration::from_millis(1500);
-
-/// Real time between two states of the simulated mempool.
-const MEMPOOL_INTERVAL: Duration = Duration::from_secs(8);
-/// Range of the simulated mempool, as a multiple of the fixture.
-const MEMPOOL_SCALE: (f64, f64) = (0.3, 1.0);
 
 /// `blockchain.estimatefee` answers in BTC/kvB for 1, 3 and 6 blocks.
 const FEES: [f64; 3] = [0.000_043_8, 0.000_024_4, 0.000_011_2];

@@ -47,7 +47,7 @@ Bitcoin Core has no index of the addresses: an Electrum server has. It is needed
 - **SatoshiTop** connects to it at the first search of an address, not before.
 - Who runs the server sees the addresses looked for, and the connection is not encrypted: use your own, on your machine or network.
 
-Without a server an address shows its type and script alone, with the error in red below.
+Without a server an address shows its type and script alone.
 
 ## Keys
 

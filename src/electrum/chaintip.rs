@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::config::errors;
+
 /// The time of a block, in seconds since the Unix epoch, from its 80-byte header in hexadecimal:
 /// bytes 68 to 71, little endian. `None` when the header is too short or not hexadecimal.
 pub fn header_time(hex: &str) -> Option<u32> {
@@ -39,7 +41,7 @@ impl fmt::Display for Sync {
             Self::InSync => f.write_str("in sync"),
             Self::Behind(n) => write!(f, "{n} block{} behind", plural(n)),
             Self::Ahead(n) => write!(f, "{n} block{} ahead of the node", plural(n)),
-            Self::NoNode => f.write_str("Bitcoin Core not available"),
+            Self::NoNode => f.write_str(errors::NO_NODE),
         }
     }
 }

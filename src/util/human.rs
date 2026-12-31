@@ -10,8 +10,10 @@ const SECS_PER_HOUR: i64 = 3_600;
 const SECS_PER_MIN: i64 = 60;
 /// Target block interval of the Bitcoin network, in seconds.
 const SECS_PER_BLOCK: i64 = 600;
-/// Unit prefixes indexed by exponent; index 0 is a space.
-const PREFIXES: [char; 6] = [' ', 'K', 'M', 'G', 'T', 'P'];
+/// Decimal prefixes of a number, indexed by power of 1000.
+const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
+/// The same for bytes; index 0 is a space.
+const BYTE_PREFIXES: [char; 6] = [' ', 'K', 'M', 'G', 'T', 'P'];
 
 /// Strips every `/` from a node user agent: `/Satoshi:27.0.0/` → `Satoshi:27.0.0`.
 pub fn human_subver(subver: &str) -> String {
@@ -21,7 +23,6 @@ pub fn human_subver(subver: &str) -> String {
 /// Formats a large number with decimal prefixes and two decimals: `52350439455487.47` → `52.35T`.
 /// Below 1000 the number has no prefix.
 pub fn human_count(value: f64) -> String {
-    const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
     let mut value = value;
     let mut i = 0;
     while value.abs() >= 1000.0 && i < PREFIXES.len() - 1 {
@@ -34,7 +35,6 @@ pub fn human_count(value: f64) -> String {
 /// Formats a number in four characters at most, with decimal prefixes and a decimal only below 10:
 /// `850`, `1.2k`, `35k`, `1.1M`.
 pub fn human_short(value: u64) -> String {
-    const PREFIXES: [&str; 7] = ["", "k", "M", "G", "T", "P", "E"];
     let mut scaled = value as f64;
     let mut i = 0;
     // What would round to 1000 takes the next prefix.
@@ -48,29 +48,18 @@ pub fn human_short(value: u64) -> String {
 
 /// Formats a byte count with decimal prefixes (powers of 1000): `1.5KB`, `123.5MB`.
 pub fn human_bytes(bytes: f64) -> String {
-    format_bytes(bytes, false)
-}
-
-/// Formats a byte count with binary prefixes (powers of 1024): `1.5KiB`, `117.7MiB`.
-pub fn human_bytes_binary(bytes: f64) -> String {
-    format_bytes(bytes, true)
-}
-
-fn format_bytes(bytes: f64, binary: bool) -> String {
     if bytes == 0.0 {
         return "0.00 B".to_owned();
     }
-    let base: f64 = if binary { 1024.0 } else { 1000.0 };
-    let exp = (bytes.ln() / base.ln()).floor();
-    let value = bytes / base.powf(exp);
+    let exp = (bytes.ln() / 1000_f64.ln()).floor();
+    let value = bytes / 1000_f64.powf(exp);
     // No prefix outside the table.
     let prefix = usize::try_from(exp as i64)
         .ok()
-        .and_then(|i| PREFIXES.get(i))
+        .and_then(|i| BYTE_PREFIXES.get(i))
         .map(char::to_string)
         .unwrap_or_default();
-    let infix = if binary && exp != 0.0 { "i" } else { "" };
-    format!("{value:.1}{prefix}{infix}B")
+    format!("{value:.1}{prefix}B")
 }
 
 /// Formats a duration in seconds as `1D 2h 3m 4s` (or `1day 2hour 3min 4sec` when `long`). Zero or
@@ -276,40 +265,9 @@ mod tests {
     }
 
     #[test]
-    fn human_bytes_binary_formats() {
-        let cases = [
-            (0.0, "0.00 B"),
-            (1.0, "1.0 B"),
-            (1000.0, "1000.0 B"),
-            (1023.0, "1023.0 B"),
-            (1024.0, "1.0KiB"),
-            (1500.0, "1.5KiB"),
-            (999_949.0, "976.5KiB"),
-            (1e6, "976.6KiB"),
-            (1_048_576.0, "1.0MiB"),
-            (123_456_789.0, "117.7MiB"),
-            (1e9, "953.7MiB"),
-            (2e9, "1.9GiB"),
-            (5.5e12, "5.0TiB"),
-            (1e15, "909.5TiB"),
-            (3.3e15, "2.9PiB"),
-            (1e18, "888.2PiB"),
-            (0.5, "512.0iB"),
-        ];
-        for (bytes, expected) in cases {
-            assert_eq!(
-                human_bytes_binary(bytes),
-                expected,
-                "human_bytes_binary({bytes})"
-            );
-        }
-    }
-
-    #[test]
     fn human_bytes_rounds_exact_ties_to_even() {
         // Exact ties round to even.
         assert_eq!(human_bytes(1250.0), "1.2KB");
-        assert_eq!(human_bytes_binary(1280.0), "1.2KiB");
     }
 
     #[test]

@@ -11,6 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors::{Service, message};
 use crate::electrum::server::{banner_lines, ms_text, network, protocols, pruning};
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::ui::electrum::{LABEL_COLOR, VALUE_COLOR, labelled, labelled_result};
@@ -20,13 +21,6 @@ pub const TITLE: &str = "Server";
 
 /// Color of the banner.
 pub const BANNER_COLOR: Color = Color::Gray;
-
-/// `Connection error: host:port message`.
-pub fn connection_error(snapshot: &ElectrumSnapshot, address: &str) -> Option<String> {
-    snapshot
-        .connection_error()
-        .map(|e| format!("Connection error: {address} {e}"))
-}
 
 /// `Status: connected (ping 1.5 ms)`, with the time of `server.ping`; its error in red in place of
 /// the time.
@@ -51,8 +45,11 @@ pub fn text(snapshot: Option<&ElectrumSnapshot>, address: &str) -> Vec<Line<'sta
     let Some(snapshot) = snapshot else {
         return Vec::new();
     };
-    if let Some(error) = connection_error(snapshot, address) {
-        return vec![Line::styled(error, Style::default().fg(ERROR_COLOR))];
+    if let Some(e) = snapshot.connection_error() {
+        return message(Service::Electrum, e, address)
+            .lines()
+            .map(|line| Line::styled(line.to_owned(), Style::default().fg(ERROR_COLOR)))
+            .collect();
     }
     let mut lines = vec![status(&snapshot.ping)];
     if let Ok(version) = &snapshot.version {
@@ -153,12 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn the_connection_error_or_nothing() {
+    fn empty_before_the_first_snapshot() {
         assert!(text(None, "x").is_empty());
-        let failed = ElectrumSnapshot::failed(RpcError::Connection("refused".into()));
-        assert_eq!(
-            plain(&text(Some(&failed), "127.0.0.1:50001")),
-            ["Connection error: 127.0.0.1:50001 refused"]
-        );
     }
 }

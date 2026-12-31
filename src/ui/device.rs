@@ -17,6 +17,8 @@ use ratatui::backend::{Backend, ClearType, CrosstermBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Position, Size};
 
+use crate::config::errors;
+
 /// Size used when a terminal does not report one (a serial line reports 0x0).
 pub const FALLBACK_SIZE: (u16, u16) = (80, 24);
 
@@ -34,20 +36,13 @@ pub struct Tty {
 /// group may write to a console but not read it. Anything but a terminal device is refused before
 /// it is opened, so a file is never written.
 pub fn open_tty(path: &Path) -> io::Result<Tty> {
-    let not_a_terminal = || {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{} is not a terminal device", path.display()),
-        )
-    };
-    let with_path =
-        |e: io::Error| io::Error::new(e.kind(), format!("cannot open {}: {e}", path.display()));
+    let with_path = |e: io::Error| errors::cannot_open(path.display(), &e);
     if !std::fs::metadata(path)
         .map_err(with_path)?
         .file_type()
         .is_char_device()
     {
-        return Err(not_a_terminal());
+        return Err(errors::not_a_terminal(path));
     }
     let (file, readable) = match OpenOptions::new().read(true).write(true).open(path) {
         Ok(file) => (file, true),
@@ -60,7 +55,7 @@ pub fn open_tty(path: &Path) -> io::Result<Tty> {
         ),
     };
     if !rustix::termios::isatty(&file) {
-        return Err(not_a_terminal());
+        return Err(errors::not_a_terminal(path));
     }
     Ok(Tty { file, readable })
 }
@@ -180,19 +175,13 @@ mod tests {
         let dir = crate::test_util::TempDir::new("tty");
         let file = dir.file("notes", "keep me");
         let error = open_tty(&file).unwrap_err();
-        assert!(
-            error.to_string().ends_with("is not a terminal device"),
-            "{error}"
-        );
+        assert_eq!(error.to_string(), errors::not_a_terminal(&file).to_string());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "keep me");
         // A device that is not a terminal.
         let error = open_tty(Path::new("/dev/null")).unwrap_err();
-        assert!(
-            error.to_string().ends_with("is not a terminal device"),
-            "{error}"
-        );
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
         let error = open_tty(&dir.path().join("missing")).unwrap_err();
-        assert!(error.to_string().starts_with("cannot open "), "{error}");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 
     #[test]

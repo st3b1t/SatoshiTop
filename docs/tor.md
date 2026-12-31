@@ -41,8 +41,8 @@ torcookiefile = /run/tor/control.authcookie
 The same values can be given with `--torcontrol` and `--torcookiefile`, or
 `TORCONTROL` and `TORCOOKIEFILE` (see [Options](config.md#options)).
 
-- Only the cookie works: a control port with a password
-  (`HashedControlPassword`) gives an error on the page.
+- Only the cookie works, not a control port with a password
+  (`HashedControlPassword`).
 - The connection stays open; the values are read again every `intervalrpc`,
   each request waiting up to `rpcclienttimeout`. When it drops, **SatoshiTop** opens
   it again at the next refresh.
@@ -50,11 +50,7 @@ The same values can be given with `--torcontrol` and `--torcookiefile`, or
 
 ## Panels
 
-Six panels. Before the first answer of Tor they are empty; when Tor cannot
-be reached, Status shows the error in red, such as
-`Connection error: 127.0.0.1:9051 Connection refused`, and the others stay
-empty until it answers again. A value Tor does not give shows its error in
-red, the others stay. The places below are the defaults: the `[layout.tor]`
+Six panels, empty until Tor answers. The places below are the defaults: the `[layout.tor]`
 section turns the panels on or off and moves them (see [Layouts](config.md#layouts)).
 
 - **Status**, top left, with the `Nickname` of the torrc in the title: the

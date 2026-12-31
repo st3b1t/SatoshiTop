@@ -13,6 +13,7 @@ use super::client::{Call, Connect, ElectrumBackend, Notification, parse};
 use super::types::{Features, FeeBin, Header, MempoolInfo, Peer, ServerVersion};
 use crate::bitcoin::rpc::RpcError;
 use crate::bitcoin::snapshot::{FEE_TARGETS, unix_now};
+use crate::config::errors;
 
 /// The method of the subscription to the chain tip, and of its notifications.
 pub const HEADERS: &str = "blockchain.headers.subscribe";
@@ -222,7 +223,7 @@ fn next<T: DeserializeOwned>(
 ) -> Result<T, RpcError> {
     let value = results
         .next()
-        .unwrap_or_else(|| Err(RpcError::InvalidResponse(format!("{method}: no answer"))))?;
+        .unwrap_or_else(|| Err(errors::no_answer(method)))?;
     parse(method, value)
 }
 

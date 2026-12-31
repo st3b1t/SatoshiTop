@@ -3,6 +3,7 @@
 
 use super::client::Answer;
 use crate::bitcoin::rpc::RpcError;
+use crate::config::errors;
 use crate::util::human::days_from_civil;
 
 /// The consensus tor uses, in seconds from the time of tor: `age` since it was made, and how long
@@ -56,7 +57,7 @@ pub fn parse_time(text: &str) -> Option<i64> {
 pub fn parse_now(answer: &Answer) -> Result<i64, RpcError> {
     let reply = answer.as_ref().map_err(Clone::clone)?;
     let value = reply.value("current-time/utc")?;
-    parse_time(value).ok_or_else(|| RpcError::InvalidResponse(format!("current-time/utc: {value}")))
+    parse_time(value).ok_or_else(|| errors::unexpected("current-time/utc", value))
 }
 
 /// The consensus from the reply to `GETINFO consensus/valid-after consensus/fresh-until
@@ -73,7 +74,7 @@ pub fn parse_consensus(
     };
     let time = |key: &str| -> Result<i64, RpcError> {
         let value = reply.value(key)?;
-        parse_time(value).ok_or_else(|| RpcError::InvalidResponse(format!("{key}: {value}")))
+        parse_time(value).ok_or_else(|| errors::unexpected(key, value))
     };
     let now = now.clone()?;
     Ok(Some(Consensus {

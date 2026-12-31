@@ -3,9 +3,11 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
+use super::Failure;
 use super::lookup::{Answer, Found, Request, TxRow};
 use super::query::{BlockRef, Query, parse};
 use crate::bitcoin::types::BlockStats;
+use crate::config::errors;
 
 /// Longest text of the field: more than a hash or any address.
 const MAX_INPUT: usize = 100;
@@ -17,7 +19,7 @@ pub enum Shown {
     #[default]
     Latest,
     Found(Box<Found>),
-    Failed(String),
+    Failed(Failure),
 }
 
 /// A result, with the row chosen in it.
@@ -215,7 +217,7 @@ impl ExplorerState {
         let query = if search {
             let Some(query) = parse(&self.input) else {
                 self.searching = false;
-                self.show(Shown::Failed("not a height, a hash or an address".into()));
+                self.show(Shown::Failed(errors::NOT_A_QUERY.into()));
                 return None;
             };
             query
@@ -264,7 +266,7 @@ impl ExplorerState {
                 let edited = self.edited.then(|| self.input.clone());
                 self.show(match result {
                     Ok(found) => Shown::Found(found),
-                    Err(message) => Shown::Failed(message),
+                    Err(failure) => Shown::Failed(failure),
                 });
                 if let Some(n) = self.output {
                     self.view.choose_output(n);
@@ -485,8 +487,8 @@ mod tests {
         write(&mut state, &format!("{txid}:{}", last + 1));
         let request = state.submit(&[]);
         answer(&mut state, request).await;
-        let message = format!("no output {}: the transaction has {}", last + 1, last + 1);
-        assert_eq!(state.view.shown, Shown::Failed(message));
+        let message = errors::no_output(last as u32 + 1, last + 1);
+        assert_eq!(state.view.shown, Shown::Failed(message.into()));
     }
 
     #[tokio::test]

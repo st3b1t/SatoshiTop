@@ -6,18 +6,20 @@ use malevich::Plot;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::widgets::Paragraph;
 
+use crate::config::errors::Service;
 use crate::electrum::snapshot::ElectrumSnapshot;
 use crate::electrum::types::FeeBin;
 use crate::mempool::projected::{
     BLOCK_VSIZE, NextSlide, block_count, next_blocks, next_blocks_frame, rate, wait, without_blocks,
 };
 use crate::ui::bitcoin::blocks::{STYLE, newest_color, newest_text_color};
+use crate::ui::connection;
 use crate::ui::electrum::field;
 use crate::ui::mempool::NOTICE_COLOR;
+use crate::ui::panel_block;
 use crate::ui::widgets::columns::{Column, Layout, shifted_column_plot};
-use crate::ui::{ERROR_COLOR, panel_block};
 
 pub const TITLE: &str = "NextBlocks";
 
@@ -74,7 +76,7 @@ fn next_blocks_plot(
 pub fn render(
     frame: &mut Frame,
     area: Rect,
-    snapshot: Option<&ElectrumSnapshot>,
+    (snapshot, address): (Option<&ElectrumSnapshot>, &str),
     mined_blocks: u64,
     slide: Option<&NextSlide>,
     linux_console: bool,
@@ -85,12 +87,7 @@ pub fn render(
     };
     // The data are those of the Electrum server, which no other panel of the page names.
     if let Some(error) = snapshot.connection_error() {
-        let error = Paragraph::new(format!("Electrum server: {error}"))
-            .style(Style::default().fg(ERROR_COLOR))
-            .wrap(Wrap { trim: true })
-            .block(panel_block(TITLE));
-        frame.render_widget(error, area);
-        return;
+        return connection::render(frame, area, TITLE, (Service::Electrum, error, address));
     }
     let Some(histogram) = field(frame, area, TITLE, &snapshot.histogram) else {
         return;

@@ -9,7 +9,7 @@ use ratatui::widgets::Paragraph;
 use crate::bitcoin::fees::fee_columns;
 use crate::bitcoin::snapshot::NodeSnapshot;
 use crate::ui::widgets::columns::{Column, ColumnStyle, Layout, column_plot};
-use crate::ui::{ERROR_COLOR, Palette, Swatch, panel_block};
+use crate::ui::{Palette, Swatch, error_text, panel_block};
 
 /// Title before the first data; then [`DATA_TITLE`].
 pub const TITLE: &str = "Fees";
@@ -75,9 +75,7 @@ pub fn render(frame: &mut Frame, area: Rect, snapshot: Option<&NodeSnapshot>) {
     let fees = match &snapshot.fees {
         Ok(fees) => fees,
         Err(e) => {
-            let error = Paragraph::new(e.to_string())
-                .style(Style::default().fg(ERROR_COLOR))
-                .block(panel_block(TITLE));
+            let error = error_text(e.to_string()).block(panel_block(TITLE));
             frame.render_widget(error, area);
             return;
         }

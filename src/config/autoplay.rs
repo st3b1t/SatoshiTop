@@ -7,6 +7,7 @@ use std::fmt;
 
 use serde::Serializer;
 
+use super::errors;
 use super::show::{self, Show};
 
 /// Seconds of a track without its own, when `intervalautoplay` is not set.
@@ -36,7 +37,7 @@ pub fn parse(value: &str) -> Result<Vec<Track>, String> {
                     s.parse::<u64>()
                         .ok()
                         .filter(|&n| n > 0)
-                        .ok_or_else(|| format!("expected seconds greater than 0 after {name}:"))
+                        .ok_or_else(|| errors::seconds_after(name))
                 })
                 .transpose()?;
             Ok(Track {
@@ -98,14 +99,13 @@ mod tests {
 
     #[test]
     fn wrong_names_and_seconds_are_errors() {
-        assert!(
-            parse("mempol")
-                .unwrap_err()
-                .starts_with("expected a panel or a page")
+        assert_eq!(
+            parse("mempol").unwrap_err(),
+            show::parse("mempol").unwrap_err()
         );
         assert_eq!(
             parse("mempool:0").unwrap_err(),
-            "expected seconds greater than 0 after mempool:"
+            errors::seconds_after("mempool")
         );
         for value in [
             "",

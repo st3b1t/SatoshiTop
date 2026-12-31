@@ -108,6 +108,9 @@ mod tests {
     fn without_the_node() {
         let lines = plain(&text(&tip(978_655), None, 0));
         assert_eq!(lines[1], "Bitcoin Core: unknown");
-        assert_eq!(lines[2], "State: Bitcoin Core not available");
+        assert_eq!(
+            lines[2],
+            format!("State: {}", crate::config::errors::NO_NODE)
+        );
     }
 }

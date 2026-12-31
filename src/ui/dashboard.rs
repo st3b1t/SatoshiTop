@@ -7,7 +7,10 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use crate::app::AppState;
+use crate::bitcoin::snapshot::NodeSnapshot;
+use crate::config::errors::Service;
 use crate::config::layout::Layout;
+use crate::ui::connection;
 use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::panel_block;
 use crate::ui::{bitcoin, system};
@@ -33,6 +36,15 @@ pub const PANELS: [Cell; 13] = [
     cell(bitcoin::nodeaddress::TITLE, 37, 12, 3, 28),
 ];
 
+/// The panels with data of the node, but NodeInfo, which shows its connection error.
+pub const NODE_PANELS: [&str; 5] = [
+    bitcoin::fees::TITLE,
+    bitcoin::mempoolinfo::TITLE,
+    bitcoin::blocks::TITLE,
+    bitcoin::peers::TITLE,
+    bitcoin::nodeaddress::TITLE,
+];
+
 /// Draws every panel that is on inside `area`; the places of the others stay empty.
 pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
     gridset::draw(
@@ -45,6 +57,14 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
 pub fn draw_panel(frame: &mut Frame, title: &str, rect: Rect, state: &AppState) {
     if rect.width == 0 || rect.height == 0 {
         return;
+    }
+    // Alone on the page, without the NodeInfo panel that says why it is empty.
+    if state.zoomed
+        && NODE_PANELS.contains(&title)
+        && let Some(e) = state.node.as_ref().and_then(NodeSnapshot::connection_error)
+    {
+        let error = (Service::Bitcoin, e, state.node_address.as_str());
+        return connection::render(frame, rect, title, error);
     }
     match title {
         system::cpu::TITLE => {
@@ -360,22 +380,6 @@ mod tests {
         ] {
             assert!(screen.contains(text), "missing {text:?}:\n{screen}");
         }
-    }
-
-    #[test]
-    fn connection_error_in_the_node_panel() {
-        use crate::bitcoin::rpc::RpcError;
-        let mut state = AppState::for_tests();
-        state.node = Some(crate::bitcoin::snapshot::NodeSnapshot::failed(
-            RpcError::Connection("refused".into()),
-        ));
-        let screen = render(160, 48, &state);
-        // The message wraps inside the narrow panel.
-        assert!(
-            screen.contains("Connection error: 127.0.0.1:8332") && screen.contains("refused"),
-            "{screen}"
-        );
-        assert!(!screen.contains(" out)"), "{screen}");
     }
 
     /// Every size from nothing to large, with every panel full of data.

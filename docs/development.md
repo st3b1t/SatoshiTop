@@ -62,7 +62,7 @@ SysSource / RpcBackend  →  AppState  →  ui::<source>::*::render  →  termin
 |---|---|
 | `src/main.rs` | the `satop` binary: options, `--completion`, `--dev-colors`, `--confgen`, `--verbose`, then `app::run` |
 | `src/app.rs` | `AppState`, the refresh cadences and the event loop (one tokio `select!` on keys, timers and RPC results) |
-| `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, `--show` (`show.rs`), bash completion (`completion.rs`) |
+| `src/config/` | command line (clap), `~/.satoprc`, merge and validation, RPC credentials, the words of every error (`errors.rs`), `--show` (`show.rs`), bash completion (`completion.rs`) |
 | `src/system/` | `SysSource` trait, the real source (sysinfo), `SysHistory` (the last 61 samples) |
 | `src/bitcoin/` | `RpcBackend` trait and HTTP client, `TxFeed` trait and ZMQ client (`zmq.rs`), RPC types, `NodeSnapshot`; one file per panel with its pure logic (`fees.rs`, `blocks.rs`, …) |
 | `src/electrum/` | the same for the Electrum page: `ElectrumBackend` trait and TCP client (protocol 1.6), types, `ElectrumSnapshot` and `ElectrumFetcher`, the pure logic of its panels |
