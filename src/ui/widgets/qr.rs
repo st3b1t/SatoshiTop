@@ -3,9 +3,13 @@
 
 use qrcodegen::{QrCode, QrCodeEcc};
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
-use ratatui::widgets::Widget;
+use ratatui::layout::{Constraint, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Clear, Paragraph, Widget};
+
+use crate::config::errors;
+use crate::ui::{ERROR_COLOR, panel_block};
 
 /// Light modules around the code, on every side. The standard asks for four; two are enough for
 /// phone cameras and save rows.
@@ -120,6 +124,95 @@ impl Widget for WideQr<'_> {
     }
 }
 
+/// The only button of a [`QrModal`], so always the chosen one.
+const CANCEL: &str = "[ Cancel ]";
+
+/// A QR code in a window of its own, in the middle of its area and above what is there, with a
+/// button to close it. Where the code does not fit, the size it needs is in its place.
+///
+/// It only draws: whether it is open, and the keys that close it, are of the page that shows it.
+pub struct QrModal<'a> {
+    /// On the border: what the code shows.
+    pub title: &'a str,
+    /// What the code holds.
+    pub code: &'a str,
+    /// Written below the code where there is room, to compare it with the one read; may be empty.
+    pub text: &'a str,
+    /// Draws a [`WideQr`], for the Linux console.
+    pub wide: bool,
+}
+
+impl Widget for QrModal<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let Some(matrix) = Matrix::encode(self.code) else {
+            return;
+        };
+        let (width, height) = if self.wide {
+            matrix.wide_size()
+        } else {
+            matrix.size(MARGIN)
+        };
+        // Around the code: the border, and the row of the button.
+        let (columns, rows) = (width + 2, height + 3);
+        let fits = area.width >= columns && area.height >= rows;
+        let mut text = Vec::new();
+        if !fits {
+            // The size of the whole terminal, with what is around the area.
+            let screen = (buf.area.width, buf.area.height);
+            let around = (screen.0 - area.width, screen.1 - area.height);
+            let min = (columns + around.0, rows + around.1);
+            text = errors::code_too_big(screen, min).to_vec();
+        } else if let below = text_lines(self.text, width - 2)
+            && usize::from(area.height - rows) >= below.len()
+        {
+            text = below;
+        }
+        let code_height = if fits { height } else { 0 };
+        let place = area.centered(
+            Constraint::Length(columns),
+            Constraint::Length(code_height + text.len() as u16 + 3),
+        );
+        let block = panel_block(self.title);
+        let inner = block.inner(place);
+        Clear.render(place, buf);
+        block.render(place, buf);
+        if fits && self.wide {
+            WideQr(&matrix).render(inner, buf);
+        } else if fits {
+            let (matrix, margin) = (&matrix, MARGIN);
+            Qr { matrix, margin }.render(inner, buf);
+        }
+        let below = Rect {
+            y: inner.y + code_height,
+            height: inner.height - code_height,
+            ..inner
+        };
+        let color = if fits { Color::Reset } else { ERROR_COLOR };
+        Paragraph::new(text.join("\n"))
+            .style(Style::default().fg(color))
+            .centered()
+            .render(below, buf);
+        let button = Span::styled(CANCEL, Style::default().add_modifier(Modifier::REVERSED));
+        let last = Rect {
+            y: inner.bottom().saturating_sub(1),
+            height: inner.height.min(1),
+            ..inner
+        };
+        Line::from(button).centered().render(last, buf);
+    }
+}
+
+/// `text` in the fewest lines of at most `width` characters, as long as each other.
+fn text_lines(text: &str, width: u16) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let lines = chars.len().div_ceil(usize::from(width.max(1))).max(1);
+    let side = chars.len().div_ceil(lines).max(1);
+    chars
+        .chunks(side)
+        .map(|line| line.iter().collect())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +290,45 @@ mod tests {
             let dark = inside && matrix.dark(x / 2 - 1, y - 1);
             assert_eq!(buf[(x, y)].bg, if dark { DARK } else { LIGHT }, "{x},{y}");
         }
+    }
+
+    #[test]
+    fn a_window_with_the_text_where_there_is_room() {
+        let window = |width, height, text, wide| {
+            // Below a row that is not of its area, as the menu.
+            let screen = Rect::new(0, 0, width, height);
+            let mut buf = Buffer::empty(screen);
+            let area = Rect::new(0, 1, width, height.saturating_sub(1)).intersection(screen);
+            let (title, code) = ("Name", "HELLO");
+            QrModal {
+                title,
+                code,
+                text,
+                wide,
+            }
+            .render(area, &mut buf);
+            let symbols: String = buf.content.iter().map(|c| c.symbol()).collect();
+            symbols
+        };
+        // The code takes 25x13: with the border, the button and the row above, 27x17.
+        for text in ["", "perché"] {
+            let shown = window(27, 18, text, false);
+            for part in ["┌Name─", "▀", text, CANCEL] {
+                assert!(shown.contains(part), "{part}: {shown}");
+            }
+        }
+        let shown = window(27, 17, "perché", false);
+        assert!(shown.contains("▀") && !shown.contains("perché"), "{shown}");
+        let shown = window(40, 16, "perché", false);
+        assert!(shown.contains("40x16 (min 27x17)"), "{shown}");
+        assert!(shown.contains(CANCEL) && !shown.contains("▀"), "{shown}");
+        for (width, height) in crate::test_util::sizes() {
+            for (text, wide) in [("", true), ("perché", false)] {
+                window(width, height, text, wide);
+            }
+        }
+        // Characters, not bytes, in lines as long as each other.
+        assert_eq!(text_lines("èèèèè", 4), ["èèè", "èè"]);
     }
 
     #[test]

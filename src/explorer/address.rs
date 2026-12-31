@@ -73,6 +73,43 @@ pub fn kind(script: &str) -> &'static str {
     }
 }
 
+/// The instructions of an output script that has an address, each opcode and each data pushed, in
+/// hexadecimal, on its own: `OP_0`, `OP_PUSHBYTES_20`, `751e76e8…`. The rest is left as it is from the
+/// first byte no such script has.
+pub fn instructions(script: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut rest = script;
+    while let Some((byte, after)) = rest.split_at_checked(2) {
+        let Ok(byte) = u8::from_str_radix(byte, 16) else {
+            break;
+        };
+        let name = match byte {
+            0 => "OP_0".to_owned(),
+            1..=75 => {
+                let Some((data, after)) = after.split_at_checked(2 * usize::from(byte)) else {
+                    break;
+                };
+                parts.extend([format!("OP_PUSHBYTES_{byte}"), data.to_owned()]);
+                rest = after;
+                continue;
+            }
+            0x51..=0x60 => format!("OP_{}", byte - 0x50),
+            0x76 => "OP_DUP".to_owned(),
+            0x87 => "OP_EQUAL".to_owned(),
+            0x88 => "OP_EQUALVERIFY".to_owned(),
+            0xa9 => "OP_HASH160".to_owned(),
+            0xac => "OP_CHECKSIG".to_owned(),
+            _ => break,
+        };
+        parts.push(name);
+        rest = after;
+    }
+    if !rest.is_empty() {
+        parts.push(rest.to_owned());
+    }
+    parts
+}
+
 /// The hash the Electrum server knows an output script by: its SHA-256, the last byte first.
 /// `None` if `script` is not hexadecimal.
 pub fn script_hash(script: &str) -> Option<String> {
@@ -181,6 +218,9 @@ pub async fn find<C: Connect + Sync>(
     };
     let hash = script_hash(&script).ok_or(errors::INVALID_SCRIPT)?;
     let (balance, history) = server.funds(&hash).await;
+    // Fulcrum answers so beyond its own limit: an address with funds has a history.
+    let funded = |b: &Balance| (b.confirmed, b.unconfirmed) != (0, 0);
+    let hidden = history.as_ref().is_ok_and(Vec::is_empty) && balance.as_ref().is_ok_and(funded);
     Ok(Address {
         address: valid.address.unwrap_or_else(|| address.to_owned()),
         script,
@@ -190,7 +230,14 @@ pub async fn find<C: Connect + Sync>(
                 history.reverse();
                 history
             })
-            .map_err(server_error),
+            .map_err(server_error)
+            .and_then(|history| {
+                if hidden {
+                    Err(errors::HISTORY_TOO_LONG.into())
+                } else {
+                    Ok(history)
+                }
+            }),
     })
 }
 
@@ -214,6 +261,33 @@ mod tests {
         );
         assert_eq!(kind(script), "P2PKH, legacy");
         assert_eq!((script_hash("7"), script_hash("zz")), (None, None));
+    }
+
+    #[test]
+    fn the_instructions_of_every_script_with_an_address() {
+        let (hash, key) = ("ab".repeat(20), "cd".repeat(32));
+        for (script, expected) in [
+            (
+                format!("76a914{hash}88ac"),
+                format!("OP_DUP OP_HASH160 OP_PUSHBYTES_20 {hash} OP_EQUALVERIFY OP_CHECKSIG"),
+            ),
+            (
+                format!("a914{hash}87"),
+                format!("OP_HASH160 OP_PUSHBYTES_20 {hash} OP_EQUAL"),
+            ),
+            (
+                format!("0014{hash}"),
+                format!("OP_0 OP_PUSHBYTES_20 {hash}"),
+            ),
+            (format!("0020{key}"), format!("OP_0 OP_PUSHBYTES_32 {key}")),
+            (format!("5120{key}"), format!("OP_1 OP_PUSHBYTES_32 {key}")),
+            // The last version, then what no address has: a cut push and another opcode.
+            ("60024e73".into(), "OP_16 OP_PUSHBYTES_2 4e73".into()),
+            ("5120cdcd".into(), "OP_1 20cdcd".into()),
+            ("00ff00".into(), "OP_0 ff00".into()),
+        ] {
+            assert_eq!(instructions(&script).join(" "), expected);
+        }
     }
 
     /// A server that answers the balance, then `history`; each connection answers `calls` times.
@@ -297,9 +371,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_history_too_long_leaves_the_balance() {
-        let error = errors::message_too_long(5);
-        let found = search(&server(Err(error), 9)).await;
-        assert_eq!(found.balance.unwrap().confirmed, 5);
-        assert_eq!(found.history.unwrap_err(), errors::HISTORY_TOO_LONG.into());
+        // Beyond our limit, then beyond the one of the server, which gives an empty one.
+        for history in [Err(errors::message_too_long(5)), Ok(json!([]))] {
+            let found = search(&server(history, 9)).await;
+            assert_eq!(found.balance.unwrap().confirmed, 5);
+            assert_eq!(found.history.unwrap_err(), errors::HISTORY_TOO_LONG.into());
+        }
     }
 }

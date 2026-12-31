@@ -20,9 +20,12 @@ use crate::app::AppState;
 use crate::config::errors::{NOT_IN_CHAIN, Service, message};
 use crate::config::layout::Layout;
 use crate::explorer::Failure;
+use crate::explorer::lookup::Found;
+use crate::explorer::state::View;
 use crate::ui::gridset::{self, Cell, cell};
 use crate::ui::mempool::recent_tx::rate;
 use crate::ui::mempool::treemap::rate_color;
+use crate::ui::widgets::qr::QrModal;
 use crate::ui::{ERROR_COLOR, Palette, Swatch, menu, panel_block};
 use crate::util::human::{human_ago, human_datetime};
 
@@ -39,18 +42,25 @@ pub const CELLS: [Cell; 2] = [
 /// Colors of the labels and headers, of the hint below the search field, shared by the panels.
 pub const LABEL_COLOR: Color = Color::Yellow;
 pub const HINT_COLOR: Color = Color::DarkGray;
+/// Color of the opcodes of a script, whose data keep the one of the text.
+pub const OPCODE_COLOR: Color = Color::Cyan;
 
 /// Every color of the page, but the ones of the transactions, which are those of RecentTransactions,
 /// and of the fee rates, those of Treemap.
 pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
     ("hint", Swatch::Text(HINT_COLOR)),
+    ("opcode", Swatch::Text(OPCODE_COLOR)),
 ];
 
 /// The mark of the chosen row, for a screen without colors too.
 const MARK: &str = "▶";
+/// The text of [`code_button`].
+const SHOW_CODE: &str = "[Show QRCode]";
 /// Columns of the labels.
-const LABEL: usize = 11;
+const LABEL: usize = 13;
+/// The label of [`confirmations`].
+const CONFIRMATION: &str = "Confirmation";
 /// Columns of the id of a transaction in a list: at least, and in full.
 const TXID_MIN: usize = 9;
 const TXID_MAX: usize = 64;
@@ -73,6 +83,48 @@ pub fn render_panel(frame: &mut Frame, rect: Rect, i: usize, state: &AppState) {
     if let Some(cell) = state.layouts.explorer().on_cells().get(i) {
         draw_panel(frame, cell.title, rect, state);
     }
+}
+
+/// Draws the QR code of the result on the screen above `page`, if it is open.
+pub fn render_code(frame: &mut Frame, page: Rect, state: &AppState) {
+    let explorer = &state.explorer;
+    if state.tab == menu::Tab::Explorer
+        && explorer.code
+        && let Some(found) = explorer.view.found()
+    {
+        let (title, code, text) = code_texts(found);
+        let modal = QrModal {
+            title,
+            code: &code,
+            text,
+            wide: state.linux_console,
+        };
+        frame.render_widget(modal, page);
+    }
+}
+
+/// The name of what the QR code of `found` shows, what the code holds and the text it stands for. All
+/// uppercase where it means the same, which gives a smaller code: a hash and the addresses of a
+/// witness.
+fn code_texts(found: &Found) -> (&'static str, String, &str) {
+    match found {
+        Found::Block { block, .. } => ("BlockHash", block.hash.to_uppercase(), &block.hash),
+        Found::Tx { tx, .. } => ("TransactionID", tx.txid.to_uppercase(), &tx.txid),
+        Found::Address(address) => {
+            let uri = format!("bitcoin:{}", address.address);
+            let legacy = ["76a9", "a914"]
+                .iter()
+                .any(|s| address.script.starts_with(s));
+            let code = if legacy { uri } else { uri.to_uppercase() };
+            ("Address", code, &address.address)
+        }
+    }
+}
+
+/// The button that opens the QR code of a result, above its fields.
+fn code_button(view: &View) -> Line<'static> {
+    let chosen = view.on_code();
+    select(vec![mark(chosen), colored(SHOW_CODE, LABEL_COLOR)], chosen)
 }
 
 /// Draws the panel titled `title` in `rect`.
@@ -155,21 +207,15 @@ fn rate_cell(value: Option<f64>, width: usize) -> Span<'static> {
     colored(format!("{text:>width$}"), rate_color(value))
 }
 
-/// `978655   3 confirmations   2026-12-29 18:42 UTC   4 mins ago`.
-fn place(height: Option<u64>, confirmations: i64, time: i64, now: i64) -> Vec<Span<'static>> {
-    let height = height.map_or("—".to_owned(), |h| h.to_string());
-    let depth = match confirmations {
+/// `3  2026-12-29 18:42 UTC  4 mins ago`: the confirmations of a block and its time.
+fn confirmations(count: i64, time: i64, now: i64) -> Span<'static> {
+    if count > 0 {
+        let date = human_datetime(time.max(0) as u64);
+        Span::raw(format!("{count}  {date}  {}", human_ago(now - time)))
+    } else {
         // The node says -1.
-        ..=0 => {
-            let error = colored(NOT_IN_CHAIN, ERROR_COLOR);
-            return vec![Span::raw(format!("{height}   ")), error];
-        }
-        1 => "1 confirmation".to_owned(),
-        n => format!("{n} confirmations"),
-    };
-    let date = human_datetime(time.max(0) as u64);
-    let ago = human_ago(now - time);
-    vec![Span::raw(format!("{height}   {depth}   {date}   {ago}"))]
+        colored(NOT_IN_CHAIN, ERROR_COLOR)
+    }
 }
 
 /// `3.99 MWU`, or `561 WU` below a thousandth of a block.

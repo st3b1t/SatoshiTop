@@ -294,6 +294,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     if let Some(i) = state.focus.filter(|_| state.zoomed) {
         draw_zoomed(frame, page, i, state);
         highlight(frame.buffer_mut(), page, state.nocolor);
+        explorer::render_code(frame, page, state);
         return;
     }
     match state.tab {
@@ -311,6 +312,7 @@ fn draw_screen(frame: &mut Frame, state: &AppState) {
     {
         highlight(frame.buffer_mut(), rect, state.nocolor);
     }
+    explorer::render_code(frame, page, state);
 }
 
 #[cfg(test)]

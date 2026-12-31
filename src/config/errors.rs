@@ -141,6 +141,12 @@ pub fn too_small((width, height): (u16, u16), (min_width, min_height): (u16, u16
     ]
 }
 
+/// In place of a QR code, for a terminal smaller than it needs: `80x24 (min 64x35)`.
+pub fn code_too_big(size: (u16, u16), min: (u16, u16)) -> [String; 2] {
+    let [_, sizes] = too_small(size, min);
+    ["Too small for the QR code".to_owned(), sizes]
+}
+
 pub fn not_a_terminal(path: &Path) -> io::Error {
     let text = format!("{} is not a terminal device", path.display());
     io::Error::new(ErrorKind::InvalidInput, text)

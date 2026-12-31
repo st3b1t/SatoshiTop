@@ -2,7 +2,10 @@
 
 use ratatui::text::{Line, Span};
 
-use super::{LABEL_COLOR, btc, colored, field, header, mark, place, select, weight};
+use super::{
+    CONFIRMATION, LABEL_COLOR, btc, code_button, colored, confirmations, field, header, mark,
+    select, weight,
+};
 use crate::explorer::lookup::{Tx, TxInput, TxOutput};
 use crate::explorer::state::{View, page_of};
 use crate::ui::mempool::recent_tx::{TXID_COLOR, rate};
@@ -17,7 +20,14 @@ const PREVIOUS: [&str; 2] = ["← previous output", "previous output"];
 pub fn lines(tx: &Tx, now: i64, view: &View, rows: usize, width: usize) -> Vec<Line<'static>> {
     let text = |text: String| vec![Span::raw(text)];
     let block = match &tx.block {
-        Some(b) => place(b.height, b.confirmations, b.time, now),
+        Some(b) => {
+            let height = b.height.map_or("—".to_owned(), |height| height.to_string());
+            vec![
+                Span::raw(format!("{height}  ")),
+                colored(format!("{CONFIRMATION} "), LABEL_COLOR),
+                confirmations(b.confirmations, b.time, now),
+            ]
+        }
         None => text("not yet: in the mempool".into()),
     };
     let coinbase = tx.inputs.iter().any(|input| input.txid.is_none());
@@ -30,8 +40,12 @@ pub fn lines(tx: &Tx, now: i64, view: &View, rows: usize, width: usize) -> Vec<L
             vec![Span::raw(format!("{} BTC   ", btc(fee))), rate]
         }
     };
-    let heads = usize::from(tx.block.is_some());
+    let has_block = tx.block.is_some();
+    // The rows chosen before the list: the QR code, then the block.
+    let heads = usize::from(has_block) + 1;
     let mut lines = vec![
+        code_button(view),
+        Line::default(),
         field("TxID", text(tx.txid.clone()), false),
         field("Fee", fee, false),
         field(
@@ -40,7 +54,7 @@ pub fn lines(tx: &Tx, now: i64, view: &View, rows: usize, width: usize) -> Vec<L
             false,
         ),
         Line::default(),
-        field("Block", block, heads == 1 && view.cursor == 0),
+        field("Block", block, has_block && view.cursor == 1),
         Line::default(),
     ];
 
@@ -177,7 +191,7 @@ mod tests {
         tx.inputs = vec![input.clone(); 5];
         let mut view = View::default();
         // Room for two inputs and a row left over: the third one is on the next page.
-        for (cursor, header) in [(3, "Inputs 1-2 of 5"), (4, "Inputs 3-4 of 5")] {
+        for (cursor, header) in [(4, "Inputs 1-2 of 5"), (5, "Inputs 3-4 of 5")] {
             view.cursor = cursor;
             let lines = lines(&tx, now, &view, 5, 98);
             let at = lines
@@ -192,8 +206,8 @@ mod tests {
             // Only the row of the chosen one says what it is.
             let told = lines.iter().map(Line::to_string);
             let told = told.filter(|line| line.contains(PREVIOUS[0]));
-            assert_eq!(told.count(), usize::from(cursor == 3), "{lines:?}");
-            assert_eq!(cursor == 3, lines[at + 4].to_string().contains(PREVIOUS[0]));
+            assert_eq!(told.count(), usize::from(cursor == 4), "{lines:?}");
+            assert_eq!(cursor == 4, lines[at + 4].to_string().contains(PREVIOUS[0]));
             // The outputs start at the same column beside every row, a blank one too.
             let columns = |line: &Line| {
                 let left = &line.spans[..line.spans.len() - 2];

@@ -246,9 +246,8 @@ impl AppState {
         if started || next.is_empty() {
             self.block_slide = slide;
         }
-        if let (Some(old), Some(new)) = (previous.first(), next.first()) {
-            let count = new.height.saturating_sub(old.height);
-            self.explorer.new_blocks(count, &next);
+        if !next.is_empty() {
+            self.explorer.set_latest(&next);
         }
         self.node = Some(snapshot);
         if self.mempool_loading() {
@@ -259,10 +258,13 @@ impl AppState {
         started
     }
 
-    /// The last blocks of the chain, the newest first; empty until the node gives them.
+    /// The last blocks of the chain and the ones before them asked so far, the newest first; empty
+    /// while the node does not give them.
     pub fn latest_blocks(&self) -> &[BlockStats] {
-        let blocks = self.node.as_ref().and_then(|n| n.blocks.as_deref().ok());
-        blocks.unwrap_or_default()
+        match &self.node {
+            Some(node) if node.blocks.is_ok() => &self.explorer.latest,
+            _ => &[],
+        }
     }
 
     /// The text of the search field, where the keys write in it: on the Explorer page.
@@ -353,6 +355,7 @@ impl AppState {
         };
         self.focus = None;
         self.zoomed = false;
+        self.explorer.close_code();
     }
 
     /// Makes the highlighted panel fill the page; nothing without one.
@@ -360,9 +363,12 @@ impl AppState {
         self.zoomed = self.focus.is_some();
     }
 
-    /// One step back: from the panel filling the page to the whole page with that panel still
+    /// One step back: from the QR code open on the Explorer page, then from the panel filling the page to the whole page with that panel still
     /// highlighted, then to no panel highlighted.
     pub fn back(&mut self) {
+        if self.explorer.close_code() {
+            return;
+        }
         if self.zoomed {
             self.zoomed = false;
         } else {
@@ -379,10 +385,10 @@ impl AppState {
         );
     }
 
-    /// Moves the row chosen in the results of the search.
-    pub fn move_row(&mut self, rows: isize) {
+    /// Moves the row chosen in the results of the search; the request to make for more rows, if any.
+    pub fn move_row(&mut self, rows: isize) -> Option<Request> {
         let latest = self.latest_blocks().to_vec();
-        self.explorer.move_cursor(rows, &latest);
+        self.explorer.move_cursor(rows, &latest)
     }
 
     /// A state with the default cadences, for view tests.
@@ -963,11 +969,19 @@ async fn event_loop<B: Backend<Error = io::Error>>(
                                 let _ = searches.send(request);
                             }
                         }
-                        Action::MoveRow(rows) => state.move_row(rows),
+                        Action::MoveRow(rows) => {
+                            let request = state.move_row(rows);
+                            if let Some((searches, request)) = searches.as_ref().zip(request) {
+                                let _ = searches.send(request);
+                            }
+                        }
                         Action::MovePage(pages) => {
                             let page = state.explorer.view.page_step(page_rows);
                             let page = isize::try_from(page).unwrap_or(1);
-                            state.move_row(pages * page);
+                            let request = state.move_row(pages * page);
+                            if let Some((searches, request)) = searches.as_ref().zip(request) {
+                                let _ = searches.send(request);
+                            }
                         }
                         Action::Nothing => {}
                     }

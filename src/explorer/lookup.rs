@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use futures::StreamExt;
 use futures::future::join_all;
-use futures::stream::FuturesUnordered;
+use futures::stream::{self, FuturesUnordered};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -21,6 +21,10 @@ use crate::mempool::types::MempoolEntry;
 
 /// Calls made together.
 const REQUESTS: usize = 4;
+/// How many blocks before the latest ones are asked at a time, and how many together: the node reads
+/// each whole from its disk.
+const OLDER_BLOCKS: u64 = 5;
+const OLDER_REQUESTS: usize = 2;
 /// Most inputs of a transaction in the mempool whose outputs are asked, one call each or more.
 const MAX_INPUTS: usize = 100;
 /// The error of the node for a hash it does not know.
@@ -128,6 +132,9 @@ pub enum Request {
         script: String,
         txs: Vec<(String, Option<u64>)>,
     },
+    /// The blocks from the one at height `from` down, [`OLDER_BLOCKS`] of them. Not made again before
+    /// their answer.
+    Older { from: u64 },
 }
 
 /// A row still to ask.
@@ -160,6 +167,12 @@ pub enum Answer {
         txid: String,
         row: HistoryRow,
     },
+    /// The blocks from the height `from` down, up to the first one the node could not give.
+    Older {
+        from: u64,
+        blocks: Vec<BlockStats>,
+        failure: Option<Failure>,
+    },
 }
 
 /// Answers `requests` until nobody makes or hears them.
@@ -175,6 +188,7 @@ pub async fn run(
     let mut search = FuturesUnordered::new();
     let mut queue: VecDeque<Detail> = VecDeque::new();
     let mut rows = FuturesUnordered::new();
+    let mut older_blocks = FuturesUnordered::new();
     loop {
         while rows.len() < REQUESTS
             && let Ok(rpc) = rpc
@@ -205,17 +219,41 @@ pub async fn run(
                             Detail::Change { script: script.clone(), txid, height }
                         }).collect();
                     }
+                    Some(Request::Older { from }) => older_blocks.push(async move {
+                        let (blocks, failure) = match rpc {
+                            Ok(rpc) => older(rpc, from).await,
+                            Err(e) => (Vec::new(), Some(Failure::Node(e.clone()))),
+                        };
+                        Answer::Older { from, blocks, failure }
+                    }),
                     None => return,
                 }
                 continue;
             }
             Some(answer) = search.next() => answer,
             Some(answer) = rows.next() => answer,
+            Some(answer) = older_blocks.next() => answer,
         };
         if answers.send(answer).await.is_err() {
             return;
         }
     }
+}
+
+/// The blocks from the one at height `from` down, and what stopped them before [`OLDER_BLOCKS`].
+pub async fn older(rpc: &impl RpcBackend, from: u64) -> (Vec<BlockStats>, Option<Failure>) {
+    let heights = (0..OLDER_BLOCKS).filter_map(|i| from.checked_sub(i));
+    let calls =
+        heights.map(|height| call_as::<BlockStats>(rpc, "getblockstats", vec![json!(height)]));
+    let mut answers = stream::iter(calls).buffered(OLDER_REQUESTS);
+    let mut blocks = Vec::new();
+    while let Some(answer) = answers.next().await {
+        match answer {
+            Ok(block) => blocks.push(block),
+            Err(e) => return (blocks, Some(block_error(explained(rpc, e).await))),
+        }
+    }
+    (blocks, None)
 }
 
 /// Looks for `query`; the error is what to show in its place.
@@ -315,14 +353,21 @@ async fn find_block(rpc: &impl RpcBackend, hash: &str) -> Result<Found, RpcError
             stats: stats.ok(),
             now: unix_now() as i64,
         }),
-        Err(RpcError::Rpc { code, message }) if message.contains("pruned") => {
+        Err(e) => Err(explained(rpc, e).await),
+    }
+}
+
+/// `error`, with the first block the node still has if it deleted the one asked.
+async fn explained(rpc: &impl RpcBackend, error: RpcError) -> RpcError {
+    match error {
+        RpcError::Rpc { code, message } if message.contains("pruned") => {
             let message = match pruned_below(rpc).await {
                 Some(first) => errors::pruned_block(first),
                 None => message,
             };
-            Err(RpcError::Rpc { code, message })
+            RpcError::Rpc { code, message }
         }
-        Err(e) => Err(e),
+        e => e,
     }
 }
 

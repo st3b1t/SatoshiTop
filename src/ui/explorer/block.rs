@@ -2,7 +2,10 @@
 
 use ratatui::text::{Line, Span};
 
-use super::{TXID_MAX, TXID_MIN, colored, field, header, mark, place, rate_cell, select, weight};
+use super::{
+    CONFIRMATION, TXID_MAX, TXID_MIN, code_button, colored, confirmations, field, header, mark,
+    rate_cell, select, weight,
+};
 use crate::bitcoin::types::BlockStats;
 use crate::explorer::state::{View, page_of};
 use crate::explorer::types::Block;
@@ -18,20 +21,18 @@ const RATE: usize = 11;
 /// The share of the weight of a block below each fee rate of `feerate_percentiles`.
 const PERCENTILES: [u8; 5] = [10, 25, 50, 75, 90];
 
-/// `average 2.1     10% <1   25% 1   …`: the node gives whole numbers, so nothing below 1.
+/// `average 2.1   10% <1   25% 1   …`: the node gives whole numbers, so nothing below 1.
 fn fee_rates(stats: &BlockStats) -> Vec<Span<'static>> {
     if stats.fee_rate().is_none() {
         return vec![Span::raw("—")];
     }
     let mut spans = vec![Span::raw("average "), rate_cell(stats.fee_rate(), 0)];
-    let mut gap = "     ";
     for (percent, &rate) in PERCENTILES.iter().zip(&stats.feerate_percentiles) {
-        spans.push(Span::raw(format!("{gap}{percent}% ")));
+        spans.push(Span::raw(format!("   {percent}% ")));
         spans.push(match rate {
             0 => Span::raw("<1"),
             rate => colored(rate.to_string(), rate_color(Some(rate as f64))),
         });
-        gap = "   ";
     }
     spans
 }
@@ -67,12 +68,15 @@ pub fn lines(
         ))
     });
     let mut lines = vec![
+        code_button(view),
+        Line::default(),
+        field("Block", text(block.height.to_string()), false),
+        field("Hash", text(block.hash.clone()), false),
         field(
-            "Block",
-            place(Some(block.height), block.confirmations, block.time, now),
+            CONFIRMATION,
+            vec![confirmations(block.confirmations, block.time, now)],
             false,
         ),
-        field("Hash", text(block.hash.clone()), false),
         field("Size", text(size), false),
         field("Reward", reward.unwrap_or_else(unknown), false),
         field("Fee(SvB)", stats.map_or_else(unknown, fee_rates), false),
@@ -89,9 +93,9 @@ pub fn lines(
         lines.push(Line::default());
     }
     for (i, (label, hash)) in heads.iter().enumerate() {
-        lines.push(field(label, text((*hash).clone()), i == view.cursor));
+        lines.push(field(label, text((*hash).clone()), i + 1 == view.cursor));
     }
-    let chosen = view.cursor.checked_sub(heads.len());
+    let chosen = view.cursor.checked_sub(view.head_rows());
     let page = page_of(chosen.unwrap_or(0), rows, count);
     // The ids take what the numbers leave; without room for them, only the fee rate stays.
     let numbers = AMOUNT + VSIZE + RATE;

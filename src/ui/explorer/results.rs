@@ -9,14 +9,14 @@ use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
-use super::{address, block, failure_text, latest, tx};
+use super::{HINT_COLOR, address, block, failure_text, latest, tx};
 use crate::app::AppState;
 use crate::bitcoin::types::BlockStats;
 use crate::explorer::Failure;
 use crate::explorer::lookup::Found;
 use crate::explorer::query::Query;
-use crate::explorer::state::{Shown, View};
-use crate::ui::{BORDER_COLOR, error_text, panel_block};
+use crate::explorer::state::{Older, Shown, View};
+use crate::ui::{BORDER_COLOR, ERROR_COLOR, error_text, panel_block};
 
 pub const TITLE: &str = "Results";
 /// The keys of the panel.
@@ -88,7 +88,11 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
                 let text = failure_text(&Failure::Node(e.clone()), state);
                 return frame.render_widget(error_text(text), inner);
             }
-            Some((Ok(blocks), now)) => latest::lines(blocks, now as i64, view.cursor),
+            Some((Ok(_), now)) => {
+                let rows = list_rows(inner, view);
+                let below = older_line(state);
+                latest::lines(state.latest_blocks(), now as i64, view.cursor, rows, below)
+            }
         },
         Shown::Failed(failure) => {
             return frame.render_widget(error_text(failure_text(failure, state)), inner);
@@ -109,20 +113,36 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState) {
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
+/// The row below the latest blocks, while the older ones are on their way or if they did not come.
+fn older_line(state: &AppState) -> Option<Line<'static>> {
+    let (text, color) = match &state.explorer.older {
+        Older::Waiting => return None,
+        Older::Loading => ("loading…".to_owned(), HINT_COLOR),
+        // One row: of a server that does not answer, not where it is.
+        Older::Failed(failure) => {
+            let text = failure_text(failure, state);
+            (text.lines().next()?.to_owned(), ERROR_COLOR)
+        }
+    };
+    Some(Line::styled(format!(" {text}"), Style::default().fg(color)))
+}
+
 /// How many rows of the list below the fields of the result fit in `inner`.
 pub fn list_rows(inner: Rect, view: &View) -> usize {
     // Below the fields, a blank row and the headers.
     let fields = match &view.shown {
-        Shown::Latest | Shown::Failed(_) => return usize::from(inner.height.saturating_sub(1)),
-        Shown::Found(found) => match **found {
-            // With the blank row above the blocks beside it, if any.
+        // Below the headers, with a row for the older ones.
+        Shown::Latest | Shown::Failed(_) => return usize::from(inner.height.saturating_sub(2)),
+        Shown::Found(found) => match &**found {
+            // With the button of the QR code and the blank row below it, as in the others, and the
+            // blank row above the blocks beside it, if any.
             Found::Block { .. } => match view.heads().len() {
-                0 => 5,
-                heads => 6 + heads,
+                0 => 8,
+                heads => 9 + heads,
             },
             // With the blank row above its block.
-            Found::Tx { .. } => 5,
-            Found::Address(_) => 6,
+            Found::Tx { .. } => 7,
+            Found::Address(_) => 8,
         },
     };
     usize::from(inner.height).saturating_sub(fields + 2)
@@ -206,7 +226,12 @@ mod tests {
 
         open(&mut state, "").await;
         let page = screen(100, 37, &state);
-        for text in ["Results (Block)", "> 978655█", "1 confirmation ", "TxID 1-"] {
+        for text in [
+            "Results (Block)",
+            "> 978655█",
+            "Confirmation 1  ",
+            "TxID 1-",
+        ] {
             assert!(page.contains(text), "{text}:\n{page}");
         }
         // The list goes to the last row of the panel.
@@ -215,7 +240,15 @@ mod tests {
         assert!(page.contains(&format!("TxID 1-{rows} of ")), "{page}");
         assert!(!page.lines().nth(35).unwrap().contains("   │"), "{page}");
 
-        state.move_row(1);
+        // Its QR code, from the button above.
+        state.move_row(-9);
+        assert_eq!(state.explorer.submit(&[]), None);
+        let page = screen(80, 24, &state);
+        for text in ["┌BlockHash──", "[ Cancel ]", "▀"] {
+            assert!(page.contains(text), "{text}:\n{page}");
+        }
+        // Below it and the block before.
+        state.move_row(3);
         // The chosen transaction, whole on the border below.
         let query = state.explorer.view.selected(&[]).unwrap();
         let page = screen(80, 24, &state);
@@ -246,7 +279,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_address_with_its_code_where_it_fits() {
+    async fn an_address_and_its_code_above_the_page() {
         let mut state = state().await;
         let script = crate::tests::explorer_fake::script(1);
         open(&mut state, script["address"].as_str().unwrap()).await;
@@ -257,18 +290,48 @@ mod tests {
             "Balance",
             "  Date  ",
             "Amount(BTC)",
-            "▀",
+            "OP_0 OP_PUSHBYTES_20 ",
+            "▶[Show QRCode]",
         ] {
             assert!(page.contains(text), "{text}:\n{page}");
         }
+        // The code, with the address below in two halves where there is room for them.
+        assert_eq!(state.explorer.submit(&[]), None);
+        let half = script["address"].as_str().unwrap().split_at(21).0;
+        let page = screen(80, 24, &state);
+        for text in ["┌Address──", "[ Cancel ]", "▀", half] {
+            assert!(page.contains(text), "{text}:\n{page}");
+        }
+        assert!(screen(80, 14, &state).contains("Too small for the QR code"));
+        // The larger one of the Linux console, with colored spaces alone.
         state.linux_console = true;
         let page = screen(100, 37, &state);
-        assert!(
-            page.contains("Amount(BTC)") && !page.contains("▀"),
-            "{page}"
-        );
-        // A row opens its transaction.
+        assert!(page.contains(half) && !page.contains("▀"), "{page}");
+        assert!(screen(80, 24, &state).contains("80x24 (min 64x35)"));
+        for (width, height) in crate::test_util::sizes() {
+            screen(width, height, &state);
+        }
+        // Closed by its button, then opened again and closed by going back.
+        assert_eq!(state.explorer.submit(&[]), None);
+        assert!(!screen(100, 37, &state).contains("[ Cancel ]"));
+        assert_eq!(state.explorer.submit(&[]), None);
+        assert!(screen(100, 37, &state).contains("[ Cancel ]"));
+        state.back();
+        assert!(!screen(100, 37, &state).contains("[ Cancel ]"));
+        // The row below opens its transaction, whose code is the first row.
+        state.linux_console = false;
+        state.move_row(1);
         open(&mut state, "").await;
-        assert!(screen(100, 37, &state).contains("Results (Transaction)"));
+        let page = screen(100, 37, &state);
+        for text in ["Results (Transaction)", " [Show QRCode]"] {
+            assert!(page.contains(text), "{text}:\n{page}");
+        }
+        let half = state.explorer.input.split_at(22).0.to_owned();
+        state.move_row(-9);
+        assert_eq!(state.explorer.submit(&[]), None);
+        let page = screen(80, 24, &state);
+        for text in ["┌TransactionID──", "[ Cancel ]", "▀", &half] {
+            assert!(page.contains(text), "{text}:\n{page}");
+        }
     }
 }

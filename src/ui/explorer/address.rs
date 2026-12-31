@@ -1,4 +1,4 @@
-//! An address in the Results panel: its balance and its history, with its QR code where it fits.
+//! An address in the Results panel: its balance and its history.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -6,16 +6,20 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use super::{LABEL, TXID_MAX, TXID_MIN, btc, colored, failure_text, field, header, mark, select};
+use super::{
+    LABEL, OPCODE_COLOR, TXID_MAX, TXID_MIN, btc, code_button, colored, failure_text, field,
+    header, mark, select,
+};
 use crate::app::AppState;
-use crate::explorer::address::{Address, Balance, HistoryTx, kind};
+use crate::explorer::address::{Address, Balance, HistoryTx, instructions, kind};
 use crate::explorer::state::page_of;
 use crate::ui::ERROR_COLOR;
 use crate::ui::mempool::recent_tx::{AMOUNT_COLOR, TXID_COLOR};
-use crate::ui::widgets::qr::{MARGIN, Matrix, Qr};
 use crate::util::human::human_datetime;
 use crate::util::shorten;
 
+/// Columns of the height of a transaction.
+const HEIGHT: usize = 11;
 /// Columns of what a transaction adds to an address, to the last satoshi.
 const CHANGE: usize = 18;
 /// Columns of the day of its block, with the two before it, and of its time too.
@@ -24,39 +28,34 @@ const DATE_TIME: usize = 18;
 
 /// Draws `address` in `inner`, with `rows` transactions of its history.
 pub fn render(frame: &mut Frame, inner: Rect, address: &Address, state: &AppState, rows: usize) {
-    // The Linux console has no half blocks, and no room for a code without them.
-    let code = (!state.linux_console).then(|| address_code(address, inner));
-    let mut place = inner;
-    if let Some((matrix, right)) = code.flatten() {
-        let qr = Qr {
-            matrix: &matrix,
-            margin: MARGIN,
-        };
-        frame.render_widget(qr, right);
-        place.width = right.x - inner.x - 1;
-    }
-    let lines = lines(address, state, rows, usize::from(place.width));
+    let lines = lines(address, state, rows, usize::from(inner.width));
     // Only a long error wraps.
     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
-    frame.render_widget(text, place);
+    frame.render_widget(text, inner);
 }
 
-/// The QR code of `address` and its place on the right of `inner`; `None` where the address would not
-/// be whole beside it.
-fn address_code(address: &Address, inner: Rect) -> Option<(Matrix, Rect)> {
-    let matrix = Matrix::encode(&format!("bitcoin:{}", address.address))?;
-    let (width, height) = matrix.size(MARGIN);
-    let text = 1 + LABEL + address.address.len() + 1;
-    let fits = usize::from(inner.width) >= text + usize::from(width) && inner.height >= height;
-    fits.then(|| {
-        let place = Rect {
-            x: inner.right() - width,
-            width,
-            height,
-            ..inner
-        };
-        (matrix, place)
-    })
+/// The instructions of `script` on `width` columns: the data shortened if need be, without the opcode
+/// that pushes them where little would be left.
+fn script_cells(script: &str, width: usize) -> Vec<Span<'static>> {
+    let is_opcode = |part: &String| part.starts_with("OP_");
+    let mut parts = instructions(script);
+    let room = |parts: &[String]| {
+        let opcodes = parts.iter().filter(|part| is_opcode(part));
+        let taken: usize = opcodes.map(|part| part.len() + 1).sum();
+        width.saturating_sub(taken)
+    };
+    if room(&parts) < TXID_MIN {
+        parts.retain(|part| !part.starts_with("OP_PUSHBYTES"));
+    }
+    let room = room(&parts);
+    let cells = parts.iter().map(|part| {
+        if is_opcode(part) {
+            colored(format!("{part} "), OPCODE_COLOR)
+        } else {
+            Span::raw(format!("{} ", shorten(part, room)))
+        }
+    });
+    cells.collect()
 }
 
 /// `+0.00500000`, `-0.00500000` or `0.00000000`: satoshis in BTC.
@@ -86,11 +85,13 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
             Err(_) => "—".into(),
         })
     };
-    let script = shorten(&address.script, width.saturating_sub(1 + LABEL));
+    let script = script_cells(&address.script, width.saturating_sub(1 + LABEL));
     let mut lines = vec![
+        code_button(view),
+        Line::default(),
         field("Address", text(address.address.clone()), false),
         field("Type", text(kind(&address.script).into()), false),
-        field("Script", text(script), false),
+        field("Script", script, false),
         field("Balance", balance(|b| btc(b.confirmed)), false),
         field("Mempool", balance(|b| signed_btc(b.unconfirmed)), false),
         field("History", text(transactions), false),
@@ -107,25 +108,27 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
     if count == 0 {
         return lines;
     }
-    let page = page_of(view.cursor, rows, count);
+    // The row of the QR code is before the ones of the history.
+    let cursor = view.cursor.checked_sub(1);
+    let page = page_of(cursor.unwrap_or(0), rows, count);
     // Without room for the ids beside them, no dates, then no amounts either.
-    let narrow = width < 2 + LABEL + TXID_MIN + CHANGE;
+    let narrow = width < 2 + HEIGHT + TXID_MIN + CHANGE;
     let change_width = if narrow { 0 } else { CHANGE };
     // The time only beside whole ids.
-    let date_width = match width.saturating_sub(2 + LABEL + CHANGE) {
+    let date_width = match width.saturating_sub(2 + HEIGHT + CHANGE) {
         room if room >= TXID_MAX + DATE_TIME => DATE_TIME,
         room if room >= TXID_MIN + DATE => DATE,
         _ => 0,
     };
     let txid_width = width
-        .saturating_sub(2 + LABEL + date_width + change_width)
+        .saturating_sub(2 + HEIGHT + date_width + change_width)
         .clamp(TXID_MIN, TXID_MAX);
     let row = |height: &str, txid: &str, date: &str, change: &str| {
         let txid = shorten(txid, txid_width);
         let date = format!("  {date}");
         let change = if narrow { "" } else { change };
         [
-            format!("{height:<LABEL$}"),
+            format!("{height:<HEIGHT$}"),
             format!("{txid:<txid_width$}"),
             format!("{date:<date_width$.date_width$}"),
             format!("{change:>change_width$}"),
@@ -151,7 +154,7 @@ fn lines(address: &Address, state: &AppState, rows: usize, width: usize) -> Vec<
             .time
             .map_or("—".into(), |time| human_datetime(time.max(0) as u64));
         let change = known.change.map_or("—".into(), signed_btc);
-        let chosen = i == view.cursor;
+        let chosen = cursor == Some(i);
         let [height, txid, date, change] = row(&height, &tx.txid, &date, &change);
         select(
             vec![

@@ -4,6 +4,7 @@ use ratatui::text::{Line, Span};
 
 use super::{header, mark, rate_cell, select};
 use crate::bitcoin::types::BlockStats;
+use crate::explorer::state::page_of;
 use crate::ui::mempool::recent_tx::amount;
 use crate::util::human::{human_ago, human_bytes};
 
@@ -14,11 +15,19 @@ fn latest_row(cells: [&str; 6]) -> String {
     format!("{height:<8}{time:<14}{confirmations:>9}{txs:>6}{size:>9}{fees:>15}")
 }
 
-pub fn lines(blocks: &[BlockStats], now: i64, cursor: usize) -> Vec<Line<'static>> {
+/// `rows` of `blocks`, on the page of the chosen one, then what happens to the older ones: `below`.
+pub fn lines(
+    blocks: &[BlockStats],
+    now: i64,
+    cursor: usize,
+    rows: usize,
+    below: Option<Line<'static>>,
+) -> Vec<Line<'static>> {
     let headers = latest_row(["Height", "Time", "Confirms", "Txs", "Size", "FeesTot(BTC)"]);
     let mut lines = vec![header(format!(" {headers}{:>16}", "FeeAvg(SvB)"))];
     let tip = blocks.first().map_or(0, |b| b.height);
-    lines.extend(blocks.iter().enumerate().map(|(i, block)| {
+    lines.extend(page_of(cursor, rows, blocks.len()).map(|i| {
+        let block = &blocks[i];
         let row = latest_row([
             &block.height.to_string(),
             &human_ago(now - block.time),
@@ -37,5 +46,6 @@ pub fn lines(blocks: &[BlockStats], now: i64, cursor: usize) -> Vec<Line<'static
             chosen,
         )
     }));
+    lines.extend(below);
     lines
 }

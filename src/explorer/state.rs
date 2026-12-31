@@ -15,7 +15,8 @@ const MAX_INPUT: usize = 100;
 /// What the Results panel shows.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub enum Shown {
-    /// The last blocks of the chain, from the snapshot of the node.
+    /// The last blocks of the chain, from the snapshot of the node, and the ones before them asked
+    /// so far.
     #[default]
     Latest,
     Found(Box<Found>),
@@ -34,6 +35,16 @@ pub struct View {
     pub changes: HashMap<String, HistoryRow>,
 }
 
+/// The blocks before the latest ones.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Older {
+    /// Asked by going down from the last block of the list.
+    #[default]
+    Waiting,
+    Loading,
+    Failed(Failure),
+}
+
 #[derive(Debug, Default)]
 pub struct ExplorerState {
     /// The text of the field.
@@ -41,6 +52,11 @@ pub struct ExplorerState {
     pub view: View,
     /// The view the text asks for is on its way.
     pub searching: bool,
+    /// The QR code of what is on the screen is open above the page: any key closes it.
+    pub code: bool,
+    /// The blocks of [`Shown::Latest`], the newest first and none missing between them.
+    pub latest: Vec<BlockStats>,
+    pub older: Older,
     /// Whether the text changed since the result it goes with.
     edited: bool,
     /// The search last made: the answers to the others are dropped.
@@ -72,6 +88,25 @@ impl View {
         }
     }
 
+    /// How many rows can be chosen before the list: the QR code of the result, then
+    /// [`View::heads`].
+    pub fn head_rows(&self) -> usize {
+        self.heads().len() + usize::from(self.found().is_some())
+    }
+
+    /// The result on the screen, if it is one: each has a QR code.
+    pub fn found(&self) -> Option<&Found> {
+        match &self.shown {
+            Shown::Found(found) => Some(found),
+            _ => None,
+        }
+    }
+
+    /// Whether the chosen row is the QR code.
+    pub fn on_code(&self) -> bool {
+        self.cursor == 0 && self.found().is_some()
+    }
+
     /// Whether it is a block with another one after it.
     fn has_next(&self) -> bool {
         matches!(&self.shown, Shown::Found(found)
@@ -84,7 +119,7 @@ impl View {
             Shown::Latest => latest.len(),
             Shown::Failed(_) => 0,
             Shown::Found(found) => {
-                self.heads().len()
+                self.head_rows()
                     + match &**found {
                         Found::Block { block, .. } => block.txids.len(),
                         Found::Tx { tx, .. } => tx.input_rows() + tx.outputs.len(),
@@ -102,8 +137,9 @@ impl View {
             Shown::Found(found) => found,
         };
         let heads = self.heads();
-        let Some(i) = self.cursor.checked_sub(heads.len()) else {
-            return heads.into_iter().nth(self.cursor);
+        let Some(i) = self.cursor.checked_sub(self.head_rows()) else {
+            let i = self.cursor.checked_sub(self.head_rows() - heads.len())?;
+            return heads.into_iter().nth(i);
         };
         match &**found {
             Found::Block { block, .. } => block.txids.get(i).map(|txid| Query::Tx {
@@ -142,7 +178,7 @@ impl View {
         if let Shown::Found(found) = &self.shown
             && let Found::Tx { tx, .. } = &**found
         {
-            self.cursor = self.heads().len() + tx.input_rows() + n as usize;
+            self.cursor = self.head_rows() + tx.input_rows() + n as usize;
         }
     }
 
@@ -151,7 +187,7 @@ impl View {
     pub fn page_step(&self, rows: usize) -> usize {
         let on_inputs = match &self.shown {
             Shown::Found(found) => match &**found {
-                Found::Tx { tx, .. } => self.cursor < self.heads().len() + tx.input_rows(),
+                Found::Tx { tx, .. } => self.cursor < self.head_rows() + tx.input_rows(),
                 _ => false,
             },
             _ => false,
@@ -171,6 +207,7 @@ impl ExplorerState {
     /// Adds `c` to the text. The first one after a result takes the place of its whole text, but for
     /// a colon: nothing starts with it, it goes on with the index of an output.
     pub fn push(&mut self, c: char) {
+        self.close_code();
         if !self.edited && c != ':' {
             self.input.clear();
         }
@@ -182,7 +219,13 @@ impl ExplorerState {
 
     /// Deletes the last character of the text.
     pub fn erase(&mut self) {
+        self.close_code();
         self.edited |= self.input.pop().is_some();
+    }
+
+    /// Closes the QR code; whether it was open.
+    pub fn close_code(&mut self) -> bool {
+        std::mem::take(&mut self.code)
     }
 
     /// Whether the text of a result was deleted: then the latest blocks are looked for.
@@ -190,23 +233,74 @@ impl ExplorerState {
         self.edited && self.input.is_empty() && self.view.shown != Shown::Latest
     }
 
-    /// Moves the chosen row by `rows`, down if positive, up to the ends.
-    pub fn move_cursor(&mut self, rows: isize, latest: &[BlockStats]) {
+    /// Moves the chosen row by `rows`, down if positive, up to the ends. Down from the last of the
+    /// latest blocks, the request for the ones before it.
+    pub fn move_cursor(&mut self, rows: isize, latest: &[BlockStats]) -> Option<Request> {
+        self.close_code();
         let last = self.view.count(latest).saturating_sub(1);
+        if rows > 0 && self.view.cursor == last && self.view.shown == Shown::Latest {
+            return self.ask_older(latest);
+        }
         self.view.cursor = self.view.cursor.saturating_add_signed(rows).min(last);
+        None
     }
 
-    /// `count` blocks more on top of the latest ones: the chosen row stays on its block, unless it
-    /// is the first, which stays the newest.
-    pub fn new_blocks(&mut self, count: u64, latest: &[BlockStats]) {
+    /// The request for the blocks before `latest`, unless it was already made or there are none.
+    fn ask_older(&mut self, latest: &[BlockStats]) -> Option<Request> {
+        let from = latest.last()?.height.checked_sub(1)?;
+        if self.older == Older::Loading {
+            return None;
+        }
+        self.older = Older::Loading;
+        Some(Request::Older { from })
+    }
+
+    /// Takes the last blocks of the chain, the newest first. The older ones asked so far stay, unless
+    /// some are missing in between or the chain changed below. The chosen row stays on its block,
+    /// unless it is the first, which stays the newest.
+    pub fn set_latest(&mut self, blocks: &[BlockStats]) {
+        let same =
+            |a: &BlockStats, b: &BlockStats| a.height == b.height && a.blockhash == b.blockhash;
+        let mut latest = blocks.to_vec();
+        // Only once older ones were asked: until then the list does not grow.
+        if self.latest.len() > blocks.len()
+            && let Some(oldest) = blocks.last()
+            && let Some(i) = self.latest.iter().position(|b| same(b, oldest))
+        {
+            latest.extend_from_slice(&self.latest[i + 1..]);
+        }
         if self.view.shown == Shown::Latest && self.view.cursor > 0 {
-            self.move_cursor(isize::try_from(count).unwrap_or(isize::MAX), latest);
+            let chosen = self.latest.get(self.view.cursor);
+            let place = chosen.and_then(|chosen| latest.iter().position(|b| same(b, chosen)));
+            self.view.cursor = place.unwrap_or(latest.len().saturating_sub(1));
+        }
+        self.latest = latest;
+    }
+
+    /// Adds the blocks from the height `from` down, choosing the first of them if the last of the list
+    /// still is; nothing if the list changed since they were asked.
+    fn add_older(&mut self, from: u64, blocks: Vec<BlockStats>, failure: Option<Failure>) {
+        self.older = Older::Waiting;
+        if self.latest.last().is_none_or(|b| b.height != from + 1) {
+            return;
+        }
+        let on_last = self.view.cursor + 1 == self.latest.len();
+        if self.view.shown == Shown::Latest && on_last && !blocks.is_empty() {
+            self.view.cursor += 1;
+        }
+        self.latest.extend(blocks);
+        if let Some(failure) = failure {
+            self.older = Older::Failed(failure);
         }
     }
 
     /// Looks for the text, or opens the chosen row if it was already looked for: the request to
-    /// make, if any. With the text deleted, shows the latest blocks again.
+    /// make, if any. With the text deleted, shows the latest blocks again. The row of the QR code opens
+    /// it, and with it open nothing else than closing it is done.
     pub fn submit(&mut self, latest: &[BlockStats]) -> Option<Request> {
+        if self.close_code() {
+            return None;
+        }
         if self.is_cleared() {
             self.searching = false;
             self.show(Shown::Latest);
@@ -221,6 +315,9 @@ impl ExplorerState {
                 return None;
             };
             query
+        } else if self.view.on_code() {
+            self.code = true;
+            return None;
         } else {
             self.view.selected(latest)?
         };
@@ -241,15 +338,16 @@ impl ExplorerState {
             shown,
             ..View::default()
         };
-        // On the block after a block, the last row before the list; without one, on the first row of
-        // the list.
-        let heads = view.heads().len();
-        view.cursor = if view.has_next() {
+        // On the block after a block or the QR code of an address, the last row before the list;
+        // without them, on the first row of the list.
+        let heads = view.head_rows();
+        view.cursor = if view.has_next() || matches!(view.found(), Some(Found::Address(_))) {
             heads - 1
         } else {
             heads.min(view.count(&[]).saturating_sub(1))
         };
         self.view = view;
+        self.code = false;
         self.edited = false;
         self.asked = None;
     }
@@ -292,6 +390,11 @@ impl ExplorerState {
                     self.view.changes.insert(txid, row);
                 }
             }
+            Answer::Older {
+                from,
+                blocks,
+                failure,
+            } => self.add_older(from, blocks, failure),
         }
     }
 
@@ -306,7 +409,7 @@ impl ExplorerState {
             Found::Address(address) => address.history.as_ref().map_or(0, Vec::len),
             Found::Tx { .. } => return None,
         };
-        let cursor = self.view.cursor.saturating_sub(self.view.heads().len());
+        let cursor = self.view.cursor.saturating_sub(self.view.head_rows());
         let range = page_of(cursor, page, count);
         if page == 0 || self.asked.as_ref() == Some(&range) {
             return None;
@@ -340,7 +443,7 @@ impl ExplorerState {
 mod tests {
     use super::*;
     use crate::explorer::address::Server;
-    use crate::explorer::lookup::find;
+    use crate::explorer::lookup::{find, older};
     use crate::tests::electrum_fake::FrozenServer;
     use crate::tests::rpc_fake::{FakeRpc, START_TIP};
 
@@ -361,9 +464,14 @@ mod tests {
     }
 
     fn latest() -> Vec<BlockStats> {
+        blocks(START_TIP)
+    }
+
+    /// The five blocks up to the height `tip`, as the snapshot of the node has them.
+    fn blocks(tip: u64) -> Vec<BlockStats> {
         (0..5)
             .map(|i| BlockStats {
-                height: START_TIP - i,
+                height: tip - i,
                 ..BlockStats::default()
             })
             .collect()
@@ -414,11 +522,11 @@ mod tests {
     #[tokio::test]
     async fn from_the_latest_blocks_to_a_transaction() {
         let mut state = ExplorerState::default();
+        state.set_latest(&latest());
         state.move_cursor(1, &latest());
         // With a new block on top, the row stays on its own.
-        state.new_blocks(1, &latest());
-        state.move_cursor(-1, &latest());
-        let request = state.submit(&latest());
+        state.set_latest(&blocks(START_TIP + 1));
+        let request = state.submit(&state.latest.clone());
         assert!(state.searching);
         answer(&mut state, request).await;
         assert_eq!(block_height(&state), Some(START_TIP - 1));
@@ -433,12 +541,72 @@ mod tests {
         let request = state.submit(&[]);
         answer(&mut state, request).await;
         assert_eq!((block_height(&state), state.input.len()), (None, 64));
-        // Up to its block.
+        // Up to its QR code, then down to its block.
         state.move_cursor(-9, &[]);
+        assert!(state.view.on_code() && state.view.selected(&[]).is_none());
+        state.move_cursor(1, &[]);
         assert!(matches!(
             state.view.selected(&[]),
             Some(Query::Block(hash)) if hash.starts_with("00000000")
         ));
+    }
+
+    #[tokio::test]
+    async fn older_blocks_by_going_down_from_the_last_one() {
+        let node = FakeRpc::frozen(1, std::time::Duration::ZERO);
+        let mut state = ExplorerState::default();
+        state.set_latest(&latest());
+        let down = |state: &mut ExplorerState| state.move_cursor(1, &state.latest.clone());
+        // Getting to the last one asks nothing; going on asks once.
+        assert_eq!(state.move_cursor(9, &latest()), None);
+        let from = START_TIP - 5;
+        assert_eq!(down(&mut state), Some(Request::Older { from }));
+        assert_eq!((down(&mut state), &state.older), (None, &Older::Loading));
+        let (blocks_before, failure) = older(&node, from).await;
+        assert_eq!((blocks_before.len(), &failure), (5, &None));
+        let answer = |failure| Answer::Older {
+            from,
+            blocks: blocks_before.clone(),
+            failure,
+        };
+        state.answer(answer(None));
+        assert_eq!((state.view.cursor, state.latest.len()), (5, 10));
+        // The same answer again does not follow the list any more.
+        state.answer(answer(None));
+        assert_eq!(state.latest.len(), 10);
+
+        // A new block: the older ones stay, and the chosen row on its own.
+        state.set_latest(&blocks(START_TIP + 1));
+        assert_eq!((state.view.cursor, state.latest.len()), (6, 11));
+        let heights = state.latest.iter().map(|b| b.height);
+        assert!(heights.eq((START_TIP - 9..=START_TIP + 1).rev()));
+        // Another chain below, or blocks missing in between: only the latest are left.
+        let mut other = blocks(START_TIP + 1);
+        other[4].blockhash = "another".into();
+        for next in [other, blocks(START_TIP + 20)] {
+            state.latest.extend(blocks_before.clone());
+            state.set_latest(&next);
+            assert_eq!((state.view.cursor, &state.latest), (4, &next));
+        }
+
+        // After an error, what came before it stays and going down asks again.
+        state.set_latest(&latest());
+        down(&mut state);
+        let failure = Failure::from("pruned");
+        state.answer(answer(Some(failure.clone())));
+        assert_eq!(
+            (state.latest.len(), &state.older),
+            (10, &Older::Failed(failure))
+        );
+        state.move_cursor(9, &state.latest.clone());
+        let from = from - 5;
+        assert_eq!(down(&mut state), Some(Request::Older { from }));
+        // Nothing before the first block of the chain.
+        let first = [BlockStats::default()];
+        let mut state = ExplorerState::default();
+        assert_eq!(state.move_cursor(1, &first), None);
+        let (blocks, failure) = older(&node, 1).await;
+        assert_eq!((blocks.len(), failure), (2, None));
     }
 
     #[tokio::test]
@@ -459,17 +627,17 @@ mod tests {
         let input = tx.inputs[0].clone();
         let address = |address: &Option<String>| address.clone().map(Query::Address);
         assert_eq!(state.view.selected(&[]), address(&input.address));
-        // The first output comes after the two rows of each input.
-        state.view.cursor = 2 * tx.inputs.len();
+        // The first output comes after the QR code and the two rows of each input.
+        state.view.cursor = 1 + 2 * tx.inputs.len();
         assert_eq!(state.view.selected(&[]), address(&tx.outputs[0].address));
 
         // The transaction an input spends, on the output it spends.
-        state.view.cursor = 1;
+        state.view.cursor = 2;
         let request = state.submit(&[]);
         answer(&mut state, request).await;
         let (spent, vout) = (transaction(&state), input.vout.unwrap());
         assert_eq!(state.input, format!("{}:{vout}", input.txid.unwrap()));
-        let first = 1 + spent.input_rows();
+        let first = 2 + spent.input_rows();
         assert_eq!(state.view.cursor, first + vout as usize);
 
         // The same by hand, adding the index to the txid of a result, then an output that is not
@@ -482,7 +650,7 @@ mod tests {
         assert_eq!(state.input, format!("{txid}:{last}"));
         let request = state.submit(&[]);
         answer(&mut state, request).await;
-        assert_eq!(state.view.cursor, tx.input_rows() + last);
+        assert_eq!(state.view.cursor, 1 + tx.input_rows() + last);
         write(&mut state, &format!("{txid}:{}", last + 1));
         let request = state.submit(&[]);
         answer(&mut state, request).await;
