@@ -336,8 +336,8 @@ as the node answers, each of the others after the larger of `intervalsys` and `i
 - The standard output can go to a file: it gets the escape sequences of every frame drawn, so
   `cat` on a terminal at least as large shows the last screen again.
 - With `-c` (`--nocolor`) and the output in a file, the file gets only the last screen as plain
-  text, one line per row with the glyphs of the Linux console, readable in any editor. Without `-n`
-  it is written when `satop` quits, with `q` or a signal.
+  text, one line per row with the glyphs of the Linux console, readable in any editor (see [Plain text in a file](console.md#plain-text-in-a-file) for how it looks).
+  Without `-n` it is written when `satop` quits, with `q` or a signal.
 - With no terminal at all, such as from cron, the screen is drawn at 100x37 and no key is read.
 - In `~/.satoprc` or in `MAXITERATIONS` it applies at every start, the systemd unit too: keep it
   on the command line.

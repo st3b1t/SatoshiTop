@@ -244,6 +244,8 @@ The text console is poorer than a terminal emulator:
 the 16 basic colors. A terminal with fewer colors shows the nearest one it has,
 as the Linux console does, and `TERM` does not tell what it really draws.
 
+### Checking the colors
+
 `satop --dev-colors` shows every color the terminal can draw, each with its
 code, and the colors of **SatoshiTop**, then exits; it needs no configuration and no
 node. To draw on a console from a remote shell, give its device and its `TERM`
@@ -256,10 +258,14 @@ TERM=linux satop --dev-colors /dev/tty1    # the console
 
 ![satop --dev-colors](images/colors.png)
 
+### Displays without colors
+
 On a display without colors, such as e-paper or an LCD, start `satop` with `-c` (see [Options](config.md#options)):
 it draws in the default colors of the terminal only, with no bold or reverse.
 
 ![satop -c](images/satoshitop-v3.0.9-monochrome.gif)
+
+### Plain text in a file
 
 With the output in a file, `satop -c -n 1 > satop.txt` writes the screen as plain text (see [Capturing the screen](config.md#capturing-the-screen)):
 
