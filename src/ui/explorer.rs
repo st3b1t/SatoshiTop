@@ -1,17 +1,30 @@
 //! The Explorer page: its panels on the grid of [`gridset`], at the places of its layout
 //! (`[layout.explorer]`). By default Search above Results, both as wide as the page.
+//!
+//! The panels are in its submodules, Results with one more for each of the results it draws; the
+//! colors and helpers they share are here.
 
+mod address;
+mod block;
+mod latest;
 pub mod results;
 pub mod search;
+mod tx;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
 
 use crate::app::AppState;
+use crate::config::errors::{NOT_IN_CHAIN, Service, message};
 use crate::config::layout::Layout;
+use crate::explorer::Failure;
 use crate::ui::gridset::{self, Cell, cell};
-use crate::ui::{Palette, Swatch, menu, panel_block};
+use crate::ui::mempool::recent_tx::rate;
+use crate::ui::mempool::treemap::rate_color;
+use crate::ui::{ERROR_COLOR, Palette, Swatch, menu, panel_block};
+use crate::util::human::{human_ago, human_datetime};
 
 /// The titles of the panels of the page, in the order of `[layout.explorer]` and of the names of
 /// `--show`.
@@ -33,6 +46,14 @@ pub const PALETTE: Palette = &[
     ("label", Swatch::Text(LABEL_COLOR)),
     ("hint", Swatch::Text(HINT_COLOR)),
 ];
+
+/// The mark of the chosen row, for a screen without colors too.
+const MARK: &str = "▶";
+/// Columns of the labels.
+const LABEL: usize = 11;
+/// Columns of the id of a transaction in a list: at least, and in full.
+const TXID_MIN: usize = 9;
+const TXID_MAX: usize = 64;
 
 /// The panels of `layout` that are on, title and place in `area`, in reading order of the grid: the
 /// order of the arrows.
@@ -87,6 +108,82 @@ pub fn page_rows(screen: Rect, state: &AppState) -> usize {
         _ => return 0,
     };
     results::list_rows(panel_block("").inner(panel), &state.explorer.view)
+}
+
+/// The words for `failure`: for a server, where it is and the options to check.
+fn failure_text(failure: &Failure, state: &AppState) -> String {
+    match failure {
+        Failure::Answer(message) => message.clone(),
+        Failure::Node(e) => message(Service::Bitcoin, e, &state.node_address),
+        Failure::Electrum(e) => message(Service::Electrum, e, &state.electrum_address),
+    }
+}
+
+/// `label` in its columns, after the one of the mark, then `value`: the chosen row if `chosen`.
+fn field(label: &str, value: Vec<Span<'static>>, chosen: bool) -> Line<'static> {
+    let label = colored(format!("{label:<LABEL$}"), LABEL_COLOR);
+    let mut spans = vec![mark(chosen), label];
+    spans.extend(value);
+    select(spans, chosen)
+}
+
+fn mark(chosen: bool) -> Span<'static> {
+    Span::raw(if chosen { MARK } else { " " })
+}
+
+/// The spans of a row, in reverse video if it is the chosen one.
+fn select(spans: Vec<Span<'static>>, chosen: bool) -> Line<'static> {
+    let line = Line::from(spans);
+    if chosen {
+        line.patch_style(Style::default().add_modifier(Modifier::REVERSED))
+    } else {
+        line
+    }
+}
+
+fn header(text: String) -> Line<'static> {
+    Line::styled(text, Style::default().fg(LABEL_COLOR))
+}
+
+fn colored(text: impl Into<String>, color: Color) -> Span<'static> {
+    Span::styled(text.into(), Style::default().fg(color))
+}
+
+/// A fee rate in the color of its band, to the right of `width` columns; `—` if not known.
+fn rate_cell(value: Option<f64>, width: usize) -> Span<'static> {
+    let text = value.map_or("—".to_owned(), rate);
+    colored(format!("{text:>width$}"), rate_color(value))
+}
+
+/// `978655   3 confirmations   2026-12-29 18:42 UTC   4 mins ago`.
+fn place(height: Option<u64>, confirmations: i64, time: i64, now: i64) -> Vec<Span<'static>> {
+    let height = height.map_or("—".to_owned(), |h| h.to_string());
+    let depth = match confirmations {
+        // The node says -1.
+        ..=0 => {
+            let error = colored(NOT_IN_CHAIN, ERROR_COLOR);
+            return vec![Span::raw(format!("{height}   ")), error];
+        }
+        1 => "1 confirmation".to_owned(),
+        n => format!("{n} confirmations"),
+    };
+    let date = human_datetime(time.max(0) as u64);
+    let ago = human_ago(now - time);
+    vec![Span::raw(format!("{height}   {depth}   {date}   {ago}"))]
+}
+
+/// `3.99 MWU`, or `561 WU` below a thousandth of a block.
+fn weight(units: u64) -> String {
+    if units < 10_000 {
+        format!("{units} WU")
+    } else {
+        format!("{:.2} MWU", units as f64 / 1e6)
+    }
+}
+
+/// An amount of satoshis in BTC, to the last one.
+fn btc(satoshis: u64) -> String {
+    format!("{:.8}", satoshis as f64 / 1e8)
 }
 
 #[cfg(test)]
